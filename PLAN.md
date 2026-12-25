@@ -84,10 +84,11 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Zvučnik na ekranu Danas čita datum, ono što je ostalo od ranije, današnje obaveze i neurađene navike. Beleške se ne čitaju.
 - Čita se samo ono što je prikazano, pa „Zajedničko“ preskače privatno.
 - Traka ima pauzu, sledeće, brzinu i zaustavljanje; red koji se čita je istaknut.
-- Glas „Dragana“ radi na našem serveru. Brojevi, vremena i datumi se pre toga pretvaraju u reči, bez AI-ja.
+- Čita Google glas (Chirp3-HD Achernar), pa taj tekst ide Google-u. Znakovi se broje pre slanja, i na granici čitanje staje uz obaveštenje. Bez ključa čita „Dragana“, na našem serveru.
+- Brojevi, vremena i datumi se pre toga pretvaraju u reči, bez AI-ja.
 
 ### Podešavanja
-Kraj dana, oblasti, odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
+Kraj dana, oblasti, potrošnja glasa u ovom mesecu (naš brojač resetuje i njegovu granicu menja samo Nemanjin nalog, po ID-u; mesečni zbir za Google ne može da se resetuje), odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
 
 **Početne oblasti:** ASI Solutions, Čuvar, Fakultet, Kuća, Lično.
 
@@ -135,6 +136,10 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 **sessions:** `token_hash`, `user_id`, `created_at`, `expires_at`
 
 **settings** (jedan red): `timezone` (Europe/Belgrade), `theme`
+
+**voice_usage:** `month`, `characters`, `reset_at`; znakovi poslati Google glasu, zajedno za sve naloge
+
+**voice_settings:** `character_limit`; granica našeg brojača, uvek jedan red
 
 **login_attempts:** `id`, `user_id`, `attempted_at`; najviše 5 pogrešnih pokušaja za 5 minuta
 

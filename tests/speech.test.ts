@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { numberWords, ordinalWords, timeWords, toSpoken } from "../src/lib/speech.ts";
+import { numberWords, ordinalWords, timeWords, toCyrillic, toSpoken } from "../src/lib/speech.ts";
 
 test("brojevi u reči", () => {
   assert.equal(numberWords(0), "nula");
@@ -40,4 +40,8 @@ test("naslovi", () => {
     ["ŠTAMPA ZA KLIJENTA", "štampa za klijenta"],
   ];
   for (const [title, expected] of cases) assert.equal(toSpoken(title), expected);
+});
+
+test("ćirilica za Google glas", () => {
+  assert.equal(toCyrillic(toSpoken("Pozvati knjigovođu, džem i ljubav u 15h")), "позвати књиговођу, џем и љубав у петнаест сати");
 });

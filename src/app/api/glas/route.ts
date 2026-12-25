@@ -1,3 +1,4 @@
+import { speakGoogle, VoiceLimitError } from "@/lib/google-voice";
 import { getUser } from "@/lib/session";
 import { MAX_TITLE } from "@/lib/validation";
 import { speak } from "@/lib/voice";
@@ -12,11 +13,15 @@ export async function POST(request: Request) {
   const text = body && typeof body === "object" && "text" in body ? body.text : null;
   if (typeof text !== "string" || !text.trim() || text.length > MAX_TEXT) return new Response(null, { status: 400 });
   try {
-    const wav = await speak(text);
-    if (!wav) return new Response(null, { status: 204 });
-    return new Response(wav, { headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" } });
+    // Bez Google ključa čita Dragana, sa našeg servera.
+    const key = process.env.GOOGLE_TTS_KEY;
+    const sound = key ? await speakGoogle(text, key) : await speak(text);
+    if (!sound) return new Response(null, { status: 204 });
+    const type = key ? "audio/mpeg" : "audio/wav";
+    return new Response(sound, { headers: { "Content-Type": type, "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("Glas ne radi. Ako nije preuzet, pokreni: npm run glas", error);
+    if (error instanceof VoiceLimitError) return new Response(error.message, { status: 429 });
+    console.error("Glas ne radi. Proveri GOOGLE_TTS_KEY, a za Draganu pokreni: npm run glas", error);
     return new Response(null, { status: 503 });
   }
 }

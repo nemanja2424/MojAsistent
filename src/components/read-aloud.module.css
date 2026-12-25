@@ -78,6 +78,88 @@
   }
 }
 
+/* Potrošnja u podešavanjima */
+.usage {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.usage + .usage {
+  margin-top: 0.75rem;
+}
+
+.usage h3 {
+  font-size: 1rem;
+}
+
+.usage span {
+  float: right;
+  color: var(--text-muted);
+}
+
+.meter {
+  height: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.meter div {
+  height: 100%;
+  background: var(--primary);
+}
+
+.track {
+  position: relative;
+  padding-block: 0.25rem;
+}
+
+.limit {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.limit > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.limit button {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  padding: 0;
+  flex: none;
+}
+
+/* Crta preko trake, sa natpisom na sredini ispod nje. */
+.stop {
+  width: 0;
+  padding-top: 0.5rem;
+}
+
+.stop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 1rem;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.stop small {
+  display: block;
+  width: max-content;
+  transform: translateX(-50%);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
 /* Red koji se upravo čita. */
 :global([data-reading]) {
   background: var(--selected);

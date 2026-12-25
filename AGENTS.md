@@ -16,6 +16,19 @@ Plan aplikacije je u [PLAN.md](PLAN.md). Pročitaj ga pre rada.
 - Nalog `postgres` služi samo za migracije baze `mojasistent`. Njegovu lozinku ne upisuj ni u jedan fajl.
 - `.env.local` ne ide u git.
 
+## Testovi
+
+- **Agent nikad ne pokreće testove sam.** Pokreće ih samo kad Nemanja to izričito kaže.
+- Ako je urađeno nešto kompleksnije, agent na kraju, kad sve završi, pita Nemanju da li sme da pokrene test. Pokreće ga samo ako Nemanja dozvoli.
+- To važi za `npm test`, probe u pregledaču, privremene naloge i skripte za proveru.
+- Dozvola važi samo za taj put.
+
+## Google glas
+
+- **Agent nikad ne troši znakove Google glasa.** Ne pozivaj Google Text-to-Speech, ne šalji zahteve na `/api/glas` i ne pokreći čitanje naglas u aplikaciji, ni radi testa.
+- Kad Nemanja dozvoli testove, kod oko glasa proveravaj bez slanja: tipovi, lint, testovi teksta i lažan odgovor umesto Google-a. Zvuk isprobava Nemanja.
+- Ne menjaj brojač u tabeli `voice_usage`.
+
 ## Promene strukture baze
 
 - Svaka promena je nov numerisan fajl u `db/migrations/`, npr. `002_naziv.sql`, i na kraju upisuje svoju verziju u `schema_migrations`.

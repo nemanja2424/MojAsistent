@@ -15,6 +15,10 @@ Na telefonu, preko iste Wi-Fi mreže, otvori `http://ADRESA:3000`. ADRESA je „
 
 ## Glas za čitanje naglas
 
+Sa ključem `GOOGLE_TTS_KEY` u `.env.local` čita Google glas (Chirp3-HD), pa tekst koji se čita ide Google-u. Besplatno je milion znakova mesečno. Aplikacija broji znakove u tabeli `voice_usage` i staje na granici iz tabele `voice_settings`. Taj brojač resetuje i granicu menja samo nalog sa ID-em `RESET_USER_ID` (`src/lib/google-voice.ts`), u Podešavanjima. Bez obzira na to, u jednom mesecu se nikad ne šalje više od `STOP_MONTHLY`, ispod besplatnih milion. Ne prelazi na druge vrste Google glasova: neke se plaćaju od prvog znaka.
+
+Bez ključa čita Dragana:
+
 `npm run glas` jednom preuzima srpski glas (oko 64 MB) u folder `glas/`, koji ne ide u git. Radi na ovom računaru, pa tekst ne ide nikome.
 
 Glas: [„Dragana“](https://huggingface.co/wozymandias/vidim-voice-sr-dragana), VIdim, licenca CC BY 4.0. Na Linux serveru instaliraj pakete sa `ONNXRUNTIME_NODE_INSTALL=skip npm install`, da ne preuzima dodatke za grafičku karticu.

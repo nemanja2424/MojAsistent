@@ -20,6 +20,7 @@ async function fetchVoice(text: string, signal: AbortSignal): Promise<Blob | nul
     signal,
   });
   if (response.status === 204) return null;
+  if (response.status === 429) throw new Error(await response.text());
   if (!response.ok) throw new Error(response.status === 503 ? "Glas nije spreman na serveru." : "Čitanje nije uspelo.");
   return response.blob();
 }

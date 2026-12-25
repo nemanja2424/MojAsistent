@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { canManageVoice, resetVoiceUsage, saveVoiceLimit } from "@/lib/google-voice";
 import { requireSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
 import { checkName, isId, isTime } from "@/lib/validation";
@@ -103,4 +104,18 @@ export async function setDayEnd(time: string): Promise<ActionResult> {
   if (!isTime(time) || time > "08:00") return { error: "Izaberi vreme od 00:00 do 08:00." };
   await db().query("UPDATE users SET day_ends_at = $1 WHERE id = $2", [time, user.id]);
   return done();
+}
+
+export async function resetVoice(): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!canManageVoice(user)) return { error: "Brojač može da resetuje samo Nemanja." };
+  await resetVoiceUsage();
+  return done();
+}
+
+export async function setVoiceLimit(limit: number): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!canManageVoice(user)) return { error: "Ograničenje može da menja samo Nemanja." };
+  const error = await saveVoiceLimit(limit);
+  return error ? { error } : done();
 }

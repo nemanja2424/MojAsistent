@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { Collapsed } from "@/components/Section";
 import { AddArea, AreaRow, DayEndForm } from "@/components/SettingsForms";
 import styles from "@/components/ui.module.css";
+import { VoiceUsage } from "@/components/VoiceUsage";
+import { canManageVoice, getVoiceUsage } from "@/lib/google-voice";
 import { requireSession } from "@/lib/session";
 import { getAreas } from "@/lib/settings";
 import { getAccounts } from "@/lib/users";
@@ -13,7 +15,9 @@ export const metadata: Metadata = { title: "Podešavanja" };
 
 export default async function SettingsPage() {
   const user = await requireSession();
-  const [areas, accounts] = await Promise.all([getAreas(user), user.isAdmin ? getAccounts() : []]);
+  const [areas, accounts, voiceUsage] = await Promise.all([
+    getAreas(user), user.isAdmin ? getAccounts() : [], getVoiceUsage(),
+  ]);
   const active = areas.filter((area) => !area.archived);
   const archived = areas.filter((area) => area.archived);
 
@@ -49,6 +53,7 @@ export default async function SettingsPage() {
           </Collapsed>
         )}
       </section>
+      {voiceUsage && <VoiceUsage {...voiceUsage} canManage={canManageVoice(user)} />}
       <form action={logout} className={styles.section}>
         <button type="submit" className={`button secondary ${styles.danger} ${styles.dangerOutline}`}>
           Odjavi se

@@ -71,6 +71,12 @@ const CYRILLIC: Record<string, string> = {
   м: "m", н: "n", њ: "nj", о: "o", п: "p", р: "r", с: "s", т: "t", ћ: "ć", у: "u", ф: "f", х: "h", ц: "c", ч: "č",
   џ: "dž", ш: "š",
 };
+const TO_CYRILLIC = new Map(Object.entries(CYRILLIC).map(([cyrillic, latin]) => [latin, cyrillic]));
+
+/** Tekst iz `toSpoken` ćirilicom, jer Google srpski glas čita ćirilicu. */
+export const toCyrillic = (text: string) =>
+  text.replace(/dž|lj|nj|[a-zčćđšž]/g, (letter) => TO_CYRILLIC.get(letter) ?? letter);
+
 const LETTERS: Record<string, string> = {
   a: "a", b: "be", c: "ce", č: "če", ć: "će", d: "de", đ: "đe", f: "ef", g: "ge", h: "ha", j: "je", k: "ka", l: "el",
   m: "em", n: "en", p: "pe", q: "ku", r: "er", s: "es", š: "eš", t: "te", v: "ve", w: "duplo ve", x: "iks", z: "ze", ž: "že",
