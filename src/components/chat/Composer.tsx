@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Brain, FileText, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Brain, FileText, Film, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { formatCount } from "@/lib/format";
@@ -81,6 +81,8 @@ export function Composer(props: Props) {
                 {file.url ? (
                   // eslint-disable-next-line @next/next/no-img-element -- slika je samo u pregledaču
                   <img src={file.url} alt="" />
+                ) : file.kind === "video" ? (
+                  <Film size={20} aria-hidden="true" />
                 ) : (
                   <FileText size={20} aria-hidden="true" />
                 )}
@@ -139,7 +141,7 @@ export function Composer(props: Props) {
             type="button"
             className={styles.tool}
             aria-label="Dodaj fajl"
-            title="Dodaj sliku, PDF ili tekstualni fajl"
+            title="Dodaj sliku, video, PDF ili tekstualni fajl"
             disabled={isEditing}
             onClick={() => picker.current?.click()}
           >

@@ -10,6 +10,8 @@ const localAddresses = Object.values(networkInterfaces())
 const nextConfig: NextConfig = {
   allowedDevOrigins: localAddresses,
   poweredByHeader: false,
+  // Nose svoje programe za slike i video, pa se ne spajaju sa ostatkom koda.
+  serverExternalPackages: ["@napi-rs/canvas", "ffmpeg-static", "unpdf"],
   // Oznaka bi na telefonu prekrila dugme „Danas“. Greške se i dalje prikazuju.
   devIndicators: false,
 };

@@ -103,8 +103,8 @@ export type ChatMessage = {
   files: ChatFile[];
 };
 
-/** Od slike se čuva umanjena kopija, a od ostalih fajlova samo tekst. */
-export type ChatFile = { id: string; name: string; kind: "image" | "text" };
+/** Čuva se samo ono što se šalje modelu: umanjena slika ili video, strane PDF-a, ili tekst. */
+export type ChatFile = { id: string; name: string; kind: "image" | "text" | "pdf" | "video" };
 
 /** Šta Rajka drži pred sobom u jednom chatu. */
 export type ChatMemory = {

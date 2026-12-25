@@ -43,3 +43,24 @@ export function dropOverflow<T extends Sized>(turns: T[]): T[] {
 /** Dugačak odgovor ili fajl za sažimanje: činjenice o korisniku su uglavnom u pitanjima. */
 export const shorten = (text: string, start = 600, end = 250) =>
   text.length > start + end + 50 ? `${text.slice(0, start)} […] ${text.slice(-end)}` : text;
+
+type MediaFile = { id: string; kind: string; pages: { number: number; hasImage: boolean }[] };
+/** Koliko slika (i strana) i video snimaka ide modelu u jednom zahtevu. */
+export type MediaLimits = { image: number; video: number };
+export const MEDIA_LIMITS: MediaLimits = { image: 12, video: 1 };
+
+export const mediaKey = (fileId: string, page = 0) => `${fileId}/${page}`;
+
+/** Šta model stvarno vidi: najnoviji prilozi imaju prednost, a u jednom PDF-u prve strane. */
+export function visibleMedia(turns: { files: MediaFile[] }[], limits: MediaLimits): Set<string> {
+  const visible = new Set<string>();
+  const left = { ...limits };
+  for (const { files } of turns.toReversed()) {
+    for (const { id, kind, pages } of files) {
+      if (kind === "video" && left.video-- > 0) visible.add(mediaKey(id));
+      if (kind === "image" && left.image-- > 0) visible.add(mediaKey(id));
+      for (const page of pages) if (page.hasImage && left.image-- > 0) visible.add(mediaKey(id, page.number));
+    }
+  }
+  return visible;
+}

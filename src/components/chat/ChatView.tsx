@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ChevronDown, FileText, Lock, Menu, Pencil, RefreshCw, SquarePen, Users } from "lucide-react";
+import { ArrowDown, ChevronDown, FileText, Film, Lock, Menu, Pencil, RefreshCw, SquarePen, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -415,11 +415,17 @@ export function ChatView({ chats, messages, memory }: Props) {
             <>
               <Question question={active.question} showAuthor={showAuthors} userId={user.id} />
               <article className={styles.answer} aria-label="Rajka" aria-busy="true">
-                {active.text ? <Markdown text={active.text} /> : <Writing isThinking={active.isThinking} />}
+                {active.text ? <Markdown text={active.text} /> : (
+                  <Writing
+                    label={
+                      active.isThinking ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : ""
+                    }
+                  />
+                )}
               </article>
             </>
           )}
-          {isAnsweringElsewhere && <Writing isThinking={false} />}
+          {isAnsweringElsewhere && <Writing label="" />}
 
           {(isUnanswered || problemHere?.isSaved) && (
             <div className={styles.problem} role="alert">
@@ -522,7 +528,7 @@ function Question({
       {showAuthor && <p className={styles.author}>{question.authorId === userId ? "Ti" : question.authorName}</p>}
       {question.files.length > 0 && (
         <ul className={styles.files} aria-label="Prilozi">
-          {question.files.map(({ key, name, url }) => (
+          {question.files.map(({ key, name, kind, url }) => (
             <li key={key}>
               {url ? (
                 <a href={url} target="_blank" rel="noreferrer" title={name}>
@@ -531,7 +537,7 @@ function Question({
                 </a>
               ) : (
                 <span className={styles.file}>
-                  <FileText size={18} aria-hidden="true" />
+                  {kind === "video" ? <Film size={18} aria-hidden="true" /> : <FileText size={18} aria-hidden="true" />}
                   <span>{name}</span>
                 </span>
               )}
@@ -545,7 +551,7 @@ function Question({
   );
 }
 
-function Writing({ isThinking }: { isThinking: boolean }) {
+function Writing({ label }: { label: string }) {
   return (
     <p className={styles.writing}>
       <span className={styles.dots} aria-hidden="true">
@@ -553,7 +559,7 @@ function Writing({ isThinking }: { isThinking: boolean }) {
         <i />
         <i />
       </span>
-      {isThinking ? "Razmišlja…" : <span className={ui.srOnly}>Rajka piše</span>}
+      {label || <span className={ui.srOnly}>Rajka piše</span>}
     </p>
   );
 }

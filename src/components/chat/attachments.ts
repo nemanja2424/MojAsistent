@@ -1,4 +1,4 @@
-import { isPdf, isTextFile, MAX_FILE_BYTES, MAX_IMAGE_BYTES } from "@/lib/chat-files";
+import { isPdf, isTextFile, isVideo, MAX_FILE_BYTES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, UNSUPPORTED } from "@/lib/chat-files";
 import type { ChatFile } from "@/lib/types";
 
 /** Fajl izabran za slanje. Slika je već umanjena. */
@@ -11,7 +11,7 @@ export const toShown = ({ id, name, kind }: ChatFile): ShownFile => ({
 });
 
 /** Dovoljno da se pročita tekst sa slike, a da zahtev ostane mali. */
-const MAX_EDGE = 1280;
+const MAX_EDGE = 1600;
 
 async function shrinkImage(file: File): Promise<Blob> {
   const image = await createImageBitmap(file);
@@ -24,7 +24,7 @@ async function shrinkImage(file: File): Promise<Blob> {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   if (!blob) throw new Error("Slika nije pretvorena.");
   return blob;
 }
@@ -44,7 +44,9 @@ export async function prepareFile(file: File): Promise<Draft | string> {
       return `Slika „${name}“ ne može da se otvori. Probaj JPG ili PNG.`;
     }
   }
-  if (!isPdf(name) && !isTextFile(name)) return `„${name}“ nije podržan. Mogu slike, PDF i tekstualni fajlovi.`;
-  if (file.size > MAX_FILE_BYTES) return `„${name}“ je veći od 10 MB.`;
-  return { key, name, kind: "text", blob: file, url: null };
+  const kind = isVideo(name) ? "video" : isPdf(name) ? "pdf" : isTextFile(name) ? "text" : null;
+  if (!kind) return `„${name}“ ${UNSUPPORTED}`;
+  const limit = kind === "video" ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
+  if (file.size > limit) return `„${name}“ je veći od ${limit / 1024 / 1024} MB.`;
+  return { key, name, kind, blob: file, url: null };
 }

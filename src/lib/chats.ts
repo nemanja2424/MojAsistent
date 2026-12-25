@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { dropOverflow, estimateTokens, keepFrom, SUMMARIZE_AT } from "./chat-memory";
+import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, SUMMARIZE_AT, visibleMedia } from "./chat-memory";
 import type { Attachment } from "./chat-upload";
 import { db } from "./db";
 import { summarize, type Turn, type TurnFile } from "./rajka";
@@ -74,35 +74,98 @@ async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise
 /** Pitanje ne može da se postavi. Poruka je za korisnika. */
 export class ChatError extends Error {}
 
-/** Starije slike se modelu samo pominju, da zahtev ne raste u nedogled. */
-const VISIBLE_IMAGES = 4;
-/** Slika od 1280 tačaka; procena, jer tačan broj stiže tek uz odgovor. */
-const IMAGE_TOKENS = 1500;
+/** Procena, jer tačan broj stiže tek uz odgovor. */
+const MEDIA_TOKENS = { image: 2000, video: 16_000 };
 
 type StoredTurn = Turn & { id: string; tokens: number };
 
-/** Poruke posle sažetka, do poslednje koja se šalje. */
-async function readTurns(client: Pick<PoolClient, "query">, chatId: string, after: string, until: string): Promise<StoredTurn[]> {
-  const { rows: messages } = await client.query<Omit<StoredTurn, "files" | "tokens">>(
+/** Poruke posle sažetka, do poslednje koja se šalje. Slike i video se učitavaju samo kad idu modelu. */
+async function readTurns(
+  client: Pick<PoolClient, "query">,
+  { chatId, after, until, withMedia }: { chatId: string; after: string; until: string; withMedia: boolean },
+): Promise<StoredTurn[]> {
+  const range = [chatId, after, until];
+  const { rows: messages } = await client.query<Pick<StoredTurn, "id" | "role" | "content">>(
     "SELECT id, role, content FROM chat_messages WHERE chat_id = $1 AND id > $2 AND id <= $3 ORDER BY id",
-    [chatId, after, until],
+    range,
   );
-  const { rows: files } = await client.query<TurnFile & { messageId: string }>(
-    `SELECT f.message_id AS "messageId", f.name, f.kind, f.text,
-            CASE WHEN row_number() OVER (PARTITION BY f.kind ORDER BY f.id DESC) <= ${VISIBLE_IMAGES} THEN f.image END AS image
+  const { rows: files } = await client.query<Pick<TurnFile, "id" | "name" | "kind" | "text"> & { messageId: string }>(
+    `SELECT f.id, f.message_id AS "messageId", f.name, f.kind, f.text
      FROM chat_files f JOIN chat_messages m ON m.id = f.message_id
      WHERE m.chat_id = $1 AND m.id > $2 AND m.id <= $3 ORDER BY f.id`,
-    [chatId, after, until],
+    range,
   );
-  return messages.map((message) => {
-    const own = files.filter(({ messageId }) => messageId === message.id);
-    const characters = own.reduce((sum, { text }) => sum + (text?.length ?? 0), message.content.length);
+  const { rows: pages } = await client.query<{ fileId: string; number: number; text: string; hasImage: boolean }>(
+    `SELECT p.file_id AS "fileId", p.number, p.text, p.image IS NOT NULL AS "hasImage"
+     FROM chat_pages p WHERE p.file_id = ANY($1::bigint[]) ORDER BY p.file_id, p.number`,
+    [files.filter(({ kind }) => kind === "pdf").map(({ id }) => id)],
+  );
+  const turns = messages.map((message) => ({
+    ...message,
+    files: files
+      .filter(({ messageId }) => messageId === message.id)
+      .map((file) => ({ ...file, pages: pages.filter(({ fileId }) => fileId === file.id) })),
+  }));
+
+  const visible = visibleMedia(turns, MEDIA_LIMITS);
+  const media = withMedia ? await readMedia(client, visible) : new Map<string, Buffer>();
+  return turns.map(({ files: own, ...message }) => {
+    let characters = message.content.length;
+    let tokens = 0;
+    for (const { id, kind, text, pages: ownPages } of own) {
+      characters += text?.length ?? 0;
+      if (visible.has(mediaKey(id))) tokens += kind === "video" ? MEDIA_TOKENS.video : MEDIA_TOKENS.image;
+      for (const page of ownPages) {
+        if (visible.has(mediaKey(id, page.number))) tokens += MEDIA_TOKENS.image;
+        else characters += page.text.length;
+      }
+    }
     return {
       ...message,
-      files: own.map(({ name, kind, text, image }) => ({ name, kind, text, image })),
-      tokens: estimateTokens(characters) + own.filter(({ image }) => image).length * IMAGE_TOKENS,
+      tokens: tokens + estimateTokens(characters),
+      files: own.map(({ id, name, kind, text, pages: ownPages }) => {
+        const data = media.get(mediaKey(id)) ?? null;
+        return {
+          id, name, kind, text,
+          image: kind === "image" ? data : null,
+          video: kind === "video" ? data : null,
+          pages: ownPages.map((page) => ({
+            number: page.number, text: page.text, hasImage: page.hasImage, image: media.get(mediaKey(id, page.number)) ?? null,
+          })),
+        };
+      }),
     };
   });
+}
+
+async function readMedia(client: Pick<PoolClient, "query">, keys: Set<string>): Promise<Map<string, Buffer>> {
+  if (keys.size === 0) return new Map();
+  const { rows } = await client.query<{ key: string; data: Buffer }>(
+    `SELECT f.id::text || '/0' AS key, coalesce(f.image, f.video) AS data FROM chat_files f
+     WHERE f.id = ANY($2::bigint[]) AND f.id::text || '/0' = ANY($1::text[])
+     UNION ALL
+     SELECT p.file_id::text || '/' || p.number::text, p.image FROM chat_pages p
+     WHERE p.file_id = ANY($2::bigint[]) AND p.file_id::text || '/' || p.number::text = ANY($1::text[])`,
+    [[...keys], [...keys].map((key) => key.split("/")[0])],
+  );
+  return new Map(rows.map(({ key, data }) => [key, data]));
+}
+
+async function saveFiles(client: PoolClient, messageId: string, files: Attachment[]) {
+  for (const file of files) {
+    const { rows } = await client.query<{ id: string }>(
+      "INSERT INTO chat_files (message_id, name, kind, image, video, text) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+      [
+        messageId, file.name, file.kind,
+        file.kind === "image" ? file.image : null, file.kind === "video" ? file.video : null, file.kind === "text" ? file.text : null,
+      ],
+    );
+    for (const page of file.kind === "pdf" ? file.pages : []) {
+      await client.query("INSERT INTO chat_pages (file_id, number, image, text) VALUES ($1, $2, $3, $4)", [
+        rows[0].id, page.number, page.image, page.text,
+      ]);
+    }
+  }
 }
 
 export type Question = {
@@ -143,11 +206,7 @@ export const startAnswer = (user: User, { chatId, mode, text, files }: Question,
         [id, user.id, text],
       );
       questionId = rows[0].id;
-      for (const file of files) {
-        await client.query("INSERT INTO chat_files (message_id, name, kind, image, text) VALUES ($1, $2, $3, $4, $5)", [
-          questionId, file.name, file.kind, file.kind === "image" ? file.image : null, file.kind === "text" ? file.text : null,
-        ]);
-      }
+      await saveFiles(client, questionId, files);
     } else {
       const { rows } = await client.query<{ id: string; author_id: string }>(
         "SELECT id, author_id FROM chat_messages WHERE chat_id = $1 AND role = 'user' ORDER BY id DESC LIMIT 1",
@@ -162,7 +221,7 @@ export const startAnswer = (user: User, { chatId, mode, text, files }: Question,
       }
     }
 
-    const turns = dropOverflow(await readTurns(client, id, summary_until, questionId));
+    const turns = dropOverflow(await readTurns(client, { chatId: id, after: summary_until, until: questionId, withMedia: true }));
     return { chatId: id, questionId, title, summary, turns };
   });
 
@@ -220,7 +279,7 @@ export async function summarizeIfFull(chatId: string): Promise<boolean> {
     );
     if (rows.length === 0) return false;
     const [{ summary, summary_until, last_id }] = rows;
-    const turns = await readTurns(db(), chatId, summary_until, last_id);
+    const turns = await readTurns(db(), { chatId, after: summary_until, until: last_id, withMedia: false });
     const start = keepFrom(turns);
     if (start === 0) return false;
     const next = await summarize(summary, turns.slice(0, start));

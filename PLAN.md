@@ -73,7 +73,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Odgovor se ispisuje dok nastaje i može da se zaustavi. Čuva se i kad se telefon zaključa ili se otvori druga strana.
 - Kopiranje odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
 - Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine) i krug popunjenosti konteksta.
-- Fajlovi: slike, PDF i tekstualni, najviše 4 uz pitanje. Od slike se čuva umanjena kopija, a od ostalih samo tekst.
+- Fajlovi: slike, video, PDF i tekstualni, najviše 4 uz pitanje. PDF ide kao slike strana, a video kao umanjen MP4 bez zvuka. Čuva se samo ono što ide modelu.
 - Kontekst je 80.000 tokena. Na 80% Rajka u pozadini sažme stariji deo. Sve poruke ostaju vidljive, a sažetak se otvara iz kruga i može da se ispravi.
 - Nov chat je privatan. Kad vlasnik isključi privatnost, drugi nalog vidi ceo razgovor i piše u njemu, a uz pitanja stoji ko ih je poslao. Ime, kačenje, privatnost i brisanje su samo za vlasnika.
 - Navigacija se skriva samo dok je otvorena tastatura.
@@ -164,7 +164,9 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 **chat_messages:** `id`, `chat_id`, `role` (`user` | `assistant`), `author_id`, `content`, `is_partial`, `created_at`
 
-**chat_files:** `id`, `message_id`, `name`, `kind` (`image` | `text`), `image`, `text`, `created_at`
+**chat_files:** `id`, `message_id`, `name`, `kind` (`image` | `text` | `pdf` | `video`), `image`, `video`, `text`, `created_at`
+
+**chat_pages:** `file_id`, `number`, `image`, `text`; strane PDF-a
 
 **login_attempts:** `id`, `user_id`, `attempted_at`; najviše 5 pogrešnih pokušaja za 5 minuta
 

@@ -4,7 +4,7 @@ import {
   ChatError, finishAnswer, runningAnswers, setFirstTitle, startAnswer, summarizeIfFull, type Question, type Started,
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
-import { MAX_FILE_BYTES, MAX_FILES } from "@/lib/chat-files";
+import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
 import { ANSWER_TIMEOUT, RajkaError, streamAnswer, suggestTitle } from "@/lib/rajka";
 import { getUser } from "@/lib/session";
 import { getToday } from "@/lib/settings";
@@ -13,7 +13,7 @@ import { isId, MAX_MESSAGE } from "@/lib/validation";
 /** Chat ostaje zauzet malo duže od najdužeg odgovora, za slučaj da se server ugasi usred njega. */
 const BUSY_SECONDS = ANSWER_TIMEOUT / 1000 + 30;
 
-const MAX_BODY = MAX_FILES * MAX_FILE_BYTES + 1024 * 1024;
+const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
 function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { think: boolean }) | null {
   let body: unknown;
