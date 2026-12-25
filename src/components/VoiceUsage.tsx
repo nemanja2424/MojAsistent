@@ -31,23 +31,22 @@ function Meter({ title, value, max, stop }: { title: string; value: number; max:
 
 export function VoiceUsage({ used, limit, month, monthLimit, monthStop, canManage }: Usage & { canManage: boolean }) {
   return (
-    <section className={ui.section} aria-labelledby="voice-title">
-      <h2 id="voice-title">Glas za čitanje</h2>
-      <p className={ui.muted}>Zajedno za sve naloge.</p>
+    <>
+      <p>Zajedno za sve naloge.</p>
       <div className={styles.usage}>
         <Meter title="Naš brojač" value={used} max={limit} />
         <p className={ui.muted}>Ne kreće sam od nule, resetuje ga samo Nemanja.</p>
         {canManage && (
-          <>
+          <div className={styles.usageActions}>
             <VoiceLimit limit={limit} max={monthStop} />
             <VoiceReset />
-          </>
+          </div>
         )}
       </div>
       <div className={styles.usage}>
         <Meter title="Google, ovaj mesec" value={month} max={monthLimit} stop={monthStop} />
         <p className={ui.muted}>Sve poslato Google-u. Kreće od nule svakog prvog u mesecu.</p>
       </div>
-    </section>
+    </>
   );
 }

@@ -35,7 +35,7 @@ Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozor
 ### Plan
 - Dva prikaza: Lista i Mesec.
 - **Mesec:** broj otvorenih obaveza po danu; dodir na dan prikazuje sve za njega i nudi dodavanje sa tim datumom.
-- **Lista:** Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
+- **Lista:** Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma. Svaka grupa i Odluke se skupljaju dodirom na naslov, a uređaj to pamti. Dok traje grupni izbor, sve je rašireno.
 - Zadatak ima ikonicu mete, a odluka vage, da se odmah vidi šta je šta.
 - **Odluke** su posebna sekcija, odvojena od zadataka. Primer: „datum izvlačenja za giveaway“.
 - Filter po oblasti.
@@ -92,6 +92,8 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Brojevi, vremena i datumi se pre toga pretvaraju u reči, bez AI-ja.
 
 ### Podešavanja
+Jedna kratka lista: svaki red pokazuje ime i trenutno stanje, a detalji se otvaraju dodirom. Oblast se menja u prozoru.
+
 Kraj dana, oblasti, potrošnja glasa u ovom mesecu (naš brojač resetuje i njegovu granicu menja samo Nemanjin nalog, po ID-u; mesečni zbir za Google ne može da se resetuje), odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
 
 **Početne oblasti:** ASI Solutions, Čuvar, Fakultet, Kuća, Lično.

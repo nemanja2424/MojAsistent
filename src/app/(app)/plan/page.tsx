@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Fragment } from "react";
 import { AreaSelect } from "@/components/AreaSelect";
 import { BulkProvider } from "@/components/Bulk";
 import { EmptyState } from "@/components/EmptyState";
+import { FoldSection } from "@/components/FoldSection";
 import { ItemRow } from "@/components/ItemRow";
 import { MoreItems } from "@/components/MoreItems";
 import { PageHeader } from "@/components/PageHeader";
 import { PlanTabs } from "@/components/PlanTabs";
 import { ScopeFilter } from "@/components/ScopeFilter";
-import { Collapsed, Section } from "@/components/Section";
+import { Collapsed } from "@/components/Section";
 import { SeriesRow } from "@/components/SeriesRow";
+import { FOLDED_COOKIE, readFolded } from "@/lib/folded";
 import { CLOSED_LIMIT, getClosedItems, getOpenItems } from "@/lib/items";
 import { collapseSame, groupPlan, sortItems, type PlanGroup } from "@/lib/plan";
 import { inScope, readScope, scopeToPrivate } from "@/lib/scope";
@@ -63,6 +66,7 @@ export default async function PlanPage({
   const groups = groupPlan(visible.filter((item) => item.kind === "task"), today, dayEndsAt);
   const decisions = collapseSame(sortItems(visible.filter((item) => item.kind === "decision"), dayEndsAt));
 
+  const folded = readFolded((await cookies()).get(FOLDED_COOKIE)?.value);
   const all = [...groups.flatMap(itemsOf), ...itemsOf(decisions)];
 
   return (
@@ -76,19 +80,28 @@ export default async function PlanPage({
         filter={<AreaSelect areas={active} selectedId={selected?.id ?? null} scope={scope} />}
       >
         {groups.map((group) => (
-          <Section
-            key={group.title}
+          <FoldSection
+            key={group.key}
+            name={group.key}
             title={group.title}
             subtitle={group.subtitle}
+            count={itemsOf(group).length}
             selectIds={selectable(itemsOf(group))}
+            isFolded={folded.includes(group.key)}
           >
-            <Rows {...group} />
-          </Section>
+            <Rows items={group.items} more={group.more} showDate={group.showDate} />
+          </FoldSection>
         ))}
         {decisions.items.length > 0 && (
-          <Section title="Odluke" selectIds={selectable(itemsOf(decisions))}>
+          <FoldSection
+            name="decisions"
+            title="Odluke"
+            count={itemsOf(decisions).length}
+            selectIds={selectable(itemsOf(decisions))}
+            isFolded={folded.includes("decisions")}
+          >
             <Rows {...decisions} showDate />
-          </Section>
+          </FoldSection>
         )}
       </BulkProvider>
       {groups.length === 0 && decisions.items.length === 0 && (

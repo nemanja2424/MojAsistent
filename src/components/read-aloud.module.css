@@ -82,14 +82,26 @@
 .usage {
   display: grid;
   gap: 0.625rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 
 .usage + .usage {
-  margin-top: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.usageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.usageActions > * {
+  flex: 1 1 auto;
+}
+
+.usageActions > form {
+  flex-basis: 100%;
 }
 
 .usage h3 {

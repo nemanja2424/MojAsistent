@@ -1,11 +1,15 @@
+import { LogOut, Moon, Tag, Users, Volume2 } from "lucide-react";
 import type { Metadata } from "next";
 import { logout } from "@/app/prijava/actions";
 import { Accounts } from "@/components/Accounts";
 import { PageHeader } from "@/components/PageHeader";
 import { Collapsed } from "@/components/Section";
-import { AddArea, AreaRow, DayEndForm } from "@/components/SettingsForms";
+import settings from "@/components/settings.module.css";
+import { AddArea, ArchivedAreaRow, AreaRow, DayEndForm } from "@/components/SettingsForms";
+import { SettingsSection } from "@/components/SettingsSection";
 import styles from "@/components/ui.module.css";
 import { VoiceUsage } from "@/components/VoiceUsage";
+import { formatCount } from "@/lib/format";
 import { canManageVoice, getVoiceUsage } from "@/lib/google-voice";
 import { requireSession } from "@/lib/session";
 import { getAreas } from "@/lib/settings";
@@ -24,38 +28,52 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Podešavanja" subtitle={`Prijavljen nalog: ${user.name}`} />
-      {user.isAdmin && (
-        <section className={styles.section} aria-labelledby="accounts-title">
-          <h2 id="accounts-title">Nalozi</h2>
-          <p className={styles.muted}>Drugi nalog vidi samo ono što nije označeno kao privatno.</p>
-          <Accounts accounts={accounts} />
-        </section>
-      )}
-      <section className={styles.section} aria-labelledby="day-end-title">
-        <h2 id="day-end-title">Kraj dana</h2>
-        <p className={styles.muted}>Sve do ovog vremena računa se u prethodni dan.</p>
-        <DayEndForm />
-      </section>
-      <section className={styles.section} aria-labelledby="areas-title">
-        <h2 id="areas-title">Oblasti</h2>
-        <p className={styles.muted}>Nova stavka u privatnoj oblasti je privatna, dok ne izabereš drugačije.</p>
-        <ul className={styles.list}>
-          {active.map((area) => (
-            <AreaRow key={area.id} area={area} />
-          ))}
-        </ul>
-        <AddArea />
-        {archived.length > 0 && (
-          <Collapsed title={`Arhivirane oblasti (${archived.length})`}>
-            {archived.map((area) => (
-              <AreaRow key={area.id} area={area} />
-            ))}
-          </Collapsed>
+      <div className={settings.group}>
+        <div className={settings.row}>
+          <Moon size={22} aria-hidden="true" />
+          <div className={settings.text}>
+            <h2 id="day-end-title">Kraj dana</h2>
+            <p id="day-end-text">Do tada traje prethodni dan</p>
+          </div>
+          <DayEndForm />
+        </div>
+        <SettingsSection Icon={Tag} title="Oblasti" value={active.map((area) => area.name).join(", ") || "Nema nijedne"}>
+          <p>Nova stavka u privatnoj oblasti je privatna, dok ne izabereš drugačije.</p>
+          {active.length > 0 && (
+            <ul className={styles.list}>
+              {active.map((area) => (
+                <AreaRow key={area.id} area={area} />
+              ))}
+            </ul>
+          )}
+          <AddArea />
+          {archived.length > 0 && (
+            <Collapsed title={`Arhivirane oblasti (${archived.length})`}>
+              {archived.map((area) => (
+                <ArchivedAreaRow key={area.id} area={area} />
+              ))}
+            </Collapsed>
+          )}
+        </SettingsSection>
+        {voiceUsage && (
+          <SettingsSection
+            Icon={Volume2}
+            title="Glas za čitanje"
+            value={`Potrošeno ${formatCount(voiceUsage.used)} od ${formatCount(voiceUsage.limit)} znakova`}
+          >
+            <VoiceUsage {...voiceUsage} canManage={canManageVoice(user)} />
+          </SettingsSection>
         )}
-      </section>
-      {voiceUsage && <VoiceUsage {...voiceUsage} canManage={canManageVoice(user)} />}
-      <form action={logout} className={styles.section}>
-        <button type="submit" className={`button secondary ${styles.danger} ${styles.dangerOutline}`}>
+        {user.isAdmin && (
+          <SettingsSection Icon={Users} title="Nalozi" value={accounts.map((account) => account.name).join(", ")}>
+            <p>Drugi nalog vidi samo ono što nije označeno kao privatno.</p>
+            <Accounts accounts={accounts} />
+          </SettingsSection>
+        )}
+      </div>
+      <form action={logout} className={settings.logout}>
+        <button type="submit" className={`button secondary ${settings.wide} ${styles.danger}`}>
+          <LogOut size={20} aria-hidden="true" />
           Odjavi se
         </button>
       </form>

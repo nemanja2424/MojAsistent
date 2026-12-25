@@ -2,7 +2,15 @@ import { addDays, calendarDate, formatDay, formatMonth, logicalDay, startOfWeek,
 import type { Item } from "./types";
 
 /** `more`: ostali termini iste obaveze u grupi, po id-ju prikazane stavke. */
-export type PlanGroup = { title: string; subtitle?: string; items: Item[]; showDate: boolean; more: Map<string, Item[]> };
+export type PlanGroup = {
+  /** Stalna oznaka grupe, npr. "sutra" ili "2027-01". */
+  key: string;
+  title: string;
+  subtitle?: string;
+  items: Item[];
+  showDate: boolean;
+  more: Map<string, Item[]>;
+};
 
 /** Termini iste stalne obaveze, ili ista obaveza upisana za više datuma. */
 const isSame = (a: Item, b: Item) =>
@@ -69,11 +77,11 @@ export function groupPlan(tasks: Item[], today: Day, dayEndsAt: string): PlanGro
   const nextWeek = addDays(startOfWeek(today), 7);
   const weekAfter = addDays(nextWeek, 7);
   const groups = new Map<string, PlanGroup>([
-    ["tomorrow", { title: "Sutra", subtitle: formatDay(tomorrow, today), items: [], showDate: false, more: new Map() }],
-    ["week", { title: "Ove nedelje", items: [], showDate: true, more: new Map() }],
-    ["next", { title: "Sledeće nedelje", items: [], showDate: true, more: new Map() }],
+    ["tomorrow", { key: "tomorrow", title: "Sutra", subtitle: formatDay(tomorrow, today), items: [], showDate: false, more: new Map() }],
+    ["week", { key: "week", title: "Ove nedelje", items: [], showDate: true, more: new Map() }],
+    ["next", { key: "next", title: "Sledeće nedelje", items: [], showDate: true, more: new Map() }],
   ]);
-  const undated: PlanGroup = { title: "Bez datuma", items: [], showDate: false, more: new Map() };
+  const undated: PlanGroup = { key: "undated", title: "Bez datuma", items: [], showDate: false, more: new Map() };
 
   for (const item of sortItems(tasks, dayEndsAt)) {
     const day = itemDay(item, dayEndsAt);
@@ -84,7 +92,7 @@ export function groupPlan(tasks: Item[], today: Day, dayEndsAt: string): PlanGro
     if (day <= today) continue;
     const key = day === tomorrow ? "tomorrow" : day < nextWeek ? "week" : day < weekAfter ? "next" : day.slice(0, 7);
     if (!groups.has(key)) {
-      groups.set(key, { title: formatMonth(day, today), items: [], showDate: true, more: new Map() });
+      groups.set(key, { key, title: formatMonth(day, today), items: [], showDate: true, more: new Map() });
     }
     const group = groups.get(key)!;
     // U kasnijim mesecima se vidi samo prvi termin, da iste obaveze ne zatrpaju listu.

@@ -1,0 +1,141 @@
+/* Kratka lista: ime, trenutno stanje, a detalji tek na dodir. */
+.group {
+  margin-top: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.group > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 4.25rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.row > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.row > svg:first-child {
+  color: var(--primary);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.text h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.text p {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+}
+
+/* Jače od `select.input`, koji crta strelicu preko vremena. */
+.row .text + select {
+  flex: none;
+  width: auto;
+  background-image: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+summary.row {
+  border-radius: var(--radius);
+  list-style: none;
+  cursor: pointer;
+}
+
+summary.row::-webkit-details-marker {
+  display: none;
+}
+
+summary.row:active,
+.area:active {
+  opacity: 0.7;
+}
+
+summary.row .text p {
+  white-space: nowrap;
+}
+
+summary.row > svg:last-child {
+  transition: transform 150ms ease;
+}
+
+details[open] > summary.row > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.body {
+  padding: 0.125rem 0.875rem 1rem;
+}
+
+.body > p:first-child {
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.area {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.625rem 0.5rem 0.875rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.area > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.area > span:nth-child(2) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.area > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.body .wide {
+  margin-top: 0.75rem;
+}
+
+.logout {
+  margin-top: 2rem;
+}

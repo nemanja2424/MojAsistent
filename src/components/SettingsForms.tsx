@@ -1,11 +1,13 @@
 "use client";
 
-import { Archive, Lock, Users } from "lucide-react";
-import { useId, useState } from "react";
+import { ChevronRight, Lock, Plus, Users } from "lucide-react";
+import { useState } from "react";
 import { createArea, renameArea, setAreaArchived, setDayEnd, shareArea, unshareArea } from "@/actions/settings";
-import type { Area } from "@/lib/types";
+import type { ActionResult, Area } from "@/lib/types";
 import { MAX_NAME } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
+import settings from "./settings.module.css";
+import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 
 /** Čuva se čim se izabere. */
@@ -19,6 +21,7 @@ export function DayEndForm() {
     <select
       className={styles.input}
       aria-labelledby="day-end-title"
+      aria-describedby="day-end-text"
       value={dayEndsAt}
       disabled={pending}
       onChange={(event) => {
@@ -35,127 +38,148 @@ export function DayEndForm() {
   );
 }
 
-export function AreaRow({ area }: { area: Area }) {
+/** Izmena oblasti, ili nova oblast kad `area` nije zadata. */
+function AreaSheet({ area, onClose }: { area?: Area; onClose: () => void }) {
   const { showToast } = useApp();
   const { pending, run } = useAction();
-  const [name, setName] = useState(area.name);
-  const isDirty = name.trim() !== area.name;
+  const [name, setName] = useState(area?.name ?? "");
+  const [isPrivate, setIsPrivate] = useState(area?.isPrivate ?? false);
+  const [error, setError] = useState("");
+  const isRenamed = name.trim() !== (area?.name ?? "");
+  const isMoved = area !== undefined && isPrivate !== area.isPrivate;
 
-  if (area.archived) {
-    return (
-      <li className={`${styles.item} ${styles.archived}`}>
-        <span>{area.name}</span>
-        <button
-          type="button"
-          className="button secondary"
-          title="Vrati među aktivne oblasti"
-          disabled={pending}
-          onClick={() => run(() => setAreaArchived(area.id, false))}
-        >
-          Vrati
-        </button>
-      </li>
-    );
-  }
+  const save = async (): Promise<ActionResult> => {
+    if (!area) return createArea(name, isPrivate);
+    if (isRenamed) {
+      const result = await renameArea(area.id, name);
+      if (result.error) return result;
+    }
+    if (isMoved) return isPrivate ? unshareArea(area.id) : shareArea(area.id);
+    return {};
+  };
 
   return (
-    <li className={styles.item}>
+    <Sheet title={area ? "Oblast" : "Nova oblast"} isDirty={isRenamed || isMoved} onClose={onClose}>
       <form
-        className={styles.areaRow}
+        noValidate
+        className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          if (isDirty) run(() => renameArea(area.id, name), { onSuccess: () => showToast({ message: "Sačuvano." }) });
+          setError("");
+          run(save, {
+            onError: setError,
+            onSuccess: () => {
+              onClose();
+              showToast({ message: `${area ? "Sačuvano" : "Dodato"}: ${name.trim()}` });
+            },
+          });
         }}
       >
-        <input
-          aria-label={`Naziv oblasti ${area.name}`}
-          value={name}
-          maxLength={MAX_NAME}
-          autoComplete="off"
-          onChange={(event) => setName(event.target.value)}
-        />
-        {!isDirty && (
+        <div className={styles.field}>
+          <label htmlFor="area-name">Naziv</label>
+          <input
+            id="area-name"
+            data-autofocus={area ? undefined : true}
+            className={styles.input}
+            aria-describedby="area-error"
+            aria-invalid={error ? true : undefined}
+            value={name}
+            maxLength={MAX_NAME}
+            autoComplete="off"
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <label className={styles.checkLabel}>
+          Privatna, vidim je samo ja
+          <input type="checkbox" role="switch" checked={isPrivate} onChange={(event) => setIsPrivate(event.target.checked)} />
+        </label>
+        {area && (
           <button
             type="button"
-            className={styles.shareButton}
-            aria-label={`${area.name}: ${area.isPrivate ? "privatna, podeli" : "zajednička, učini privatnom"}`}
-            title={area.isPrivate ? "Vidiš je samo ti. Dodirni da bude zajednička." : "Vide je svi nalozi. Dodirni da bude privatna."}
-            disabled={pending}
-            onClick={() =>
-              run(() => (area.isPrivate ? shareArea(area.id) : unshareArea(area.id)), {
-                onSuccess: () =>
-                  showToast({ message: area.isPrivate ? `Sada je zajednička: ${area.name}` : `Sada je privatna: ${area.name}` }),
-              })
-            }
-          >
-            {area.isPrivate ? <Lock size={16} aria-hidden="true" /> : <Users size={16} aria-hidden="true" />}
-            {area.isPrivate ? "Privatna" : "Zajednička"}
-          </button>
-        )}
-        {isDirty ? (
-          <button type="submit" className={styles.textButton} disabled={pending}>
-            Sačuvaj
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={`Arhiviraj oblast ${area.name}`}
-            title="Arhiviraj: više se ne nudi, a možeš da je vratiš"
+            className="button secondary"
+            title="Više se ne nudi, a možeš da je vratiš"
             disabled={pending}
             onClick={() =>
               run(() => setAreaArchived(area.id, true), {
-                onSuccess: () =>
-                  showToast({ message: `Arhivirano: ${area.name}`, undo: () => setAreaArchived(area.id, false) }),
+                onError: setError,
+                onSuccess: () => {
+                  onClose();
+                  showToast({ message: `Arhivirano: ${area.name}`, undo: () => setAreaArchived(area.id, false) });
+                },
               })
             }
           >
-            <Archive size={20} aria-hidden="true" />
+            Arhiviraj oblast
           </button>
         )}
+        <div className={styles.saveBar}>
+          <p id="area-error" role="alert" className={styles.error}>
+            {error}
+          </p>
+          <button type="submit" className="button" disabled={pending}>
+            {pending ? "Čuvam…" : "Sačuvaj"}
+          </button>
+        </div>
       </form>
+    </Sheet>
+  );
+}
+
+export function AreaRow({ area }: { area: Area }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <li className={styles.item}>
+      <button
+        type="button"
+        className={settings.area}
+        title="Otvori i izmeni"
+        aria-haspopup="dialog"
+        onClick={() => setEditing(true)}
+      >
+        <span>{area.name}</span>
+        <span>
+          {area.isPrivate ? <Lock size={16} aria-hidden="true" /> : <Users size={16} aria-hidden="true" />}
+          {area.isPrivate ? "Privatna" : "Zajednička"}
+        </span>
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
+      {editing && <AreaSheet area={area} onClose={() => setEditing(false)} />}
+    </li>
+  );
+}
+
+export function ArchivedAreaRow({ area }: { area: Area }) {
+  const { pending, run } = useAction();
+  return (
+    <li className={`${styles.item} ${styles.archived}`}>
+      <span>{area.name}</span>
+      <button
+        type="button"
+        className="button secondary"
+        title="Vrati među aktivne oblasti"
+        disabled={pending}
+        onClick={() => run(() => setAreaArchived(area.id, false))}
+      >
+        Vrati
+      </button>
     </li>
   );
 }
 
 export function AddArea() {
-  const { pending, run } = useAction();
-  const id = useId();
-  const [name, setName] = useState("");
-  const [isPrivate, setIsPrivate] = useState(false);
-  const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        setError("");
-        run(() => createArea(name, isPrivate), { onError: setError, onSuccess: () => setName("") });
-      }}
-    >
-      <div className={styles.inlineForm}>
-        <input
-          className={styles.input}
-          aria-label="Nova oblast"
-          aria-describedby={id}
-          aria-invalid={error ? true : undefined}
-          placeholder="Nova oblast"
-          value={name}
-          maxLength={MAX_NAME}
-          autoComplete="off"
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button type="submit" className="button secondary" disabled={pending}>
-          Dodaj
-        </button>
-      </div>
-      <label className={styles.checkLabel}>
-        Privatna, vidim je samo ja
-        <input type="checkbox" role="switch" checked={isPrivate} onChange={(event) => setIsPrivate(event.target.checked)} />
-      </label>
-      <p id={id} role="alert" className={styles.error}>
-        {error}
-      </p>
-    </form>
+    <>
+      <button
+        type="button"
+        className={`button secondary ${settings.wide}`}
+        aria-haspopup="dialog"
+        onClick={() => setAdding(true)}
+      >
+        <Plus size={20} aria-hidden="true" />
+        Dodaj oblast
+      </button>
+      {adding && <AreaSheet onClose={() => setAdding(false)} />}
+    </>
   );
 }

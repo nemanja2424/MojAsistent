@@ -34,6 +34,64 @@
   font-weight: 400;
 }
 
+/* Sekcija koja se skuplja: ceo naslov je dugme. */
+.fold {
+  margin-top: 1rem;
+}
+
+.fold .sectionHeader {
+  min-height: 2.75rem;
+  margin-bottom: 0.25rem;
+}
+
+.fold h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.fold h2 button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold h2 button:active {
+  opacity: 0.7;
+}
+
+.fold h2 .foldTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.fold h2 small {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.fold h2 svg {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.fold h2 button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
 .list {
   padding: 0;
   border: 1px solid var(--border);
@@ -408,10 +466,6 @@ button.rowMain:active,
 
 .danger {
   color: var(--danger) !important;
-}
-
-.dangerOutline {
-  border-color: var(--danger) !important;
 }
 
 .addButton {
@@ -964,26 +1018,6 @@ textarea.input {
   flex: none;
 }
 
-.areaRow {
-  display: flex;
-  align-items: center;
-  padding-right: 0.25rem;
-}
-
-.areaRow input {
-  flex: 1;
-  min-width: 0;
-  min-height: 3.25rem;
-  padding: 0 0.875rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-}
-
-.areaRow .textButton {
-  padding: 0 0.75rem;
-}
-
 .toggle {
   padding-right: 0.875rem;
   cursor: pointer;
@@ -1038,25 +1072,6 @@ textarea.input {
   min-height: 2.75rem;
   color: var(--text-muted);
   cursor: pointer;
-}
-
-.shareButton {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.shareButton:hover {
-  color: var(--text);
 }
 
 .invite {
