@@ -8,6 +8,8 @@ export const MAX_TITLE = 300;
 export const MAX_NAME = 80;
 export const MAX_NOTE = 5000;
 export const MAX_SEARCH = 100;
+/** Poruka za Rajku. */
+export const MAX_MESSAGE = 8000;
 /** Najviše obaveza u jednom planu nedelje. */
 export const MAX_BATCH = 100;
 

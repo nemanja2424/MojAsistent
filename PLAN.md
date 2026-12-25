@@ -24,8 +24,7 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Ekrani
 
-Donja traka: Danas, Plan, AI agent i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno.
-AI agent je za sada prazna strana.
+Donja traka: Danas, Plan, Rajka i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima i kod Rajke ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno, osim kod Rajke, gde su na tom mestu njeni chatovi.
 Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
 ### Danas (početni)
@@ -65,6 +64,18 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Navika se arhivira, a istorija ostaje. Zauvek se briše samo iz arhive.
 - Nema niza koji se resetuje na nulu zbog jednog propuštenog dana.
 - Početne navike: trening, čitanje, sređivanje kuće. Učestalost se bira pri dodavanju.
+
+### Rajka
+- AI chat koji za sada samo odgovara na pitanja. Ne vidi obaveze i nema internet.
+- Odgovara na jeziku poslednje poruke, srpskom ili engleskom. Na srpskom latinicom, na „ti“, kratko; kaže kad nešto ne zna.
+- Gore levo je ime chata, a gore desno „Novi chat“ i lista svih chatova: pretraga po imenu, zakačeni na vrhu, grupe po datumu.
+- Ime daje AI kad prepozna temu. Upisano ime AI više ne menja.
+- Odgovor se ispisuje dok nastaje i može da se zaustavi. Čuva se i kad se telefon zaključa ili se otvori druga strana.
+- Kopiranje odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
+- „Razmisli duže“ uključuje duže razmišljanje; osnovno je isključeno, zbog brzine.
+- Nov chat je privatan. Kad vlasnik isključi privatnost, drugi nalog vidi ceo razgovor i piše u njemu, a uz pitanja stoji ko ih je poslao. Ime, kačenje, privatnost i brisanje su samo za vlasnika.
+- Navigacija se skriva samo dok je otvorena tastatura.
+- Kasnije: čitanje i dodavanje obaveza, pretraga interneta, slike, čitanje naglas.
 
 ### Brzi unos (+)
 - Jedno polje. Primeri: `zubar 14.2. u 15h`, `sutra pozovi Marka`, `za 2 dana predaja projekta`, `odluka: pravila giveawaya`.
@@ -147,6 +158,10 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 **voice_settings:** `character_limit`; granica našeg brojača, uvek jedan red
 
+**chats:** `id`, `owner_id`, `title` (prazno dok tema nije jasna), `is_private`, `pinned_at`, `busy_until`, `created_at`, `updated_at`
+
+**chat_messages:** `id`, `chat_id`, `role` (`user` | `assistant`), `author_id`, `content`, `is_partial`, `created_at`
+
 **login_attempts:** `id`, `user_id`, `attempted_at`; najviše 5 pogrešnih pokušaja za 5 minuta
 
 ### Računanje dana
@@ -171,7 +186,7 @@ Svaka faza se završava nečim što radi na telefonu.
 
 ## Namerno izostavljeno iz prve verzije
 
-AI, sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika.
+Sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika.
 
 ## Odlučeno 25. decembra 2026.
 

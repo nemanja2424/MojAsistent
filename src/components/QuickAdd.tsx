@@ -35,9 +35,9 @@ type Props = {
 export function QuickAdd(props: Props) {
   const { adding, startAdding, stopAdding } = useApp();
   const pathname = usePathname();
-  // Na strani Navike dugme dodaje naviku, a u podešavanjima nema šta da doda.
+  // Na strani Navike dugme dodaje naviku, a u podešavanjima i kod Rajke nema šta da doda.
   const isHabits = pathname === "/navike";
-  if (pathname === "/podesavanja") return null;
+  if (pathname === "/podesavanja" || pathname === "/agent") return null;
   return (
     <>
       <button

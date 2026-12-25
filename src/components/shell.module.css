@@ -43,6 +43,10 @@
   outline-offset: -4px;
 }
 
+:global(html[data-keyboard]) .nav {
+  display: none; /* samo kod Rajke, dok je otvorena tastatura */
+}
+
 .nav[data-open] {
   z-index: 13; /* otvoren meni ide preko dugmeta + i obaveštenja */
 }

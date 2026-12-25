@@ -1,0 +1,62 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { canSeeChat, runningAnswers } from "@/lib/chats";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/session";
+import type { ActionResult } from "@/lib/types";
+import { checkName, isId } from "@/lib/validation";
+
+const MISSING = "Ovaj chat ne postoji ili ga je otvorio drugi nalog.";
+
+const finish = (rowCount: number | null): ActionResult => {
+  if (rowCount !== 1) return { error: MISSING };
+  revalidatePath("/", "layout");
+  return {};
+};
+
+/** Upisano ime AI više ne menja. */
+export async function renameChat(id: string, input: string): Promise<ActionResult> {
+  const user = await requireSession();
+  const name = checkName(input);
+  if (name.error !== undefined) return { error: name.error };
+  if (!isId(id)) return { error: MISSING };
+  const { rowCount } = await db().query("UPDATE chats SET title = $3 WHERE id = $2 AND owner_id = $1", [user.id, id, name.value]);
+  return finish(rowCount);
+}
+
+export async function setChatPrivate(id: string, isPrivate: boolean): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  // Nejasan zahtev ne sme da otkrije chat.
+  const { rowCount } = await db().query("UPDATE chats SET is_private = $3 WHERE id = $2 AND owner_id = $1", [
+    user.id, id, isPrivate !== false,
+  ]);
+  return finish(rowCount);
+}
+
+export async function setChatPinned(id: string, isPinned: boolean): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const { rowCount } = await db().query(
+    "UPDATE chats SET pinned_at = CASE WHEN $3::boolean THEN now() END WHERE id = $2 AND owner_id = $1",
+    [user.id, id, isPinned === true],
+  );
+  return finish(rowCount);
+}
+
+export async function deleteChat(id: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const { rowCount } = await db().query("DELETE FROM chats WHERE id = $2 AND owner_id = $1", [user.id, id]);
+  if (rowCount === 1) runningAnswers.get(id)?.abort();
+  return finish(rowCount);
+}
+
+/** Prekida odgovor koji nastaje. Ono što je do tada napisano ostaje. */
+export async function stopAnswer(id: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id) || !(await canSeeChat(user, id))) return { error: MISSING };
+  runningAnswers.get(id)?.abort();
+  return {};
+}

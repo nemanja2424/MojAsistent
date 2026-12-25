@@ -9,7 +9,7 @@ import styles from "./shell.module.css";
 const LINKS = [
   { href: "/", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
   { href: "/plan", label: "Plan", hint: "Sve što dolazi i otvorene odluke", Icon: CalendarDays },
-  { href: "/agent", label: "AI agent", hint: "AI agent", Icon: Bot },
+  { href: "/agent", label: "Rajka", hint: "Razgovor sa Rajkom, AI asistentom", Icon: Bot },
 ];
 
 /** Iza tri tačkice */
@@ -73,16 +73,19 @@ export function Navigation() {
           ))}
         </div>
       </nav>
-      <div className={styles.tools}>
-        <Link
-          href="/pretraga"
-          aria-label="Pretraga"
-          title="Pretraži sve obaveze, odluke i beleške"
-          aria-current={current("/pretraga")}
-        >
-          <Search size={24} aria-hidden="true" />
-        </Link>
-      </div>
+      {/* Kod Rajke su na tom mestu njeni chatovi. */}
+      {pathname !== "/agent" && (
+        <div className={styles.tools}>
+          <Link
+            href="/pretraga"
+            aria-label="Pretraga"
+            title="Pretraži sve obaveze, odluke i beleške"
+            aria-current={current("/pretraga")}
+          >
+            <Search size={24} aria-hidden="true" />
+          </Link>
+        </div>
+      )}
     </>
   );
 }

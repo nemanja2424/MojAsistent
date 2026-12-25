@@ -1,0 +1,489 @@
+"use client";
+
+import { ArrowDown, ChevronDown, Lock, Menu, Pencil, RefreshCw, SquarePen, Users } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { stopAnswer } from "@/actions/chats";
+import { readChatEvents } from "@/lib/chat-stream";
+import { chatName } from "@/lib/chat-text";
+import type { Chat, ChatMessage } from "@/lib/types";
+import { useAction, useApp } from "../AppProvider";
+import ui from "../ui.module.css";
+import { ChatList } from "./ChatList";
+import { ChatSheet } from "./ChatSheet";
+import { Composer } from "./Composer";
+import { CopyButton, Markdown } from "./Markdown";
+import styles from "./chat.module.css";
+
+const SUGGESTIONS = [
+  "Kako da lepo odbijem sastanak?",
+  "Napiši kratak mejl klijentu da kasnim sa rokom",
+  "Napravi mi plan učenja za ispit za 7 dana",
+  "Šta da spremim za brzu večeru od jaja i povrća?",
+];
+
+type AuthoredQuestion = Pick<ChatMessage, "content" | "authorId" | "authorName">;
+
+/** Odgovor koji upravo stiže. */
+type Live = {
+  run: number;
+  /** null dok server ne napravi nov chat. */
+  chatId: string | null;
+  isNew: boolean;
+  /** null dok server ne sačuva pitanje. */
+  questionId: string | null;
+  question: AuthoredQuestion;
+  /** Raniji odgovor na isto pitanje. */
+  replacedId: string | null;
+  text: string;
+  isThinking: boolean;
+};
+
+/** Posle neuspeha je pitanje ili sačuvano, ili vraćeno u polje. */
+type Problem = { chatId: string | null; message: string; isSaved: boolean };
+
+const isAfter = (message: ChatMessage, id: string) => Number(message.id) > Number(id);
+
+/** Navigacija se skriva samo dok je otvorena tastatura; samo polje ostaje u fokusu i kad se ona zatvori. */
+function useKeyboardFlag() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let width = window.innerWidth;
+    let tallest = window.innerHeight;
+    const update = () => {
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        tallest = 0;
+      }
+      tallest = Math.max(tallest, window.innerHeight);
+      const isTouch = window.matchMedia("(pointer: coarse)").matches;
+      const isTyping = document.activeElement?.matches("input, textarea") ?? false;
+      root.toggleAttribute("data-keyboard", isTouch && isTyping && tallest - window.innerHeight > 150);
+    };
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      root.removeAttribute("data-keyboard");
+    };
+  }, []);
+}
+
+/** Drži dno razgovora na ekranu dok odgovor raste, osim ako je strana pomerena naviše. */
+function useStickToBottom(chatId: string | null) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const isStuck = useRef(true);
+  const [isAway, setIsAway] = useState(false);
+
+  const toBottom = useCallback(() => {
+    isStuck.current = true;
+    setIsAway(false);
+    const element = scroller.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, []);
+
+  useLayoutEffect(() => {
+    isStuck.current = true;
+    const element = scroller.current!;
+    element.scrollTop = element.scrollHeight;
+  }, [chatId]);
+
+  useEffect(() => {
+    const element = scroller.current!;
+    const observer = new ResizeObserver(() => {
+      if (isStuck.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    observer.observe(content.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const onScroll = () => {
+    const { scrollHeight, scrollTop, clientHeight } = scroller.current!;
+    const distance = scrollHeight - scrollTop - clientHeight;
+    isStuck.current = distance < 60;
+    setIsAway(distance > 240);
+  };
+  return { scroller, content, isAway, toBottom, onScroll };
+}
+
+export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMessage[] }) {
+  const { user, others } = useApp();
+  const { pending: isStopping, run: runAction } = useAction();
+  const router = useRouter();
+  const chatId = useSearchParams().get("chat");
+  const chat = chats.find(({ id }) => id === chatId) ?? null;
+
+  const [live, setLive] = useState<Live | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [text, setText] = useState("");
+  const [think, setThink] = useState(false);
+  const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
+  const [isListOpen, setIsListOpen] = useState(false);
+  const [optionsId, setOptionsId] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const lastRun = useRef(0);
+  const request = useRef<AbortController | null>(null);
+  const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId);
+  useKeyboardFlag();
+
+  // Odgovor se i dalje piše na serveru; prekida se samo njegovo praćenje.
+  useEffect(() => () => request.current?.abort(), []);
+
+  const isLiveHere = live !== null && (live.chatId === chatId || (live.isNew && chatId === null));
+  const isLiveSaved =
+    live?.questionId != null &&
+    messages.some((message) => message.role === "assistant" && isAfter(message, live.questionId!) && message.id !== live.replacedId);
+  const active = isLiveHere && !isLiveSaved ? live : null;
+  /** Odgovor pokrenut sa drugog uređaja ili naloga, ili pre osvežavanja strane. */
+  const isAnsweringElsewhere = !active && chat !== null && chat.isAnswering;
+  const isBusy = active !== null || isAnsweringElsewhere;
+  const isMissing = chatId !== null && !chat && !active;
+
+  const { questionId } = active ?? {};
+  const shown = questionId ? messages.filter((message) => !isAfter(message, questionId) && message.id !== questionId) : messages;
+  const last = shown.at(-1);
+  const lastQuestion = messages.findLast((message) => message.role === "user");
+  const isEditing = editing !== null && !isBusy && editing.questionId === lastQuestion?.id;
+  const problemHere = problem?.chatId === chatId && !isBusy ? problem : null;
+  const isUnanswered = !isBusy && last?.role === "user";
+  const showAuthors = chat?.isPrivate === false || messages.some(({ authorId }) => authorId !== null && authorId !== user.id);
+
+  const refreshEvery = isAnsweringElsewhere ? 2000 : chat && !chat.isPrivate && !active ? 8000 : null;
+  useEffect(() => {
+    if (!refreshEvery) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") startTransition(() => router.refresh());
+    }, refreshEvery);
+    return () => clearInterval(timer);
+  }, [router, refreshEvery]);
+
+  const focusField = () => {
+    // Na telefonu bi ovo samo otvorilo tastaturu.
+    if (!window.matchMedia("(pointer: coarse)").matches) field.current?.focus();
+  };
+
+  const startNew = () => {
+    request.current?.abort();
+    setLive(null);
+    setProblem(null);
+    setIsListOpen(false);
+    focusField();
+  };
+
+  const ask = async (mode: "send" | "retry" | "edit", content: string) => {
+    const run = ++lastRun.current;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const target = mode === "send" ? null : lastQuestion!;
+    const ownQuestion = { content, authorId: user.id, authorName: user.name };
+    let savedIn: string | null = null;
+
+    setProblem(null);
+    setLive({
+      run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
+      question: mode === "retry" ? target! : ownQuestion,
+      replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
+      text: "", isThinking: false,
+    });
+    toBottom();
+
+    const update = (change: Partial<Live>) => setLive((current) => (current?.run === run ? { ...current, ...change } : current));
+    /** Umesto praćenja ostaje ono što je na serveru. */
+    const giveUp = (next: Problem | null) =>
+      startTransition(() => {
+        setLive((current) => (current?.run === run ? null : current));
+        if (next) setProblem(next);
+        router.refresh();
+      });
+
+    let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
+    try {
+      const response = await fetch("/api/rajka", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatId, mode, text: content, think }),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) {
+        if ([400, 401, 409].includes(response.status)) refusal = await response.text();
+        throw new Error(refusal);
+      }
+      let answer = "";
+      let isFinished = false;
+      for await (const events of readChatEvents(response.body)) {
+        let hasText = false;
+        for (const event of events) {
+          if (event.type === "start") {
+            savedIn = event.chatId;
+            update({ chatId: event.chatId, questionId: event.questionId });
+            // Ako je u međuvremenu otvoren drugi chat, ostaje on.
+            const isStillHere = !new URLSearchParams(window.location.search).has("chat");
+            if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
+          } else if (event.type === "thinking") update({ isThinking: true });
+          else if (event.type === "text") {
+            answer += event.text;
+            hasText = true;
+          } else if (event.type === "error") {
+            isFinished = true;
+            giveUp({ chatId: savedIn, message: event.message, isSaved: true });
+          } else {
+            // „done“ i „title“
+            isFinished = true;
+            startTransition(() => router.refresh());
+          }
+        }
+        if (hasText) update({ text: answer, isThinking: false });
+      }
+      if (!isFinished) giveUp(null);
+    } catch {
+      if (controller.signal.aborted) return;
+      if (savedIn) return giveUp(null); // Veza je pukla, a server i dalje piše odgovor.
+      if (mode !== "retry") setText((current) => current || content);
+      if (mode === "edit") setEditing({ questionId: target!.id, draft: "" });
+      giveUp({ chatId, message: refusal, isSaved: mode === "retry" });
+    }
+  };
+
+  const send = (content: string) => {
+    const mode = isEditing ? "edit" : "send";
+    setText(isEditing ? editing.draft : "");
+    setEditing(null);
+    void ask(mode, content);
+  };
+  const retry = () => void ask("retry", "");
+
+  const stopId = active ? active.chatId : (chat?.id ?? null);
+  const stop = stopId && !isStopping ? () => runAction(() => stopAnswer(stopId)) : null;
+  const options = chats.find(({ id }) => id === optionsId);
+  const isOwner = chat?.ownerId === user.id;
+  const isEmpty = !active && !isMissing && messages.length === 0;
+
+  return (
+    <div className={styles.chat} data-chat>
+      <header className={styles.header}>
+        <div className={styles.heading}>
+          <h1>
+            {chat && isOwner ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                title="Ime, kačenje na vrh, privatnost i brisanje"
+                onClick={() => setOptionsId(chat.id)}
+              >
+                <span>{chatName(chat)}</span>
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
+            ) : (
+              <span>{chat ? chatName(chat) : chatId || active ? "Novi chat" : "Rajka"}</span>
+            )}
+          </h1>
+          <p>
+            {chat && (chat.isPrivate ? <Lock size={13} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />)}
+            {!chat
+              ? "AI asistent"
+              : chat.isPrivate
+                ? "Rajka, AI · privatno"
+                : `Rajka, AI · ${isOwner ? `vidi i ${others.join(", ")}` : `deli ${chat.ownerName}`}`}
+          </p>
+        </div>
+        <Link href="/agent" className={ui.iconButton} aria-label="Novi chat" title="Novi chat" onClick={startNew}>
+          <SquarePen size={22} aria-hidden="true" />
+        </Link>
+        <button
+          type="button"
+          className={ui.iconButton}
+          aria-haspopup="dialog"
+          aria-label="Svi chatovi"
+          title="Svi chatovi"
+          onClick={() => setIsListOpen(true)}
+        >
+          <Menu size={24} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div ref={scroller} className={styles.scroller} onScroll={onScroll}>
+        <div ref={content} className={styles.thread}>
+          {isMissing && (
+            <div className={styles.empty}>
+              <h2>Ovaj chat nije dostupan</h2>
+              <p>Obrisan je ili je privatan.</p>
+              <Link href="/agent" className={ui.chip} onClick={startNew}>
+                Novi chat
+              </Link>
+            </div>
+          )}
+          {isEmpty && (
+            <div className={styles.empty}>
+              <h2>Zdravo, {user.name}. Šta te zanima?</h2>
+              <p>Ja sam Rajka, AI asistent. Umem da pogrešim, pa važne stvari proveri.</p>
+              <ul>
+                {SUGGESTIONS.map((suggestion) => (
+                  <li key={suggestion}>
+                    <button type="button" onClick={() => send(suggestion)}>
+                      {suggestion}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {shown.map((message) =>
+            message.role === "user" ? (
+              <Question key={message.id} question={message} showAuthor={showAuthors} userId={user.id}>
+                {!isBusy && !isEditing && message.id === lastQuestion?.id && message.authorId === user.id && (
+                  <button
+                    type="button"
+                    className={ui.iconButton}
+                    aria-label="Izmeni pitanje"
+                    title="Izmeni pitanje"
+                    onClick={() => {
+                      setEditing({ questionId: message.id, draft: text });
+                      setText(message.content);
+                      field.current?.focus();
+                    }}
+                  >
+                    <Pencil size={18} aria-hidden="true" />
+                  </button>
+                )}
+              </Question>
+            ) : (
+              <article key={message.id} className={styles.answer} aria-label="Rajka">
+                <Markdown text={message.content} />
+                {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
+                <div className={styles.actions}>
+                  <CopyButton label="Kopiraj odgovor" getText={() => message.content} />
+                  {!isBusy && message === last && (
+                    <button
+                      type="button"
+                      className={ui.iconButton}
+                      aria-label="Napiši nov odgovor"
+                      title="Napiši nov odgovor"
+                      onClick={retry}
+                    >
+                      <RefreshCw size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </article>
+            ),
+          )}
+
+          {active && (
+            <>
+              <Question question={active.question} showAuthor={showAuthors} userId={user.id} />
+              <article className={styles.answer} aria-label="Rajka" aria-busy="true">
+                {active.text ? <Markdown text={active.text} /> : <Writing isThinking={active.isThinking} />}
+              </article>
+            </>
+          )}
+          {isAnsweringElsewhere && <Writing isThinking={false} />}
+
+          {(isUnanswered || problemHere?.isSaved) && (
+            <div className={styles.problem} role="alert">
+              <p>{problemHere?.isSaved ? problemHere.message : "Na ovo pitanje nema odgovora."}</p>
+              <button type="button" className={ui.chip} onClick={retry}>
+                <RefreshCw size={18} aria-hidden="true" />
+                Pokušaj ponovo
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className={styles.bottom}>
+        {isAway && (
+          <button type="button" className={styles.down} aria-label="Na dno" title="Na dno" onClick={toBottom}>
+            <ArrowDown size={20} aria-hidden="true" />
+          </button>
+        )}
+        <p role="status" className={ui.srOnly}>
+          {isBusy ? "Rajka odgovara." : ""}
+        </p>
+        {!isMissing && (
+          <Composer
+            ref={field}
+            text={text}
+            onText={(next) => {
+              setText(next);
+              if (problem && !problem.isSaved) setProblem(null);
+            }}
+            think={think}
+            onThink={setThink}
+            isBusy={isBusy}
+            onStop={stop}
+            onSend={send}
+            onCancelEdit={
+              isEditing
+                ? () => {
+                    setText(editing.draft);
+                    setEditing(null);
+                  }
+                : null
+            }
+            error={problemHere && !problemHere.isSaved ? problemHere.message : ""}
+          />
+        )}
+      </div>
+
+      {isListOpen && (
+        <ChatList
+          chats={chats}
+          currentId={chatId}
+          onNew={startNew}
+          onOptions={({ id }) => setOptionsId(id)}
+          onClose={() => setIsListOpen(false)}
+        />
+      )}
+      {options && (
+        <ChatSheet
+          key={options.id}
+          chat={options}
+          onClose={() => setOptionsId(null)}
+          onDeleted={() => {
+            setOptionsId(null);
+            if (options.id !== chatId) return;
+            startNew();
+            router.replace("/agent");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Question({
+  question,
+  showAuthor,
+  userId,
+  children,
+}: {
+  question: AuthoredQuestion;
+  showAuthor: boolean;
+  userId: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <article className={styles.question}>
+      {showAuthor && <p className={styles.author}>{question.authorId === userId ? "Ti" : question.authorName}</p>}
+      <p className={styles.bubble}>{question.content}</p>
+      {children}
+    </article>
+  );
+}
+
+function Writing({ isThinking }: { isThinking: boolean }) {
+  return (
+    <p className={styles.writing}>
+      <span className={styles.dots} aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      {isThinking ? "Razmišlja…" : <span className={ui.srOnly}>Rajka piše</span>}
+    </p>
+  );
+}

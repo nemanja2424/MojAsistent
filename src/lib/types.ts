@@ -75,5 +75,32 @@ export type Habit = HabitInput & {
   days: Day[];
 };
 
+/** Razgovor sa Rajkom. */
+export type Chat = {
+  id: string;
+  /** Prazno dok ga AI ili vlasnik ne imenuje. */
+  title: string;
+  /** Početak prvog pitanja. */
+  excerpt: string;
+  isPrivate: boolean;
+  isPinned: boolean;
+  isAnswering: boolean;
+  ownerId: string;
+  ownerName: string;
+  /** Dan poslednje poruke. */
+  day: Day;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  /** Prazno kod Rajkinih odgovora. */
+  authorId: string | null;
+  authorName: string | null;
+  /** Odgovor je zaustavljen ili prekinut. */
+  isPartial: boolean;
+};
+
 /** Rezultat akcije. Bez `error` je uspešna. `code` je kod za prijavu novog naloga. */
 export type ActionResult = { error?: string; code?: string };
