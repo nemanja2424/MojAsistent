@@ -6,7 +6,6 @@ import { ItemRow } from "@/components/ItemRow";
 import { MoveForward } from "@/components/MoveForward";
 import { PageHeader } from "@/components/PageHeader";
 import { PeriodNav } from "@/components/PeriodNav";
-import { PlanTabs } from "@/components/PlanTabs";
 import { ScopeFilter } from "@/components/ScopeFilter";
 import { Collapsed, Section } from "@/components/Section";
 import { addDays, formatWeek, startOfWeek, weekday } from "@/lib/day";
@@ -54,14 +53,13 @@ export default async function WeekPage({
 
   const weekLink = (offset: number, label: string) => {
     const day = addDays(monday, offset);
-    return isDay(day) ? { href: filterHref("/plan/nedelja", scope, { od: day }), label } : null;
+    return isDay(day) ? { href: filterHref("/nedelja", scope, { od: day }), label } : null;
   };
 
   return (
     <>
-      <PageHeader title="Plan" />
-      <PlanTabs current="/plan/nedelja" scope={scope} />
-      <ScopeFilter path="/plan/nedelja" scope={scope} params={{ od: isCurrent ? undefined : monday }} />
+      <PageHeader title="Pregled nedelje" />
+      <ScopeFilter path="/nedelja" scope={scope} params={{ od: isCurrent ? undefined : monday }} />
       <PeriodNav
         title={formatWeek(monday, today)}
         previous={weekLink(-7, "Prethodna nedelja")}

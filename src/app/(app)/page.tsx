@@ -72,14 +72,14 @@ export default async function TodayPage({
       )}
       {weekday(today) === 7 && (
         <p className={ui.section}>
-          <Link href={filterHref("/plan/nedelja", scope)} className={ui.chip}>
+          <Link href={filterHref("/nedelja", scope)} className={ui.chip}>
             Pregled ove nedelje
           </Link>
         </p>
       )}
       {weekday(today) === 1 && (
         <p className={ui.section}>
-          <Link href={filterHref("/plan/nedelja", scope, { od: addDays(today, -7) })} className={ui.chip}>
+          <Link href={filterHref("/nedelja", scope, { od: addDays(today, -7) })} className={ui.chip}>
             Pregled prošle nedelje
           </Link>
         </p>

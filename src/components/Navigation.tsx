@@ -1,30 +1,75 @@
 "use client";
 
-import { CalendarDays, Repeat, Search, Settings, Sun } from "lucide-react";
+import { Bot, CalendarDays, ClipboardCheck, Ellipsis, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import styles from "./shell.module.css";
 
 const LINKS = [
   { href: "/", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
   { href: "/plan", label: "Plan", hint: "Sve što dolazi i otvorene odluke", Icon: CalendarDays },
+  { href: "/agent", label: "AI agent", hint: "AI agent", Icon: Bot },
+];
+
+/** Iza tri tačkice */
+const MORE = [
   { href: "/navike", label: "Navike", hint: "Navike, ova nedelja i istorija", Icon: Repeat },
+  { href: "/nedelja", label: "Pregled nedelje", hint: "Šta je završeno, a šta je ostalo", Icon: ClipboardCheck },
+  { href: "/podesavanja", label: "Podešavanja", hint: "Kraj dana, oblasti, odjava", Icon: Settings },
 ];
 
 export function Navigation() {
   const pathname = usePathname();
-  const current = (href: string) =>
-    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)) ? "page" : undefined;
+  const [open, setOpen] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const isCurrent = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  const current = (href: string) => (isCurrent(href) ? "page" : undefined);
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      moreButton.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   return (
     <>
-      <nav className={styles.nav} aria-label="Glavna navigacija">
+      <nav className={styles.nav} aria-label="Glavna navigacija" data-open={open || undefined}>
+        {/* Hvata dodir sa strane, pa on samo zatvara meni, a ne pritiska ono ispod. */}
+        {open && <div className={styles.backdrop} onClick={close} />}
         {LINKS.map(({ href, label, hint, Icon }) => (
-          <Link key={href} href={href} className={styles.link} title={hint} aria-current={current(href)}>
+          <Link key={href} href={href} className={styles.link} title={hint} aria-current={current(href)} onClick={close}>
             <Icon size={24} aria-hidden="true" />
             {label}
           </Link>
         ))}
+        <button
+          ref={moreButton}
+          type="button"
+          className={styles.link}
+          title="Navike, pregled nedelje i podešavanja"
+          aria-expanded={open}
+          aria-controls="more-menu"
+          aria-current={MORE.some(({ href }) => isCurrent(href)) || undefined}
+          onClick={() => setOpen(!open)}
+        >
+          <Ellipsis size={24} aria-hidden="true" />
+          Još
+        </button>
+        <div id="more-menu" className={styles.menu} hidden={!open}>
+          {MORE.map(({ href, label, hint, Icon }) => (
+            <Link key={href} href={href} title={hint} aria-current={current(href)} onClick={close}>
+              <Icon size={22} aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </div>
       </nav>
       <div className={styles.tools}>
         <Link
@@ -34,14 +79,6 @@ export function Navigation() {
           aria-current={current("/pretraga")}
         >
           <Search size={24} aria-hidden="true" />
-        </Link>
-        <Link
-          href="/podesavanja"
-          aria-label="Podešavanja"
-          title="Podešavanja: kraj dana, oblasti, odjava"
-          aria-current={current("/podesavanja")}
-        >
-          <Settings size={24} aria-hidden="true" />
         </Link>
       </div>
     </>

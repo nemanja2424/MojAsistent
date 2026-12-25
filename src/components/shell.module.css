@@ -23,7 +23,11 @@
 
 .link {
   flex: 1;
-  max-width: calc(var(--column) / 3);
+  max-width: calc(var(--column) / 4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -37,6 +41,66 @@
 
 .link:focus-visible {
   outline-offset: -4px;
+}
+
+.nav[data-open] {
+  z-index: 13; /* otvoren meni ide preko dugmeta + i obaveštenja */
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
+.menu {
+  position: absolute;
+  right: calc(var(--side) + 0.75rem);
+  bottom: calc(100% + 0.5rem);
+  min-width: 14rem;
+  padding: 0.375rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 1rem;
+  background: var(--raised);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.7);
+  animation: menu-in 140ms ease-out;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0 0.875rem;
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .menu a:hover {
+    background: var(--selected);
+  }
+}
+
+.menu a:active {
+  opacity: 0.7;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
 }
 
 .tools {
@@ -56,9 +120,12 @@
   transition: color 150ms ease;
 }
 
-.link:hover,
-.tools a:hover {
-  color: var(--text);
+/* Samo za miša; na telefonu bi boja ostala i posle dodira. */
+@media (hover: hover) {
+  .link:hover,
+  .tools a:hover {
+    color: var(--text);
+  }
 }
 
 .link:active,
@@ -66,7 +133,9 @@
   opacity: 0.7;
 }
 
-.link[aria-current="page"],
+.link[aria-current],
+.link[aria-expanded="true"],
+.menu a[aria-current="page"],
 .tools a[aria-current="page"] {
   color: var(--primary);
 }
@@ -74,7 +143,7 @@
 .header {
   min-height: 2.75rem;
   margin-bottom: 0.5rem;
-  padding-right: 6.5rem;
+  padding-right: 3.5rem;
 }
 
 .header p {

@@ -24,7 +24,8 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Ekrani
 
-Donja traka sa tri stavke (Danas, Plan, Navike), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. Pretraga i podešavanja su iza ikonica gore desno.
+Donja traka: Danas, Plan, AI agent i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno.
+AI agent je za sada prazna strana.
 Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
 ### Danas (početni)
@@ -33,16 +34,18 @@ Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozor
 - **Navike:** one koje su danas na redu. Jedan dodir štiklira, drugi poništava.
 
 ### Plan
-- Tri prikaza: Lista, Mesec i Pregled nedelje.
+- Dva prikaza: Lista i Mesec.
 - **Mesec:** broj otvorenih obaveza po danu; dodir na dan prikazuje sve za njega i nudi dodavanje sa tim datumom.
-- **Pregled nedelje:** nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.
 - **Lista:** Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
 - Zadatak ima ikonicu mete, a odluka vage, da se odmah vidi šta je šta.
 - **Odluke** su posebna sekcija, odvojena od zadataka. Primer: „datum izvlačenja za giveaway“.
 - Filter po oblasti.
 - Ista obaveza za više datuma u kasnijim mesecima i među odlukama je jedan red, uz „Još N termina“.
-- Grupne akcije postoje samo na strani Plan (Lista i Pregled nedelje): „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
+- Grupne akcije postoje samo u Listi i u Pregledu nedelje: „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
 - Na dnu je zatvorena lista poslednjih završenih i otkazanih stavki, iz koje se svaka može vratiti.
+
+### Pregled nedelje
+Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.
 
 ### Pretraga
 Ikonica na vrhu svakog ekrana. Traži po nazivu, belešci i oblasti, i među zatvorenim stavkama, bez obzira na kvačice i pismo.
