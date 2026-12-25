@@ -29,6 +29,16 @@ export function collapseSame(items: Item[]): Pick<PlanGroup, "items" | "more"> {
 export const itemDay = (item: Item, dayEndsAt: string): Day | null =>
   item.dueDate && logicalDay(item.dueDate, item.dueTime, dayEndsAt);
 
+/** Šta je za taj dan ostalo otvoreno, a šta je završeno. Tu je i ono što je bilo za taj dan, a obeleženo je kasnije. */
+export function splitDay(planned: Item[], doneThatDay: Item[], day: Day, dayEndsAt: string): { open: Item[]; done: Item[] } {
+  const ofDay = sortItems(planned.filter((item) => itemDay(item, dayEndsAt) === day), dayEndsAt);
+  const doneIds = new Set(doneThatDay.map((item) => item.id));
+  return {
+    open: ofDay.filter((item) => item.status === "open"),
+    done: [...doneThatDay, ...ofDay.filter((item) => item.status === "done" && !doneIds.has(item.id))],
+  };
+}
+
 /** Po danu, pa po vremenu. Stavke bez datuma su na kraju, po redu dodavanja. */
 export function sortItems(items: Item[], dayEndsAt: string): Item[] {
   return items.toSorted((a, b) => {

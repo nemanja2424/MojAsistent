@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { canManageVoice, resetVoiceUsage, saveVoiceLimit } from "@/lib/google-voice";
 import { requireSession } from "@/lib/session";
+import { getToday } from "@/lib/settings";
 import type { ActionResult } from "@/lib/types";
 import { checkName, isId, isTime } from "@/lib/validation";
 
@@ -103,6 +104,13 @@ export async function setDayEnd(time: string): Promise<ActionResult> {
   const user = await requireSession();
   if (!isTime(time) || time > "08:00") return { error: "Izaberi vreme od 00:00 do 08:00." };
   await db().query("UPDATE users SET day_ends_at = $1 WHERE id = $2", [time, user.id]);
+  return done();
+}
+
+/** Podsetnik za jučerašnji izveštaj se do sledećeg dana više ne prikazuje, ni na drugom uređaju. */
+export async function markReportSeen(): Promise<ActionResult> {
+  const user = await requireSession();
+  await db().query("UPDATE users SET report_seen_on = $1 WHERE id = $2", [await getToday(user), user.id]);
   return done();
 }
 

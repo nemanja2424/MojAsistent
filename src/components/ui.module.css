@@ -265,6 +265,48 @@ button.rowMain:active,
   padding: 0.75rem 0.875rem;
 }
 
+/* Malo obaveštenje na vrhu ekrana Danas */
+.reminder {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.5rem 0.25rem 0.5rem 0.875rem;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.reminder > svg {
+  flex: none;
+  color: var(--primary);
+}
+
+.reminder p {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.reminder p > * {
+  display: block;
+}
+
+.reminder p > span {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.reminder .iconButton {
+  margin-left: -0.5rem;
+}
+
+@media (max-width: 24rem) {
+  .reminder > svg {
+    display: none;
+  }
+}
+
 /* --- dugmad --- */
 
 .chips {

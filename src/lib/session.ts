@@ -3,14 +3,21 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import type { Time } from "./day";
+import type { Day, Time } from "./day";
 import { db } from "./db";
 
 const COOKIE = "mojasistent_session";
 const LAST_USER_COOKIE = "mojasistent_user";
 const SESSION_DAYS = 365;
 
-export type User = { id: string; name: string; isAdmin: boolean; dayEndsAt: Time };
+export type User = {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+  dayEndsAt: Time;
+  /** Dan u kome je poslednji put viđen jučerašnji izveštaj. */
+  reportSeenOn: Day | null;
+};
 
 // U bazi je samo heš, pa kopija baze nije dovoljna za prijavu.
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -47,7 +54,8 @@ export const getUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const { rows } = await db().query<User>(
-    `SELECT u.id, u.name, u.is_admin AS "isAdmin", left(u.day_ends_at::text, 5) AS "dayEndsAt"
+    `SELECT u.id, u.name, u.is_admin AS "isAdmin", left(u.day_ends_at::text, 5) AS "dayEndsAt",
+            u.report_seen_on AS "reportSeenOn"
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [hashToken(token)],

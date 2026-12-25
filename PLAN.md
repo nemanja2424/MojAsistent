@@ -24,12 +24,11 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Ekrani
 
-Donja traka: Danas, Plan, AI agent i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno.
+Donja traka: Danas, Plan, AI agent i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno.
 AI agent je za sada prazna strana.
 Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
 ### Danas (početni)
-- **Prošlo:** nezavršene obaveze iz prethodnih dana. Za svaku: Danas, Sutra, Datum, Odustajem. Sekcija se ne vidi kad je prazna.
 - **Obaveze:** prvo one sa vremenom, po redu, pa ostale.
 - **Navike:** one koje su danas na redu. Jedan dodir štiklira, drugi poništava.
 
@@ -43,6 +42,11 @@ Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozor
 - Ista obaveza za više datuma u kasnijim mesecima i među odlukama je jedan red, uz „Još N termina“.
 - Grupne akcije postoje samo u Listi i u Pregledu nedelje: „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
 - Na dnu je zatvorena lista poslednjih završenih i otkazanih stavki, iz koje se svaka može vratiti.
+
+### Jučerašnji izveštaj
+- Šta je juče ostalo, šta je završeno i koje su navike urađene. Za svaku nezavršenu: Danas, Sutra, Datum, Odustajem. Naknadno štikliranje se upisuje na juče.
+- **Od ranije:** nezavršeno iz dana pre jučerašnjeg. Na ekranu Danas se ništa prošlo ne prikazuje.
+- Kad počne novi dan (kraj dana iz podešavanja, podrazumevano 05:00), na vrhu ekrana Danas stoji malo obaveštenje sa dugmetom „Pogledaj“. Nestaje kad se izveštaj otvori ili se obaveštenje skloni, na svim uređajima tog naloga. Ako juče nije bilo ničega, ne prikazuje se.
 
 ### Vremeplov
 Prethodnih 7 dana, dan po dan: šta nije obeleženo, navike i šta je završeno. Štikliranje se upisuje na dan koji se gleda. Broj ispod dana kaže koliko obaveza nije obeleženo.
@@ -81,7 +85,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Sve stalne obaveze su u listi na dnu.
 
 ### Čitanje naglas (proba)
-- Zvučnik na ekranu Danas čita datum, ono što je ostalo od ranije, današnje obaveze i neurađene navike. Beleške se ne čitaju.
+- Zvučnik na ekranu Danas čita datum, današnje obaveze i neurađene navike. Beleške se ne čitaju.
 - Čita se samo ono što je prikazano, pa „Zajedničko“ preskače privatno.
 - Traka ima pauzu, sledeće, brzinu i zaustavljanje; red koji se čita je istaknut.
 - Čita Google glas (Chirp3-HD Achernar), pa taj tekst ide Google-u. Znakovi se broje pre slanja, i na granici čitanje staje uz obaveštenje. Bez ključa čitanje ne radi.
@@ -108,7 +112,7 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 ## Baza
 
-**users:** `id`, `name`, `is_admin`, `password_hash`, `invite_hash`, `invite_expires_at`, `day_ends_at`
+**users:** `id`, `name`, `is_admin`, `password_hash`, `invite_hash`, `invite_expires_at`, `day_ends_at`, `report_seen_on`
 
 **areas:** `owner_id` (prazno = zajednička), `id`, `name`, `color`, `sort_order`, `archived_at`
 

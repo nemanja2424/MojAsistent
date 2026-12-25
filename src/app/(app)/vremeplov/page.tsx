@@ -10,7 +10,7 @@ import { addDays, formatDay, PAST_DAYS, weekday } from "@/lib/day";
 import { isPlanned } from "@/lib/habit-schedule";
 import { getHabits } from "@/lib/habits";
 import { getDone, getItemsBetween } from "@/lib/items";
-import { itemDay, sortItems } from "@/lib/plan";
+import { itemDay, splitDay } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 
@@ -34,15 +34,9 @@ export default async function PastPage({
     getItemsBetween(user, days[0], today), getDone(user, day, addDays(day, 1)), getHabits(user, today),
   ]);
 
-  const openOn = (other: string) =>
-    planned.filter((item) => item.status === "open" && itemDay(item, dayEndsAt) === other);
-  const open = sortItems(openOn(day), dayEndsAt);
-  // I ono što je bilo za taj dan, a obeleženo je kasnije.
-  const doneIds = new Set(doneThatDay.map((item) => item.id));
-  const doneLater = planned.filter(
-    (item) => item.status === "done" && itemDay(item, dayEndsAt) === day && !doneIds.has(item.id),
-  );
-  const done = [...doneThatDay, ...sortItems(doneLater, dayEndsAt)];
+  const countOpen = (other: string) =>
+    planned.filter((item) => item.status === "open" && itemDay(item, dayEndsAt) === other).length;
+  const { open, done } = splitDay(planned, doneThatDay, day, dayEndsAt);
   const habits = allHabits.filter((habit) => isPlanned(habit, day));
   const name = day === yesterday ? "Juče" : day === addDays(today, -2) ? "Prekjuče" : null;
 
@@ -51,7 +45,7 @@ export default async function PastPage({
       <PageHeader title="Vremeplov" subtitle={name ? `${name}, ${formatDay(day, today)}` : formatDay(day, today)} />
       <nav className={ui.dayStrip} aria-label="Izaberi dan">
         {days.map((other) => {
-          const count = openOn(other).length;
+          const count = countOpen(other);
           const label = `${formatDay(other, today)}${count > 0 ? `, nije obeleženo: ${count}` : ""}`;
           return (
             <Link

@@ -168,13 +168,10 @@ function itemPart(item: Item): SpeechPart {
 const countTasks = (count: number) => `${numberWords(count, true)} ${plural(count, "stavka", "stavke", "stavki")}`;
 
 /** Sve što se čita na ekranu Danas, istim redom kojim je i prikazano. */
-export function readToday(today: Day, past: Item[], current: Item[], habits: Habit[]): SpeechPart[] {
+export function readToday(today: Day, current: Item[], habits: Habit[]): SpeechPart[] {
   const date = `${ordinalWords(Number(today.slice(8)))} ${MONTHS[Number(today.slice(5, 7)) - 1]}`;
   const openHabits = habits.filter((habit) => !habit.days.includes(today));
   const parts: SpeechPart[] = [{ text: `Danas je ${WEEKDAYS[weekday(today) - 1]}, ${date}.` }];
-  if (past.length > 0) {
-    parts.push({ text: `Od ranije je ostalo: ${countTasks(past.length)}.` }, ...past.map(itemPart));
-  }
   if (current.length > 0) {
     parts.push({ text: `Za danas je ostalo: ${countTasks(current.length)}.` }, ...current.map(itemPart));
   } else {
