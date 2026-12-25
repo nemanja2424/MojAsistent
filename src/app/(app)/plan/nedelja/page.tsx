@@ -82,7 +82,7 @@ export default async function WeekPage({
           <>
             <Section title="Nije završeno" subtitle={String(left.length)} selectIds={left.map((item) => item.id)}>
               {left.map((item) => (
-                <ItemRow key={item.id} item={item} showDate showKind isSelectable />
+                <ItemRow key={item.id} item={item} showDate isSelectable />
               ))}
             </Section>
             <MoveForward
@@ -95,7 +95,7 @@ export default async function WeekPage({
         {coming.length > 0 && (
           <Section title="Još ove nedelje" subtitle={String(coming.length)} selectIds={coming.map((item) => item.id)}>
             {coming.map((item) => (
-              <ItemRow key={item.id} item={item} showDate showKind isSelectable />
+              <ItemRow key={item.id} item={item} showDate isSelectable />
             ))}
           </Section>
         )}
@@ -110,7 +110,7 @@ export default async function WeekPage({
       {done.length > 0 && (
         <Collapsed title={`Završeno (${done.length})`}>
           {done.map((item) => (
-            <ItemRow key={item.id} item={item} showDate showKind />
+            <ItemRow key={item.id} item={item} showDate />
           ))}
         </Collapsed>
       )}

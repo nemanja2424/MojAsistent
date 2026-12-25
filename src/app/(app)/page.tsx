@@ -46,14 +46,14 @@ export default async function TodayPage({
       {past.length > 0 && (
         <Section title="Prošlo">
           {past.map(({ item }) => (
-            <ItemRow key={item.id} item={item} showDate showKind isPast />
+            <ItemRow key={item.id} item={item} showDate isPast />
           ))}
         </Section>
       )}
       {current.length > 0 && (
         <Section title="Obaveze">
           {current.map(({ item }) => (
-            <ItemRow key={item.id} item={item} showKind />
+            <ItemRow key={item.id} item={item} />
           ))}
         </Section>
       )}
@@ -87,7 +87,7 @@ export default async function TodayPage({
       {doneItems.length > 0 && (
         <Collapsed title={`Završeno danas (${doneItems.length})`}>
           {doneItems.map((item) => (
-            <ItemRow key={item.id} item={item} showKind />
+            <ItemRow key={item.id} item={item} />
           ))}
         </Collapsed>
       )}

@@ -215,6 +215,10 @@ button.rowMain:active,
   color: var(--text-muted);
 }
 
+.kindDecision {
+  color: var(--primary);
+}
+
 .pastActions {
   display: flex;
   flex-wrap: wrap;

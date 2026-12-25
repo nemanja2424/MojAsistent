@@ -54,14 +54,14 @@ export default async function SearchPage({
       {open.length > 0 && (
         <Section title="Otvoreno">
           {open.map((item) => (
-            <ItemRow key={item.id} item={item} showDate showKind moreCount={item.more || undefined} />
+            <ItemRow key={item.id} item={item} showDate moreCount={item.more || undefined} />
           ))}
         </Section>
       )}
       {closed.length > 0 && (
         <Section title="Zatvoreno">
           {closed.map((item) => (
-            <ItemRow key={item.id} item={item} showDate showKind />
+            <ItemRow key={item.id} item={item} showDate />
           ))}
         </Section>
       )}

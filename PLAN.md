@@ -37,6 +37,7 @@ Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozor
 - **Mesec:** broj otvorenih obaveza po danu; dodir na dan prikazuje sve za njega i nudi dodavanje sa tim datumom.
 - **Pregled nedelje:** nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.
 - **Lista:** Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
+- Zadatak ima ikonicu mete, a odluka vage, da se odmah vidi šta je šta.
 - **Odluke** su posebna sekcija, odvojena od zadataka. Primer: „datum izvlačenja za giveaway“.
 - Filter po oblasti.
 - Ista obaveza za više datuma u kasnijim mesecima i među odlukama je jedan red, uz „Još N termina“.

@@ -74,7 +74,7 @@ export function MonthCalendar({ firstDay, items }: { firstDay: Day; items: Item[
 
       <Section title={selected === today ? "Danas" : formatShortDay(selected, today)} action={add}>
         {chosen.length > 0 ? (
-          chosen.map((item) => <ItemRow key={item.id} item={item} showKind />)
+          chosen.map((item) => <ItemRow key={item.id} item={item} />)
         ) : (
           <li className={styles.emptyDay}>Nema obaveza za ovaj dan.</li>
         )}

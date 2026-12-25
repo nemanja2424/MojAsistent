@@ -8,20 +8,19 @@ import type { Item } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import { useBulk } from "./Bulk";
 import { ItemSheet } from "./ItemSheet";
+import { KindIcon } from "./KindIcon";
 import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 
 export function ItemRow({
   item,
   showDate = false,
-  showKind = false,
   isPast = false,
   moreCount,
   isSelectable = false,
 }: {
   item: Item;
   showDate?: boolean;
-  showKind?: boolean;
   /** Nudi Danas, Sutra, Drugi datum i Odustajem. */
   isPast?: boolean;
   /** Koliko još termina iste stalne obaveze ima u ovoj grupi. */
@@ -59,7 +58,6 @@ export function ItemRow({
 
   const isAfterMidnight = item.dueTime !== null && item.dueTime < dayEndsAt;
   const meta = [
-    showKind && item.kind === "decision" && "Odluka",
     status === "dropped" && "Odustao",
     status !== "open" && item.closedById && item.closedById !== user.id && `Zatvorio ${item.closedByName}`,
     showDate && item.dueDate && formatShortDay(item.dueDate, today),
@@ -73,14 +71,13 @@ export function ItemRow({
     <>
       <span className={styles.rowText}>
         <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
-        {meta.length > 0 && (
-          <span className={styles.meta}>
-            {/* Prelama se samo između podataka, a ne usred naziva oblasti. */}
-            {meta.map((text, index) => (
-              <span key={index}>{index < meta.length - 1 ? `${text} ·` : text}</span>
-            ))}
-          </span>
-        )}
+        <span className={styles.meta}>
+          <KindIcon kind={item.kind} />
+          {/* Prelama se samo između podataka, a ne usred naziva oblasti. */}
+          {meta.map((text, index) => (
+            <span key={index}>{index < meta.length - 1 ? `${text} ·` : text}</span>
+          ))}
+        </span>
       </span>
       {(item.isPrivate || item.series || (isSelecting && item.note)) && (
         <span className={styles.rowIcons}>

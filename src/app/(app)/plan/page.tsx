@@ -107,7 +107,7 @@ export default async function PlanPage({
       {closedItems.length > 0 && (
         <Collapsed title={closedItems.length === CLOSED_LIMIT ? `Poslednjih ${CLOSED_LIMIT} zatvorenih` : "Zatvoreno"}>
           {closedItems.map((item) => (
-            <ItemRow key={item.id} item={item} showDate showKind />
+            <ItemRow key={item.id} item={item} showDate />
           ))}
         </Collapsed>
       )}
