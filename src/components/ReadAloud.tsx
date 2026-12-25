@@ -12,17 +12,26 @@ const SPEED_KEY = "brzina-citanja";
 // Pušta se odmah na dodir, jer telefon posle toga dozvoljava i zvuk koji stigne kasnije.
 const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQIAAAAAAA==";
 
-async function fetchVoice(text: string, signal: AbortSignal): Promise<Blob | null> {
+// Ponovno slušanje istog teksta ne troši znakove dok je strana otvorena.
+const heard = new Map<string, Blob>();
+const MAX_HEARD = 100;
+
+async function fetchVoice({ text, isEnglish }: SpeechPart, signal: AbortSignal): Promise<Blob | null> {
+  const known = heard.get(text);
+  if (known) return known;
   const response = await fetch("/api/glas", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, isEnglish }),
     signal,
   });
   if (response.status === 204) return null;
   if (response.status === 429) throw new Error(await response.text());
   if (!response.ok) throw new Error(response.status === 503 ? "Glas nije spreman na serveru." : "Čitanje nije uspelo.");
-  return response.blob();
+  const voice = await response.blob();
+  if (heard.size >= MAX_HEARD) heard.delete(heard.keys().next().value!);
+  heard.set(text, voice);
+  return voice;
 }
 
 const savedSpeed = () => {
@@ -30,22 +39,16 @@ const savedSpeed = () => {
   return SPEEDS.includes(saved) ? saved : DEFAULT_SPEED;
 };
 
-/** Dugme koje čita ekran naglas, i traka dok čitanje traje. */
-export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
+/** Čitanje naglas. `player` je traka sa pauzom i brzinom, i mora da bude na strani. */
+export function useReadAloud() {
   const { showToast } = useApp();
   const audio = useRef<HTMLAudioElement>(null);
   /** Prekida čitanje koje je u toku. */
   const running = useRef<AbortController | null>(null);
   const skip = useRef<() => void>(() => {});
-  /** Najnoviji sadržaj ekrana: ono što je u međuvremenu završeno više se ne čita. */
-  const latest = useRef(parts);
   const [current, setCurrent] = useState<SpeechPart | null>(null);
   const [isPaused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
-
-  useEffect(() => {
-    latest.current = parts;
-  }, [parts]);
 
   const stop = useCallback(() => {
     running.current?.abort();
@@ -100,9 +103,10 @@ export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
       });
     });
 
-  const start = async () => {
+  /** Poziva se odmah na dodir. `isGone` preskače ono što u međuvremenu više ne treba čitati. */
+  const start = async (queue: SpeechPart[], isGone: (part: SpeechPart) => boolean = () => false) => {
     const player = audio.current;
-    if (!player) return;
+    if (!player || queue.length === 0) return;
     stop();
     const controller = new AbortController();
     const { signal } = controller;
@@ -112,10 +116,9 @@ export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
     player.src = SILENCE;
     player.play().catch(() => {});
 
-    const queue = parts;
     setCurrent(queue[0]);
     const load = (index: number) => {
-      const voice = index < queue.length ? fetchVoice(queue[index].text, signal) : Promise.resolve(null);
+      const voice = index < queue.length ? fetchVoice(queue[index], signal) : Promise.resolve(null);
       voice.catch(() => {}); // greška se obrađuje kad deo dođe na red
       return voice;
     };
@@ -125,8 +128,7 @@ export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
         const voice = await next;
         if (signal.aborted) return;
         next = load(index + 1); // sledeći deo se sprema dok se ovaj čita
-        const isGone = part.target && !latest.current.some((other) => other.target === part.target);
-        if (!voice || isGone) continue;
+        if (!voice || isGone(part)) continue;
         setCurrent(part);
         setPaused(false);
         await play(player, voice, player.defaultPlaybackRate || rate, signal);
@@ -158,18 +160,8 @@ export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
     audio.current.playbackRate = next;
   };
 
-  return (
+  const player = (
     <>
-      <button
-        type="button"
-        className={styles.start}
-        aria-label={current ? "Zaustavi čitanje" : "Pročitaj naglas"}
-        title={current ? "Zaustavi čitanje" : "Pročitaj naglas šta je danas"}
-        aria-pressed={current !== null}
-        onClick={current ? stop : start}
-      >
-        <Volume2 size={24} aria-hidden="true" />
-      </button>
       <audio ref={audio} hidden />
       {current && (
         <div className={styles.bar} role="group" aria-label="Čitanje naglas" data-reading-bar>
@@ -188,6 +180,34 @@ export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
           </button>
         </div>
       )}
+    </>
+  );
+  return { isReading: current !== null, start, stop, player };
+}
+
+/** Dugme koje čita ekran Danas. */
+export function ReadAloud({ parts }: { parts: SpeechPart[] }) {
+  const { isReading, start, stop, player } = useReadAloud();
+  /** Najnoviji sadržaj ekrana: ono što je u međuvremenu završeno više se ne čita. */
+  const latest = useRef(parts);
+  useEffect(() => {
+    latest.current = parts;
+  }, [parts]);
+  const isGone = ({ target }: SpeechPart) => target !== undefined && !latest.current.some((other) => other.target === target);
+
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.start}
+        aria-label={isReading ? "Zaustavi čitanje" : "Pročitaj naglas"}
+        title={isReading ? "Zaustavi čitanje" : "Pročitaj naglas šta je danas"}
+        aria-pressed={isReading}
+        onClick={isReading ? stop : () => start(parts, isGone)}
+      >
+        <Volume2 size={24} aria-hidden="true" />
+      </button>
+      {player}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Day, Time } from "./day.ts";
 import { weekday } from "./day.ts";
+import { detectLanguage } from "./chat-text.ts";
 import type { Habit, Item } from "./types.ts";
 
 // Glas ume da pročita samo slova, pa se brojevi, vremena i znakovi ovde pretvaraju u reči.
@@ -151,7 +152,7 @@ const digits = (number: string) =>
     : numberWords(Number(number));
 
 /** Deo koji se čita odjednom. `target` je red na ekranu koji se tada ističe. */
-export type SpeechPart = { text: string; target?: string };
+export type SpeechPart = { text: string; target?: string; isEnglish?: boolean };
 
 export const itemTarget = (id: string) => `stavka-${id}`;
 export const habitTarget = (id: string) => `navika-${id}`;
@@ -185,4 +186,51 @@ export function readToday(today: Day, current: Item[], habits: Habit[]): SpeechP
   }
   parts.push({ text: "To je sve za danas." });
   return parts;
+}
+
+/** Najduži deo Rajkinog odgovora koji se čita odjednom. */
+const MAX_PART = 300;
+
+/** Markdown bez oznaka. Svaki red postaje rečenica, a kod i adrese se preskaču. */
+function plainAnswer(markdown: string, isEnglish: boolean): string {
+  return markdown
+    .replace(/^ *(```|~~~)[^\n]*\n[\s\S]*?(?:^ *\1 *$|(?![\s\S]))/gm, isEnglish ? "The code is in the message.\n" : "Kod je u poruci.\n")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "link")
+    .split("\n")
+    .filter((line) => !/^[\s|:*_-]*$/.test(line)) // prazni redovi i crte, i one ispod zaglavlja tabele
+    .map((line) =>
+      line
+        .replace(/^[\s>]*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?)?/, "")
+        .replace(/^(\d+)[.)]\s+/, "$1: ")
+        .replace(/^\||\|\s*$/g, "")
+        .replace(/\s*\|\s*/g, ", ")
+        .replace(/\*\*|__|~~|`/g, "")
+        .replace(/(?<![\p{L}\p{N}])[*_](?=\S)|(?<=\S)[*_](?![\p{L}\p{N}])/gu, "")
+        .trim(),
+    )
+    .filter((line) => /[\p{L}\p{N}]/u.test(line))
+    .map((line) => (/[.?!:;,]$/.test(line) ? line : `${line}.`))
+    .join(" ");
+}
+
+/** Rajkin odgovor u delovima do MAX_PART znakova, podeljen na kraju rečenice kad god može. */
+export function readAnswer(markdown: string): SpeechPart[] {
+  const isEnglish = detectLanguage(markdown) === "en";
+  const parts: string[] = [];
+  let part = "";
+  const add = (piece: string) => {
+    if (part && part.length + piece.length + 1 > MAX_PART) {
+      parts.push(part);
+      part = "";
+    }
+    part = part ? `${part} ${piece}` : piece;
+  };
+  for (const piece of plainAnswer(markdown, isEnglish).split(/(?<=[.?!])\s+(?=[\p{Lu}\p{N}„"])/u)) {
+    if (piece.length <= MAX_PART) add(piece);
+    else for (const words of piece.match(new RegExp(`.{1,${MAX_PART}}(?:\\s|$)|.{1,${MAX_PART}}`, "gsu")) ?? []) add(words.trim());
+  }
+  if (part) parts.push(part);
+  return parts.map((text) => ({ text, isEnglish }));
 }

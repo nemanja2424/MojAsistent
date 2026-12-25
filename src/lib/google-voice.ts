@@ -8,7 +8,11 @@ import { toCyrillic, toSpoken } from "./speech";
 // Zato se znakovi broje pre slanja, i preko granice se ništa ne šalje.
 // Prva odbrana je naša granica iz tabele voice_settings, a druga je STOP_MONTHLY.
 
-const VOICE = "sr-RS-Chirp3-HD-Achernar";
+// Isti glas na oba jezika. I engleski je Chirp3-HD, pa se broji u isti besplatan milion.
+const VOICES = {
+  sr: { languageCode: "sr-RS", name: "sr-RS-Chirp3-HD-Achernar" },
+  en: { languageCode: "en-US", name: "en-US-Chirp3-HD-Achernar" },
+};
 /** Koliko Google daje besplatno svakog meseca. */
 const FREE_MONTHLY = 1_000_000;
 /** Ovde čitanje staje i kad se naš brojač resetuje, da nikad ne dođe do naplate. */
@@ -80,8 +84,8 @@ export async function saveVoiceLimit(limit: unknown): Promise<string | undefined
 }
 
 /** Pretvara tekst u zvuk (MP3). Vraća null ako u tekstu nema šta da se pročita. */
-export async function speakGoogle(text: string, key: string): Promise<Buffer<ArrayBuffer> | null> {
-  const spoken = toCyrillic(toSpoken(text));
+export async function speakGoogle(text: string, key: string, language: keyof typeof VOICES): Promise<Buffer<ArrayBuffer> | null> {
+  const spoken = language === "en" ? text.replace(/\p{Extended_Pictographic}/gu, "").trim() : toCyrillic(toSpoken(text));
   if (!/\p{L}/u.test(spoken)) return null;
   // I neuspelo slanje ostaje ubrojano: bolje da brojač pokaže više nego manje.
   const count = [...spoken].length;
@@ -98,7 +102,7 @@ export async function speakGoogle(text: string, key: string): Promise<Buffer<Arr
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
     body: JSON.stringify({
       input: { text: spoken },
-      voice: { languageCode: "sr-RS", name: VOICE },
+      voice: VOICES[language],
       audioConfig: { audioEncoding: "MP3" },
     }),
     signal: AbortSignal.timeout(TIMEOUT),

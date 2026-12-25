@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ChevronDown, FileText, Film, Lock, Menu, Pencil, RefreshCw, SquarePen, Users } from "lucide-react";
+import { ArrowDown, ChevronDown, FileText, Film, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -8,8 +8,10 @@ import { stopAnswer } from "@/actions/chats";
 import { MAX_FILES } from "@/lib/chat-files";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
+import { readAnswer } from "@/lib/speech";
 import type { Chat, ChatMemory, ChatMessage } from "@/lib/types";
 import { useAction, useApp } from "../AppProvider";
+import { useReadAloud } from "../ReadAloud";
 import ui from "../ui.module.css";
 import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments";
 import { ChatList } from "./ChatList";
@@ -141,7 +143,12 @@ export function ChatView({ chats, messages, memory }: Props) {
   const lastRun = useRef(0);
   const request = useRef<AbortController | null>(null);
   const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId);
+  const { isReading, start: startReading, stop: stopReading, player } = useReadAloud();
+  const [readId, setReadId] = useState<string | null>(null);
   useKeyboardFlag();
+
+  // Čitanje ne prelazi u drugi chat.
+  useEffect(() => stopReading, [chatId, stopReading]);
 
   // Odgovor se i dalje piše na serveru; prekida se samo njegovo praćenje.
   useEffect(() => () => request.current?.abort(), []);
@@ -367,6 +374,7 @@ export function ChatView({ chats, messages, memory }: Props) {
             <Fragment key={message.id}>
               {message.role === "user" ? (
                 <Question question={toQuestion(message)} showAuthor={showAuthors} userId={user.id}>
+                  {message.content && <CopyButton label="Kopiraj poruku" getText={() => message.content} />}
                   {!isBusy && !isEditing && message.id === lastQuestion?.id && message.authorId === user.id && (
                     <button
                       type="button"
@@ -389,6 +397,20 @@ export function ChatView({ chats, messages, memory }: Props) {
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <div className={styles.actions}>
                     <CopyButton label="Kopiraj odgovor" getText={() => message.content} />
+                    <button
+                      type="button"
+                      className={ui.iconButton}
+                      aria-label={isReading && readId === message.id ? "Zaustavi čitanje" : "Pročitaj naglas"}
+                      title={isReading && readId === message.id ? "Zaustavi čitanje" : "Pročitaj naglas"}
+                      aria-pressed={isReading && readId === message.id}
+                      onClick={() => {
+                        if (isReading && readId === message.id) return stopReading();
+                        setReadId(message.id);
+                        void startReading(readAnswer(message.content));
+                      }}
+                    >
+                      <Volume2 size={18} aria-hidden="true" />
+                    </button>
                     {!isBusy && message === last && (
                       <button
                         type="button"
@@ -483,6 +505,7 @@ export function ChatView({ chats, messages, memory }: Props) {
         )}
       </div>
 
+      {player}
       {isListOpen && (
         <ChatList
           chats={chats}
@@ -546,7 +569,7 @@ function Question({
         </ul>
       )}
       {question.content && <p className={styles.bubble}>{question.content}</p>}
-      {children}
+      {children && <div className={styles.actions}>{children}</div>}
     </article>
   );
 }

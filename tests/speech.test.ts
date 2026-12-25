@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { numberWords, ordinalWords, timeWords, toCyrillic, toSpoken } from "../src/lib/speech.ts";
+import { numberWords, ordinalWords, readAnswer, timeWords, toCyrillic, toSpoken } from "../src/lib/speech.ts";
 
 test("brojevi u reči", () => {
   assert.equal(numberWords(0), "nula");
@@ -44,4 +44,14 @@ test("naslovi", () => {
 
 test("ćirilica za Google glas", () => {
   assert.equal(toCyrillic(toSpoken("Pozvati knjigovođu, džem i ljubav u 15h")), "позвати књиговођу, џем и љубав у петнаест сати");
+});
+
+test("Rajkin odgovor", () => {
+  const read = (text: string) => readAnswer(text).map((part) => part.text);
+  assert.deepEqual(read("## Plan\n\n- **Prvo** ovo\n1. Zatim `to`\n\n[Sajt](https://a.rs)"), ["Plan. Prvo ovo. 1: Zatim to. Sajt."]);
+  assert.deepEqual(read("| Dan | Šta |\n|---|---|\n| Pon | Trening |"), ["Dan, Šta. Pon, Trening."]);
+  assert.deepEqual(read("Evo:\n```js\nconst a = 1;\n```\nTo je sve."), ["Evo: Kod je u poruci. To je sve."]);
+  assert.ok(read("Ovo je rečenica koja se ponavlja. ".repeat(40)).every((text) => text.length <= 300));
+  assert.ok(read("reč ".repeat(400)).every((text) => text.length <= 300));
+  assert.equal(readAnswer("This is what you should do with the rice.")[0].isEnglish, true);
 });

@@ -16,6 +16,15 @@
   --nav-offset: 7.5rem;
 }
 
+/* Traka za čitanje naglas stoji između polja za pisanje i navigacije. */
+:global(body):has([data-reading-bar]) .chat {
+  bottom: calc(var(--nav-height) + 3.75rem + env(safe-area-inset-bottom));
+}
+
+:global(body):has([data-chat]):has([data-reading-bar]) {
+  --nav-offset: 11.25rem;
+}
+
 /* --- vrh --- */
 
 .header {
@@ -114,6 +123,7 @@
 
 .question {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* dugačko ime fajla se skraćuje, a ne širi poruku */
   justify-items: end;
 }
 
@@ -146,6 +156,7 @@
 
 .files li {
   min-width: 0;
+  max-width: 100%;
 }
 
 .files a {
@@ -181,6 +192,7 @@
 
 .file > span,
 .drafts li > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -215,6 +227,14 @@
 .actions {
   display: flex;
   margin: 0.25rem 0 0 -0.75rem;
+}
+
+.question .actions {
+  margin: 0 -0.5rem 0 0;
+}
+
+.actions button[aria-pressed="true"] {
+  color: var(--primary);
 }
 
 .hint {
