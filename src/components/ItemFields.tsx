@@ -1,0 +1,80 @@
+"use client";
+
+import { addDays, calendarDate, formatDay } from "@/lib/day";
+import type { ItemInput } from "@/lib/types";
+import { useApp } from "./AppProvider";
+import { AreaField, PickerField, Segmented } from "./fields";
+import styles from "./ui.module.css";
+
+export type ItemDetails = Omit<ItemInput, "title" | "note">;
+
+const KINDS = [
+  { value: "task", label: "Zadatak" },
+  { value: "decision", label: "Odluka" },
+] as const;
+
+/** Vreme ne može bez datuma, a kraj ne može bez početka. */
+export function normalizeDetails<T extends ItemDetails>(details: T): T {
+  const dueTime = details.dueDate ? details.dueTime : null;
+  return { ...details, dueTime, endTime: dueTime ? details.endTime : null };
+}
+
+export function ItemFields({ value, onChange }: { value: ItemDetails; onChange: (value: ItemDetails) => void }) {
+  const { today, dayEndsAt, areas } = useApp();
+  const change = (patch: Partial<ItemDetails>) => onChange(normalizeDetails({ ...value, ...patch }));
+  const dateOf = (offset: number) => calendarDate(addDays(today, offset), value.dueTime, dayEndsAt);
+
+  return (
+    <div className={styles.fields}>
+      <Segmented label="Vrsta" options={[...KINDS]} value={value.kind} onChange={(kind) => change({ kind })} />
+      <div className={styles.pickers}>
+        <PickerField
+          label="Datum"
+          type="date"
+          value={value.dueDate}
+          display={value.dueDate ? formatDay(value.dueDate, today) : "Bez datuma"}
+          onChange={(dueDate) => change({ dueDate })}
+        />
+        <PickerField
+          label="Vreme"
+          type="time"
+          value={value.dueTime}
+          display={value.dueTime ?? "Bez vremena"}
+          onChange={(dueTime) =>
+            change({
+              dueTime,
+              dueDate: value.dueDate ?? (dueTime ? calendarDate(today, dueTime, dayEndsAt) : null),
+            })
+          }
+        />
+        {value.dueTime && (
+          <PickerField
+            label="Do"
+            type="time"
+            value={value.endTime}
+            display={value.endTime ?? "Bez kraja"}
+            onChange={(endTime) => change({ endTime })}
+          />
+        )}
+        <AreaField areas={areas} value={value.areaId} onChange={(areaId) => change({ areaId })} />
+      </div>
+      <div className={styles.chips} role="group" aria-label="Brzi izbor datuma">
+        {[
+          { label: "Danas", offset: 0 },
+          { label: "Sutra", offset: 1 },
+          { label: "Za 7 dana", offset: 7 },
+        ].map(({ label, offset }) => (
+          <button
+            key={label}
+            type="button"
+            className={styles.chip}
+            aria-pressed={value.dueDate === dateOf(offset)}
+            onClick={() => change({ dueDate: dateOf(offset) })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

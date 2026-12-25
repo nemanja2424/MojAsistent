@@ -1,0 +1,106 @@
+"use client";
+
+import { Check, StickyNote } from "lucide-react";
+import { useOptimistic, useState } from "react";
+import { moveItem, setItemStatus } from "@/actions/items";
+import { addDays, calendarDate, formatDay, formatShortDay } from "@/lib/day";
+import type { Item } from "@/lib/types";
+import { useAction, useApp } from "./AppProvider";
+import { ItemSheet } from "./ItemSheet";
+import styles from "./ui.module.css";
+
+export function ItemRow({
+  item,
+  showDate = false,
+  showKind = false,
+  isPast = false,
+}: {
+  item: Item;
+  showDate?: boolean;
+  showKind?: boolean;
+  /** Nudi Danas, Sutra, Drugi datum i Odustajem. */
+  isPast?: boolean;
+}) {
+  const { today, dayEndsAt, showToast } = useApp();
+  const { pending, run } = useAction();
+  const [editing, setEditing] = useState(false);
+  const [status, setStatus] = useOptimistic(item.status);
+  const isDone = status === "done";
+  const { id, title } = item;
+
+  const changeStatus = (next: Item["status"], message: string) =>
+    run(() => setItemStatus(id, next), {
+      optimistic: () => setStatus(next),
+      onSuccess: () => showToast({ message, undo: () => setItemStatus(id, item.status) }),
+    });
+
+  const moveTo = (offset: number) => {
+    const day = addDays(today, offset);
+    const previous = item.dueDate;
+    run(() => moveItem(id, calendarDate(day, item.dueTime, dayEndsAt)), {
+      onSuccess: () =>
+        showToast({
+          message: `${title}: ${formatDay(day, today)}`,
+          undo: previous ? () => moveItem(id, previous) : undefined,
+        }),
+    });
+  };
+
+  const isAfterMidnight = item.dueTime !== null && item.dueTime < dayEndsAt;
+  const meta = [
+    showKind && item.kind === "decision" && "Odluka",
+    status === "dropped" && "Odustao",
+    showDate && item.dueDate && formatShortDay(item.dueDate, today),
+    item.dueTime && `${item.dueTime}${item.endTime ? `–${item.endTime}` : ""}${isAfterMidnight && !showDate ? " posle ponoći" : ""}`,
+    item.areaName,
+  ].filter(Boolean);
+
+  return (
+    <li className={styles.item}>
+      <div className={styles.row}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isDone}
+          aria-label={title}
+          className={styles.check}
+          disabled={pending}
+          onClick={() => (isDone ? changeStatus("open", `Vraćeno: ${title}`) : changeStatus("done", `Završeno: ${title}`))}
+        >
+          <span>{isDone && <Check size={18} strokeWidth={3} aria-hidden="true" />}</span>
+        </button>
+        <button type="button" className={styles.rowMain} aria-haspopup="dialog" onClick={() => setEditing(true)}>
+          <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
+          {(meta.length > 0 || item.note) && (
+            <span className={styles.meta}>
+              {meta.join(" · ")}
+              {item.note && <StickyNote size={14} role="img" aria-label="Ima belešku" />}
+            </span>
+          )}
+        </button>
+      </div>
+      {isPast && (
+        <div className={styles.pastActions}>
+          <button type="button" className={styles.chip} disabled={pending} onClick={() => moveTo(0)}>
+            Danas
+          </button>
+          <button type="button" className={styles.chip} disabled={pending} onClick={() => moveTo(1)}>
+            Sutra
+          </button>
+          <button type="button" className={styles.chip} disabled={pending} onClick={() => setEditing(true)}>
+            Drugi datum
+          </button>
+          <button
+            type="button"
+            className={styles.chip}
+            disabled={pending}
+            onClick={() => changeStatus("dropped", `Odustao: ${title}`)}
+          >
+            Odustajem
+          </button>
+        </div>
+      )}
+      {editing && <ItemSheet item={item} onClose={() => setEditing(false)} />}
+    </li>
+  );
+}

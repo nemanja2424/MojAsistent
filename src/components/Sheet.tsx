@@ -1,0 +1,54 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useId, useLayoutEffect, useRef } from "react";
+import styles from "./ui.module.css";
+
+/** Prozor koji na telefonu izlazi odozdo, a na računaru stoji na sredini. */
+export function Sheet({
+  title,
+  isDirty,
+  onClose,
+  children,
+}: {
+  title: string;
+  /** Kad ima nesačuvanih izmena, dodir pored prozora ga ne zatvara. */
+  isDirty: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.sheet}
+      aria-labelledby={titleId}
+      onClose={() => {
+        // U razvoju React dva puta pokreće efekat, pa „close“ može da stigne i dok je prozor otvoren.
+        if (!ref.current?.open) onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === ref.current && !isDirty) ref.current?.close();
+      }}
+    >
+      <div className={styles.sheetBody}>
+        <header className={styles.sheetHeader}>
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className={styles.iconButton} aria-label="Zatvori" onClick={() => ref.current?.close()}>
+            <X size={24} aria-hidden="true" />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}

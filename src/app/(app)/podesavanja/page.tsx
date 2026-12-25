@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { logout } from "@/app/prijava/actions";
+import { PageHeader } from "@/components/PageHeader";
+import { Collapsed } from "@/components/Section";
+import { AddArea, AreaRow, DayEndForm } from "@/components/SettingsForms";
+import styles from "@/components/ui.module.css";
+import { requireSession } from "@/lib/session";
+import { getAreas } from "@/lib/settings";
+
+export const metadata: Metadata = { title: "Podešavanja" };
+
+export default async function SettingsPage() {
+  await requireSession();
+  const areas = await getAreas();
+  const active = areas.filter((area) => !area.archived);
+  const archived = areas.filter((area) => area.archived);
+
+  return (
+    <>
+      <PageHeader title="Podešavanja" />
+      <section className={styles.section} aria-labelledby="day-end-title">
+        <h2 id="day-end-title">Kraj dana</h2>
+        <p className={styles.muted}>Sve do ovog vremena računa se u prethodni dan.</p>
+        <DayEndForm />
+      </section>
+      <section className={styles.section} aria-labelledby="areas-title">
+        <h2 id="areas-title">Oblasti</h2>
+        <ul className={styles.list}>
+          {active.map((area) => (
+            <AreaRow key={area.id} area={area} />
+          ))}
+        </ul>
+        <AddArea />
+        {archived.length > 0 && (
+          <Collapsed title={`Arhivirane oblasti (${archived.length})`}>
+            {archived.map((area) => (
+              <AreaRow key={area.id} area={area} />
+            ))}
+          </Collapsed>
+        )}
+      </section>
+      <form action={logout} className={styles.section}>
+        <button type="submit" className="button secondary">
+          Odjavi se
+        </button>
+      </form>
+    </>
+  );
+}
