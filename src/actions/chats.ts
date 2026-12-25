@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { MAX_SUMMARY } from "@/lib/chat-memory";
 import { canSeeChat, runningAnswers } from "@/lib/chats";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
@@ -42,6 +43,19 @@ export async function setChatPinned(id: string, isPinned: boolean): Promise<Acti
     "UPDATE chats SET pinned_at = CASE WHEN $3::boolean THEN now() END WHERE id = $2 AND owner_id = $1",
     [user.id, id, isPinned === true],
   );
+  return finish(rowCount);
+}
+
+/** Ispravka onoga što Rajka pamti iz starijeg dela razgovora. */
+export async function saveSummary(id: string, input: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const summary = typeof input === "string" ? input.trim() : "";
+  if (!summary) return { error: "Sažetak ne može biti prazan." };
+  if (summary.length > MAX_SUMMARY) return { error: "Sažetak je predugačak." };
+  const { rowCount } = await db().query("UPDATE chats SET summary = $3 WHERE id = $2 AND owner_id = $1 AND summary <> ''", [
+    user.id, id, summary,
+  ]);
   return finish(rowCount);
 }
 

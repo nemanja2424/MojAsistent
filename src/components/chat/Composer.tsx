@@ -1,17 +1,28 @@
 "use client";
 
-import { ArrowUp, Brain, Square, X } from "lucide-react";
+import { ArrowUp, Brain, FileText, Plus, Square, X } from "lucide-react";
+import { useRef } from "react";
+import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { formatCount } from "@/lib/format";
 import { MAX_MESSAGE } from "@/lib/validation";
 import ui from "../ui.module.css";
+import type { Draft } from "./attachments";
 import styles from "./chat.module.css";
+import { contextPercent } from "./ContextSheet";
 
 type Props = {
   ref: React.Ref<HTMLTextAreaElement>;
   text: string;
   onText: (text: string) => void;
+  files: Draft[];
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (file: Draft) => void;
+  /** Slike se još smanjuju. */
+  isPreparing: boolean;
   think: boolean;
   onThink: (think: boolean) => void;
+  tokens: number;
+  onContext: () => void;
   isBusy: boolean;
   /** null dok server ne potvrdi pitanje, jer dotle nema šta da se zaustavi. */
   onStop: (() => void) | null;
@@ -21,9 +32,15 @@ type Props = {
   error: string;
 };
 
-export function Composer({ ref, text, onText, think, onThink, isBusy, onStop, onSend, onCancelEdit, error }: Props) {
+export function Composer(props: Props) {
+  const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, tokens, onContext } = props;
+  const { isBusy, onStop, onSend, onCancelEdit, error } = props;
+  const picker = useRef<HTMLInputElement>(null);
+  const isEditing = onCancelEdit !== null;
+  const percent = contextPercent(tokens);
   const isTooLong = text.trim().length > MAX_MESSAGE;
-  const canSend = !isBusy && !isTooLong && text.trim() !== "";
+  const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
+  const canSend = !isBusy && !isPreparing && !isTooLong && hasContent;
   const problem = isTooLong
     ? `Poruka ima ${formatCount(text.trim().length)} znakova, a može najviše ${formatCount(MAX_MESSAGE)}.`
     : error;
@@ -57,6 +74,30 @@ export function Composer({ ref, text, onText, think, onThink, isBusy, onStop, on
         </div>
       )}
       <div className={styles.box}>
+        {files.length > 0 && !isEditing && (
+          <ul className={styles.drafts} aria-label="Prilozi">
+            {files.map((file) => (
+              <li key={file.key}>
+                {file.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- slika je samo u pregledaču
+                  <img src={file.url} alt="" />
+                ) : (
+                  <FileText size={20} aria-hidden="true" />
+                )}
+                <span>{file.name}</span>
+                <button
+                  type="button"
+                  className={ui.iconButton}
+                  aria-label={`Ukloni: ${file.name}`}
+                  title="Ukloni"
+                  onClick={() => onRemoveFile(file)}
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={ref}
           rows={1}
@@ -66,6 +107,13 @@ export function Composer({ ref, text, onText, think, onThink, isBusy, onStop, on
           placeholder="Pitaj Rajku"
           value={text}
           onChange={(event) => onText(event.target.value)}
+          onPaste={(event) => {
+            const pasted = [...event.clipboardData.files];
+            // Tekst iz Word-a nosi i svoju sliku, pa tada važi tekst.
+            if (pasted.length === 0 || isEditing || event.clipboardData.types.includes("text/plain")) return;
+            event.preventDefault();
+            onAddFiles(pasted);
+          }}
           onKeyDown={(event) => {
             // Na telefonu Enter pravi novi red, a šalje se dugmetom.
             if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -75,16 +123,52 @@ export function Composer({ ref, text, onText, think, onThink, isBusy, onStop, on
           }}
         />
         <div className={styles.boxActions}>
+          <input
+            ref={picker}
+            type="file"
+            hidden
+            multiple
+            accept={ACCEPTED_FILES}
+            aria-label="Izaberi fajlove"
+            onChange={(event) => {
+              onAddFiles([...(event.target.files ?? [])]);
+              event.target.value = ""; // da isti fajl može ponovo da se izabere
+            }}
+          />
           <button
             type="button"
-            className={styles.think}
+            className={styles.tool}
+            aria-label="Dodaj fajl"
+            title="Dodaj sliku, PDF ili tekstualni fajl"
+            disabled={isEditing}
+            onClick={() => picker.current?.click()}
+          >
+            <Plus size={22} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.tool}
             aria-pressed={think}
-            title="Sporije, ali tačnije kod računanja, koda i težih pitanja"
+            aria-label="Razmisli duže"
+            title="Razmisli duže: sporije, ali tačnije kod računanja, koda i težih pitanja"
             onClick={() => onThink(!think)}
           >
-            <Brain size={18} aria-hidden="true" />
-            Razmisli duže
+            <Brain size={20} aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            className={styles.tool}
+            aria-haspopup="dialog"
+            aria-label={`Kontekst, popunjeno ${percent}%`}
+            title={`Kontekst: popunjeno ${percent}%`}
+            onClick={onContext}
+          >
+            <svg className={styles.ring} viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              {percent > 0 && <circle cx="12" cy="12" r="9" pathLength={100} strokeDasharray={`${percent} 100`} />}
+            </svg>
+          </button>
+          <span className={styles.gap} />
           {isBusy ? (
             <button
               type="button"

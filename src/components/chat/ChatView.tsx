@@ -1,18 +1,21 @@
 "use client";
 
-import { ArrowDown, ChevronDown, Lock, Menu, Pencil, RefreshCw, SquarePen, Users } from "lucide-react";
+import { ArrowDown, ChevronDown, FileText, Lock, Menu, Pencil, RefreshCw, SquarePen, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stopAnswer } from "@/actions/chats";
+import { MAX_FILES } from "@/lib/chat-files";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
-import type { Chat, ChatMessage } from "@/lib/types";
+import type { Chat, ChatMemory, ChatMessage } from "@/lib/types";
 import { useAction, useApp } from "../AppProvider";
 import ui from "../ui.module.css";
+import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments";
 import { ChatList } from "./ChatList";
 import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
+import { ContextSheet } from "./ContextSheet";
 import { CopyButton, Markdown } from "./Markdown";
 import styles from "./chat.module.css";
 
@@ -23,7 +26,9 @@ const SUGGESTIONS = [
   "Šta da spremim za brzu večeru od jaja i povrća?",
 ];
 
-type AuthoredQuestion = Pick<ChatMessage, "content" | "authorId" | "authorName">;
+type ShownQuestion = Pick<ChatMessage, "content" | "authorId" | "authorName"> & { files: ShownFile[] };
+
+const toQuestion = (message: ChatMessage): ShownQuestion => ({ ...message, files: message.files.map(toShown) });
 
 /** Odgovor koji upravo stiže. */
 type Live = {
@@ -33,7 +38,7 @@ type Live = {
   isNew: boolean;
   /** null dok server ne sačuva pitanje. */
   questionId: string | null;
-  question: AuthoredQuestion;
+  question: ShownQuestion;
   /** Raniji odgovor na isto pitanje. */
   replacedId: string | null;
   text: string;
@@ -108,7 +113,14 @@ function useStickToBottom(chatId: string | null) {
   return { scroller, content, isAway, toBottom, onScroll };
 }
 
-export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMessage[] }) {
+type Props = {
+  chats: Chat[];
+  messages: ChatMessage[];
+  /** null u novom chatu */
+  memory: ChatMemory | null;
+};
+
+export function ChatView({ chats, messages, memory }: Props) {
   const { user, others } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
@@ -118,9 +130,12 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
   const [live, setLive] = useState<Live | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<Draft[]>([]);
+  const [preparing, setPreparing] = useState(0);
   const [think, setThink] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
+  const [isContextOpen, setIsContextOpen] = useState(false);
   const [optionsId, setOptionsId] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const lastRun = useRef(0);
@@ -172,19 +187,35 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
     focusField();
   };
 
-  const ask = async (mode: "send" | "retry" | "edit", content: string) => {
+  const addFiles = async (added: File[]) => {
+    if (added.length === 0) return;
+    setProblem(null);
+    setPreparing((count) => count + 1);
+    const prepared = await Promise.all(added.slice(0, MAX_FILES).map(prepareFile));
+    setPreparing((count) => count - 1);
+    const ready = prepared.filter((file) => typeof file !== "string");
+    const refusals = prepared.filter((file) => typeof file === "string");
+    if (files.length + ready.length > MAX_FILES || added.length > MAX_FILES) refusals.push(`Uz jedno pitanje idu najviše ${MAX_FILES} fajla.`);
+    setFiles((current) => [...current, ...ready].slice(0, MAX_FILES));
+    if (refusals.length > 0) setProblem({ chatId, message: refusals.join(" "), isSaved: false });
+  };
+
+  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = []) => {
     const run = ++lastRun.current;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     const target = mode === "send" ? null : lastQuestion!;
-    const ownQuestion = { content, authorId: user.id, authorName: user.name };
+    const ownQuestion = {
+      content, authorId: user.id, authorName: user.name,
+      files: mode === "edit" ? target!.files.map(toShown) : attached,
+    };
     let savedIn: string | null = null;
 
     setProblem(null);
     setLive({
       run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
-      question: mode === "retry" ? target! : ownQuestion,
+      question: mode === "retry" ? toQuestion(target!) : ownQuestion,
       replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
       text: "", isThinking: false,
     });
@@ -199,14 +230,13 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
         router.refresh();
       });
 
+    const body = new FormData();
+    body.set("question", JSON.stringify({ chatId, mode, text: content, think }));
+    for (const { blob, name } of attached) body.append("files", blob, name);
+
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
     try {
-      const response = await fetch("/api/rajka", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chatId, mode, text: content, think }),
-        signal: controller.signal,
-      });
+      const response = await fetch("/api/rajka", { method: "POST", body, signal: controller.signal });
       if (!response.ok || !response.body) {
         if ([400, 401, 409].includes(response.status)) refusal = await response.text();
         throw new Error(refusal);
@@ -230,7 +260,7 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
             isFinished = true;
             giveUp({ chatId: savedIn, message: event.message, isSaved: true });
           } else {
-            // „done“ i „title“
+            // „done“, „title“ i „summary“
             isFinished = true;
             startTransition(() => router.refresh());
           }
@@ -242,6 +272,7 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
       if (controller.signal.aborted) return;
       if (savedIn) return giveUp(null); // Veza je pukla, a server i dalje piše odgovor.
       if (mode !== "retry") setText((current) => current || content);
+      if (attached.length > 0) setFiles((current) => (current.length > 0 ? current : attached));
       if (mode === "edit") setEditing({ questionId: target!.id, draft: "" });
       giveUp({ chatId, message: refusal, isSaved: mode === "retry" });
     }
@@ -251,7 +282,8 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
     const mode = isEditing ? "edit" : "send";
     setText(isEditing ? editing.draft : "");
     setEditing(null);
-    void ask(mode, content);
+    if (!isEditing) setFiles([]);
+    void ask(mode, content, isEditing ? [] : files);
   };
   const retry = () => void ask("retry", "");
 
@@ -331,46 +363,53 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
             </div>
           )}
 
-          {shown.map((message) =>
-            message.role === "user" ? (
-              <Question key={message.id} question={message} showAuthor={showAuthors} userId={user.id}>
-                {!isBusy && !isEditing && message.id === lastQuestion?.id && message.authorId === user.id && (
-                  <button
-                    type="button"
-                    className={ui.iconButton}
-                    aria-label="Izmeni pitanje"
-                    title="Izmeni pitanje"
-                    onClick={() => {
-                      setEditing({ questionId: message.id, draft: text });
-                      setText(message.content);
-                      field.current?.focus();
-                    }}
-                  >
-                    <Pencil size={18} aria-hidden="true" />
-                  </button>
-                )}
-              </Question>
-            ) : (
-              <article key={message.id} className={styles.answer} aria-label="Rajka">
-                <Markdown text={message.content} />
-                {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
-                <div className={styles.actions}>
-                  <CopyButton label="Kopiraj odgovor" getText={() => message.content} />
-                  {!isBusy && message === last && (
+          {shown.map((message) => (
+            <Fragment key={message.id}>
+              {message.role === "user" ? (
+                <Question question={toQuestion(message)} showAuthor={showAuthors} userId={user.id}>
+                  {!isBusy && !isEditing && message.id === lastQuestion?.id && message.authorId === user.id && (
                     <button
                       type="button"
                       className={ui.iconButton}
-                      aria-label="Napiši nov odgovor"
-                      title="Napiši nov odgovor"
-                      onClick={retry}
+                      aria-label="Izmeni pitanje"
+                      title="Izmeni pitanje"
+                      onClick={() => {
+                        setEditing({ questionId: message.id, draft: text });
+                        setText(message.content);
+                        field.current?.focus();
+                      }}
                     >
-                      <RefreshCw size={18} aria-hidden="true" />
+                      <Pencil size={18} aria-hidden="true" />
                     </button>
                   )}
-                </div>
-              </article>
-            ),
-          )}
+                </Question>
+              ) : (
+                <article className={styles.answer} aria-label="Rajka">
+                  <Markdown text={message.content} />
+                  {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
+                  <div className={styles.actions}>
+                    <CopyButton label="Kopiraj odgovor" getText={() => message.content} />
+                    {!isBusy && message === last && (
+                      <button
+                        type="button"
+                        className={ui.iconButton}
+                        aria-label="Napiši nov odgovor"
+                        title="Napiši nov odgovor"
+                        onClick={retry}
+                      >
+                        <RefreshCw size={18} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </article>
+              )}
+              {memory?.summary && message.id === memory.until && (
+                <button type="button" className={styles.divider} aria-haspopup="dialog" onClick={() => setIsContextOpen(true)}>
+                  <span>Rajka stariji deo pamti kao sažetak</span>
+                </button>
+              )}
+            </Fragment>
+          ))}
 
           {active && (
             <>
@@ -411,6 +450,15 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
               setText(next);
               if (problem && !problem.isSaved) setProblem(null);
             }}
+            files={files}
+            onAddFiles={(added) => void addFiles(added)}
+            onRemoveFile={(file) => {
+              if (file.url) URL.revokeObjectURL(file.url);
+              setFiles((current) => current.filter(({ key }) => key !== file.key));
+            }}
+            isPreparing={preparing > 0}
+            tokens={memory?.tokens ?? 0}
+            onContext={() => setIsContextOpen(true)}
             think={think}
             onThink={setThink}
             isBusy={isBusy}
@@ -438,6 +486,9 @@ export function ChatView({ chats, messages }: { chats: Chat[]; messages: ChatMes
           onClose={() => setIsListOpen(false)}
         />
       )}
+      {isContextOpen && (
+        <ContextSheet chatId={chatId} memory={memory} canEdit={isOwner} onClose={() => setIsContextOpen(false)} />
+      )}
       {options && (
         <ChatSheet
           key={options.id}
@@ -461,7 +512,7 @@ function Question({
   userId,
   children,
 }: {
-  question: AuthoredQuestion;
+  question: ShownQuestion;
   showAuthor: boolean;
   userId: string;
   children?: React.ReactNode;
@@ -469,7 +520,26 @@ function Question({
   return (
     <article className={styles.question}>
       {showAuthor && <p className={styles.author}>{question.authorId === userId ? "Ti" : question.authorName}</p>}
-      <p className={styles.bubble}>{question.content}</p>
+      {question.files.length > 0 && (
+        <ul className={styles.files} aria-label="Prilozi">
+          {question.files.map(({ key, name, url }) => (
+            <li key={key}>
+              {url ? (
+                <a href={url} target="_blank" rel="noreferrer" title={name}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- privatna slika, već umanjena */}
+                  <img src={url} alt={name} />
+                </a>
+              ) : (
+                <span className={styles.file}>
+                  <FileText size={18} aria-hidden="true" />
+                  <span>{name}</span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {question.content && <p className={styles.bubble}>{question.content}</p>}
       {children}
     </article>
   );

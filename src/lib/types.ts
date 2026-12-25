@@ -100,6 +100,20 @@ export type ChatMessage = {
   authorName: string | null;
   /** Odgovor je zaustavljen ili prekinut. */
   isPartial: boolean;
+  files: ChatFile[];
+};
+
+/** Od slike se čuva umanjena kopija, a od ostalih fajlova samo tekst. */
+export type ChatFile = { id: string; name: string; kind: "image" | "text" };
+
+/** Šta Rajka drži pred sobom u jednom chatu. */
+export type ChatMemory = {
+  /** Popunjenost posle poslednjeg odgovora. */
+  tokens: number;
+  /** Prazno dok ništa nije sažeto. */
+  summary: string;
+  /** Poslednja poruka koju pokriva sažetak. */
+  until: string;
 };
 
 /** Rezultat akcije. Bez `error` je uspešna. `code` je kod za prijavu novog naloga. */

@@ -24,12 +24,6 @@ Pronalaženje tri jasna podatka je lakša proba. Ne pokazuje koliko dobro model 
 - Sa `continuous_usage_stats: true` broj stiže i dok odgovor nastaje, pa je poznat i ako se odgovor zaustavi.
 - Na srpskom jedan token pokriva oko 2,7 znakova.
 
-## Sadašnje stanje i predlog
+## U aplikaciji
 
-| | Sada u aplikaciji | Predlog, još nije napravljen |
-|---|---|---|
-| Granica | 40 poruka ili 40.000 znakova, oko 15.000 tokena | 100.000 tokena |
-| Na granici | izostavlja se najstarija poruka, uz svako pitanje | odjednom se izostavlja najstarija četvrtina |
-| Prikaz | nema ga | krug sa popunjenošću, od 70% naviše |
-
-Sažimanje starijeg dela razgovora ostavljeno je za kasnije: uz odgovore dužine kao u ovoj probi, u 100.000 tokena staje oko 180 pitanja.
+Granica je 80.000 tokena (`CONTEXT_LIMIT` u `src/lib/chat-memory.ts`). Na 80% se stariji deo [sažima](sazimanje.md), a poslednjih oko 20.000 tokena ostaje od reči do reči.

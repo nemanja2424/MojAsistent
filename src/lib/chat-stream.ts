@@ -4,8 +4,9 @@ export type ChatEvent =
   | { type: "thinking" }
   | { type: "text"; text: string }
   | { type: "done"; answerId: string; isPartial: boolean }
-  /** AI je dao ime chatu. Stiže posle „done“. */
+  /** AI je dao ime chatu ili sažeo stariji deo. Stiže posle „done“. */
   | { type: "title" }
+  | { type: "summary" }
   | { type: "error"; message: string };
 
 /** Događaji redom kojim stižu, grupisani po primljenom delu. */

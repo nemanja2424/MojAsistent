@@ -72,10 +72,12 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Ime daje AI kad prepozna temu. Upisano ime AI više ne menja.
 - Odgovor se ispisuje dok nastaje i može da se zaustavi. Čuva se i kad se telefon zaključa ili se otvori druga strana.
 - Kopiranje odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
-- „Razmisli duže“ uključuje duže razmišljanje; osnovno je isključeno, zbog brzine.
+- Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine) i krug popunjenosti konteksta.
+- Fajlovi: slike, PDF i tekstualni, najviše 4 uz pitanje. Od slike se čuva umanjena kopija, a od ostalih samo tekst.
+- Kontekst je 80.000 tokena. Na 80% Rajka u pozadini sažme stariji deo. Sve poruke ostaju vidljive, a sažetak se otvara iz kruga i može da se ispravi.
 - Nov chat je privatan. Kad vlasnik isključi privatnost, drugi nalog vidi ceo razgovor i piše u njemu, a uz pitanja stoji ko ih je poslao. Ime, kačenje, privatnost i brisanje su samo za vlasnika.
 - Navigacija se skriva samo dok je otvorena tastatura.
-- Kasnije: čitanje i dodavanje obaveza, pretraga interneta, slike, čitanje naglas.
+- Kasnije: čitanje i dodavanje obaveza, pretraga interneta, čitanje naglas.
 
 ### Brzi unos (+)
 - Jedno polje. Primeri: `zubar 14.2. u 15h`, `sutra pozovi Marka`, `za 2 dana predaja projekta`, `odluka: pravila giveawaya`.
@@ -158,9 +160,11 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 **voice_settings:** `character_limit`; granica našeg brojača, uvek jedan red
 
-**chats:** `id`, `owner_id`, `title` (prazno dok tema nije jasna), `is_private`, `pinned_at`, `busy_until`, `created_at`, `updated_at`
+**chats:** `id`, `owner_id`, `title` (prazno dok tema nije jasna), `is_private`, `pinned_at`, `busy_until`, `summary`, `summary_until`, `context_tokens`, `created_at`, `updated_at`
 
 **chat_messages:** `id`, `chat_id`, `role` (`user` | `assistant`), `author_id`, `content`, `is_partial`, `created_at`
+
+**chat_files:** `id`, `message_id`, `name`, `kind` (`image` | `text`), `image`, `text`, `created_at`
 
 **login_attempts:** `id`, `user_id`, `attempted_at`; najviše 5 pogrešnih pokušaja za 5 minuta
 

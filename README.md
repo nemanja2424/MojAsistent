@@ -21,12 +21,14 @@ Bez ključa čitanje naglas ne radi.
 
 ## Rajka
 
-Rajka radi preko NVIDIA servisa, sa ključem `NVIDIA_API_KEY` u `.env.local`. Tekst razgovora ide NVIDIA-i, koja na besplatnom pristupu sme da ga koristi za svoje modele, pa u chat ne upisuj poverljive podatke.
+Rajka radi preko NVIDIA servisa, sa ključem `NVIDIA_API_KEY` u `.env.local`. Tekst razgovora i priloženi fajlovi idu NVIDIA-i, koja na besplatnom pristupu sme da ga koristi za svoje modele, pa u chat ne stavljaj poverljive podatke.
 
 Model i servis se menjaju u `.env.local`, bez izmene koda:
 
 - `AI_MODEL`: podrazumevano `nvidia/nemotron-3.5-super-vl-120b-a12b`
 - `AI_URL`: podrazumevano `https://integrate.api.nvidia.com/v1`; servis mora da prima isti oblik zahteva kao OpenAI
+
+Granica konteksta je u kodu: `CONTEXT_LIMIT` u `src/lib/chat-memory.ts`. Testovi modela su u folderu [Docs](Docs/README.md).
 
 ## Provere
 
