@@ -1,4 +1,5 @@
 import { isValidDay } from "./day";
+import type { RepeatRule } from "./repeat";
 import type { HabitInput, ItemInput } from "./types";
 
 // Akcije primaju podatke iz pregledača, pa se sve proverava ponovo, bez oslanjanja na TypeScript tipove.
@@ -27,20 +28,39 @@ export function checkName(input: unknown, max = MAX_NAME): Checked<string> {
 }
 
 export function checkItem(input: unknown): Checked<ItemInput> {
-  const { kind, title, note, areaId, dueDate, dueTime, endTime } = asRecord(input);
+  const { kind, title, note, areaId, dueDate, dueTime, endTime, isPrivate } = asRecord(input);
   const name = checkName(title, MAX_TITLE);
   if (name.error !== undefined) return name;
   if (kind !== "task" && kind !== "decision") return { error: "Nepoznata vrsta stavke." };
   if (typeof note !== "string" || note.length > MAX_NOTE) {
     return { error: `Beleška može imati najviše ${MAX_NOTE} znakova.` };
   }
+  // Nejasan zahtev ne sme da postane zajednička stavka.
+  if (typeof isPrivate !== "boolean") return { error: "Izaberi da li je stavka privatna." };
   if (areaId !== null && !isId(areaId)) return { error: "Oblast nije ispravna." };
   if (dueDate !== null && !isDay(dueDate)) return { error: "Datum nije ispravan." };
   if (dueTime !== null && !isTime(dueTime)) return { error: "Vreme nije ispravno." };
   if (endTime !== null && !isTime(endTime)) return { error: "Vreme kraja nije ispravno." };
   if (dueTime !== null && dueDate === null) return { error: "Uz vreme izaberi i datum." };
   if (endTime !== null && dueTime === null) return { error: "Uz kraj izaberi i početak." };
-  return { value: { kind, title: name.value, note: note.trim(), areaId, dueDate, dueTime, endTime } };
+  return { value: { kind, title: name.value, note: note.trim(), areaId, dueDate, dueTime, endTime, isPrivate } };
+}
+
+const isWeekNumber = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 7;
+
+export function checkRepeat(input: unknown): Checked<RepeatRule> {
+  const { freq, weekdays, monthDay, endsOn } = asRecord(input);
+  if (endsOn !== null && !isDay(endsOn)) return { error: "Kraj ponavljanja nije ispravan." };
+  if (freq === "weekly") {
+    if (!Array.isArray(weekdays) || weekdays.length === 0) return { error: "Izaberi bar jedan dan za ponavljanje." };
+    if (!weekdays.every(isWeekNumber)) return { error: "Dani ponavljanja nisu ispravni." };
+    return { value: { freq, weekdays: [...new Set(weekdays)].sort(), monthDay: null, endsOn } };
+  }
+  if (freq === "monthly" && Number.isInteger(monthDay) && Number(monthDay) >= 1 && Number(monthDay) <= 31) {
+    return { value: { freq, weekdays: null, monthDay: Number(monthDay), endsOn } };
+  }
+  return { error: "Ponavljanje nije ispravno." };
 }
 
 export function checkHabit(input: unknown): Checked<HabitInput> {
@@ -49,7 +69,6 @@ export function checkHabit(input: unknown): Checked<HabitInput> {
   if (name.error !== undefined) return name;
   if (areaId !== null && !isId(areaId)) return { error: "Oblast nije ispravna." };
   const base = { name: name.value, areaId, weekdays: null, weeklyTarget: null };
-  const isWeekNumber = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 7;
 
   if (schedule === "daily") return { value: { ...base, schedule } };
   if (schedule === "weekdays") {

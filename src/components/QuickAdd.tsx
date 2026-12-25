@@ -3,7 +3,9 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { createItem } from "@/actions/items";
-import { currentDay, formatShortDay, localNow } from "@/lib/day";
+import { createSeries } from "@/actions/series";
+import { calendarDate, currentDay, formatShortDay, localNow, logicalDay } from "@/lib/day";
+import { describeRule, toRule, type RepeatChoice } from "@/lib/repeat";
 import type { Item, Suggestion } from "@/lib/types";
 import { MAX_TITLE } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
@@ -11,14 +13,14 @@ import {
   chooseDetails, entryFrom, hasContent, NoteField, readEntry, Suggestions, useEntry, type Moment,
 } from "./entry";
 import { Segmented } from "./fields";
-import { ItemFields } from "./ItemFields";
+import { ItemFields, type ItemDetails } from "./ItemFields";
+import { RepeatField } from "./RepeatField";
 import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 import { WeekPlan, type Draft } from "./WeekPlan";
 
 const MODES = [
   { value: "one", label: "Jedna obaveza" },
-  { value: "seven", label: "7 dana" },
   { value: "week", label: "Pon–ned" },
 ] as const;
 
@@ -58,7 +60,21 @@ function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: (
 
   const one = useEntry();
   const [error, setError] = useState("");
-  const { title, details } = readEntry(one.state, { ...moment, dayEndsAt, areas });
+  const { title, details, repeat } = readEntry(one.state, { ...moment, dayEndsAt, areas });
+
+  const firstDay = details.dueDate ? logicalDay(details.dueDate, details.dueTime, dayEndsAt) : moment.today;
+
+  const chooseRepeat = (next: RepeatChoice | null) => {
+    const { chosen } = one.state;
+    const dueDate = details.dueDate ?? calendarDate(moment.today, chosen.dueTime ?? null, dayEndsAt);
+    one.setState({ ...one.state, repeat: next, chosen: next ? { ...chosen, dueDate } : chosen });
+  };
+  const chooseFields = (next: ItemDetails) => {
+    const state = chooseDetails(one.state, details, next);
+    if (!repeat || next.dueDate === details.dueDate) return one.setState(state);
+    // Novi datum određuje i dan ponavljanja, a bez datuma nema ponavljanja.
+    one.setState({ ...state, repeat: next.dueDate ? { ...repeat, monthDay: null } : null });
+  };
 
   const plan = useEntry();
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -72,10 +88,14 @@ function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: (
       return;
     }
     setError("");
-    run(() => createItem({ ...details, title, note: one.state.note ?? "" }), {
+    const item = { ...details, title, note: one.state.note ?? "" };
+    const rule = repeat && toRule(repeat, firstDay);
+    run(() => (rule ? createSeries(item, rule) : createItem(item)), {
       onError: setError,
       onSuccess: () => {
-        const when = details.dueDate ? formatShortDay(details.dueDate, moment.today) : "bez datuma";
+        const when = rule
+          ? describeRule(rule, moment.today)
+          : details.dueDate ? formatShortDay(details.dueDate, moment.today) : "bez datuma";
         showToast({ message: `Dodato: ${title} (${when})` });
         // Započet plan nedelje se ne gubi kad se sačuva jedna obaveza.
         if (!hasPlan) return onClose();
@@ -92,7 +112,6 @@ function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: (
       {/* Oba dela ostaju učitana, pa se prelaskom sa jednog na drugi ništa ne gubi. */}
       <div hidden={mode === "one"}>
         <WeekPlan
-          mode={mode === "week" ? "week" : "seven"}
           moment={moment}
           drafts={drafts}
           setDrafts={setDrafts}
@@ -149,7 +168,8 @@ function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: (
             setError("");
           }}
         />
-        <ItemFields value={details} onChange={(next) => one.setState(chooseDetails(one.state, details, next))} />
+        <ItemFields value={details} onChange={chooseFields} />
+        <RepeatField value={repeat} firstDay={firstDay} onChange={chooseRepeat} />
         <NoteField value={one.state.note} onChange={(note) => one.setState({ ...one.state, note })} />
         <p id="quick-error" role="alert" className={styles.error}>
           {error}

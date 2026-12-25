@@ -1,6 +1,15 @@
 import type { Day, Time } from "./day";
+import type { RepeatRule } from "./repeat";
 
-export type Area = { id: string; name: string; archived: boolean };
+export type Area = {
+  id: string;
+  name: string;
+  archived: boolean;
+  /** Privatnu oblast vidi samo vlasnik, a ostale su zajedničke. */
+  isPrivate: boolean;
+};
+
+export type Account = { id: string; name: string; isAdmin: boolean; hasPassword: boolean; hasInvite: boolean };
 
 export type ItemKind = "task" | "decision";
 export type ItemStatus = "open" | "done" | "dropped";
@@ -14,12 +23,37 @@ export type ItemInput = {
   dueDate: Day | null;
   dueTime: Time | null;
   endTime: Time | null;
+  /** Vidi je samo onaj ko ju je dodao. */
+  isPrivate: boolean;
 };
 
-export type Item = ItemInput & { id: string; status: ItemStatus; areaName: string | null };
+export type Item = ItemInput & {
+  id: string;
+  status: ItemStatus;
+  areaName: string | null;
+  ownerId: string;
+  ownerName: string;
+  closedById: string | null;
+  closedByName: string | null;
+  /** Popunjeno samo za termin obaveze koja se ponavlja. */
+  series: (RepeatRule & { id: string }) | null;
+  occurrenceDate: Day | null;
+};
+
+/** Obaveza koja se stalno ponavlja. */
+export type Series = RepeatRule & {
+  id: string;
+  title: string;
+  time: Time | null;
+  isPrivate: boolean;
+  ownerId: string;
+  ownerName: string;
+  areaId: string | null;
+  areaName: string | null;
+};
 
 /** Ranije upisana obaveza koja može da se doda jednim dodirom. */
-export type Suggestion = Pick<ItemInput, "title" | "kind" | "areaId" | "dueTime" | "endTime">;
+export type Suggestion = Pick<ItemInput, "title" | "kind" | "areaId" | "dueTime" | "endTime" | "isPrivate">;
 
 export type HabitSchedule = "daily" | "weekdays" | "weekly_count";
 
@@ -41,5 +75,5 @@ export type Habit = HabitInput & {
   days: Day[];
 };
 
-/** Rezultat akcije. Bez `error` je uspešna. */
-export type ActionResult = { error?: string };
+/** Rezultat akcije. Bez `error` je uspešna. `code` je kod za prijavu novog naloga. */
+export type ActionResult = { error?: string; code?: string };

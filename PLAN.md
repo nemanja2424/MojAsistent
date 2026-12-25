@@ -1,7 +1,7 @@
 # MojAsistent: plan prve verzije
 
-Lična aplikacija za jednog korisnika: navike i obaveze na jednom mestu, prvenstveno na telefonu.
-Stanje: faze 1, 2 i 3 su napravljene lokalno. Faze 2 i 3 Nemanja još isprobava. 25. decembar 2026.
+Aplikacija za Nemanju i Marka, koji zajedno vode firmu: navike i obaveze na jednom mestu, prvenstveno na telefonu.
+Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaju za kraj, kad se dogovori sve ostalo. 25. decembar 2026.
 
 ## Pravila koja važe svuda
 
@@ -11,6 +11,16 @@ Stanje: faze 1, 2 i 3 su napravljene lokalno. Faze 2 i 3 Nemanja još isprobava.
 4. **Telefon i računar imaju isti sadržaj.** Na telefonu nema skrivenih tabova ni pomeranja u stranu.
 5. **Kratki ekrani.** Beleška se vidi tek kad se stavka otvori.
 6. **Nema procena trajanja.**
+
+7. **Privatno ostaje privatno.** Svaki upit i svaka izmena proveravaju nalog na serveru, a ne samo na ekranu.
+
+## Nalozi i privatnost
+
+- Bez oznake „Privatno“ obavezu ili odluku vide svi nalozi i svi mogu da je menjaju i završe. Zauvek je briše i privatnom je čini samo onaj ko ju je dodao.
+- Navike i kraj dana su lični.
+- Oblast je zajednička ili privatna. Nova stavka u privatnoj oblasti je privatna, dok se ne izabere drugačije. Tuđa privatna oblast se ne vidi ni na zajedničkoj stavci.
+- Danas i Plan imaju filter Sve / Zajedničko / Privatno.
+- Nalog dodaje vlasnik (Nemanja), a lozinku bira onaj ko dobije jednokratni kod.
 
 ## Ekrani
 
@@ -40,10 +50,17 @@ Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupn
 - Ispod polja se odmah vidi tumačenje: vrsta, tačan datum, vreme, oblast. Svako se menja dodirom.
 - Oblast se prepoznaje po imenu u tekstu, `#fakultet` ili `Čuvar: popravi prijavu`.
 - Kad se uklone datum ili vreme, reči iz kojih su pročitani vraćaju se u naziv.
-- Plan nedelje: „7 dana“ (od danas) ili „Pon–ned“ (bilo koja nedelja). Dodirom se bira dan, pa se stavke dodaju jedna po jedna, sa istim poljima kao obična obaveza. „Mesečna obaveza“ je upisuje za isti dan u nedelji narednih mesec dana, a „Prilagođeni dani“ za bilo koje datume iz tog meseca. Svaki datum postaje zasebna stavka; trajno ponavljanje je faza 5.
+- Plan nedelje: „Pon–ned“, za bilo koju nedelju. Dodirom se bira dan, pa se stavke dodaju jedna po jedna, sa istim poljima kao obična obaveza. „Mesečna obaveza“ je upisuje za isti dan u nedelji narednih mesec dana, a „Prilagođeni dani“ za bilo koje datume iz tog meseca. Svaki datum postaje zasebna stavka; trajno ponavljanje se bira kod jedne obaveze.
 - Ranije upisane obaveze nude se kao dugmad, najčešće prve.
 - Bez prepoznatog datuma stavka ide u „Bez datuma“.
 - Diktiranje radi preko mikrofona na tastaturi telefona i ne pravi se posebno.
+
+### Ponavljanje
+- Bira se kod jedne obaveze ili tekstom: `predavanje svakog utorka u 10h do 31.5.`, `kirija svakog 15. u mesecu`.
+- Termini se prave tri meseca unapred i sami se dopunjavaju. Svaki termin je zasebna stavka.
+- Izmena, odustajanje i brisanje važe samo za jedan termin. „Sačuvaj za ovaj i naredne“ menja i pravilo.
+- Ponavljanje prekida onaj ko ga je dodao; završeni termini ostaju.
+- U Planu se u kasnijim mesecima vidi samo prvi termin, uz broj ostalih. Sve stalne obaveze su u listi na dnu.
 
 ### Podešavanja
 Kraj dana, oblasti, odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
@@ -59,40 +76,43 @@ Kraj dana, oblasti, odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla 
 | Hosting | Postojeći VPS, Apache kao proxy, systemd servis |
 | Telefon | PWA, Web Push obaveštenja |
 | Podsetnici | systemd timer koji svakog minuta pokreće skriptu na serveru |
-| Prijava | Jedna lozinka, duga sesija u httpOnly kolačiću, ograničen broj pokušaja |
+| Prijava | Izbor naloga i lozinka, duga sesija u httpOnly kolačiću, ograničen broj pokušaja po nalogu |
 | Backup | Dnevni `pg_dump`, uz jednu kopiju van VPS-a |
 
 Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 ## Baza
 
-**areas:** `id`, `name`, `color`, `sort_order`, `archived_at`
+**users:** `id`, `name`, `is_admin`, `password_hash`, `invite_hash`, `invite_expires_at`, `day_ends_at`
+
+**areas:** `owner_id` (prazno = zajednička), `id`, `name`, `color`, `sort_order`, `archived_at`
 
 **items** (obaveze i odluke)
 - `id`, `kind` (`task` | `decision`), `title`, `note`, `area_id`
 - `due_date`, `due_time`, `end_time`: sve može biti prazno; vreme ne može bez datuma
 - `status` (`open` | `done` | `dropped`), `done_at`
+- `owner_id`, `is_private`, `closed_by`
 - `remind_at`, `reminded_at`
 - `series_id`, `occurrence_date`: popunjeno samo kod obaveza koje se ponavljaju; `occurrence_date` je prvobitni termin, pa se pomeren termin ne napravi ponovo
 - `created_at`, `updated_at`
 
 **series** (ponavljanje, npr. predavanja)
-- `id`, `title`, `area_id`, `freq` (`weekly` | `monthly`), `weekdays`, `month_day`, `time`, `starts_on`, `ends_on`
+- `id`, `owner_id`, `is_private`, `kind`, `title`, `note`, `area_id`, `freq` (`weekly` | `monthly`), `weekdays`, `month_day`, `time`, `end_time`, `starts_on`, `ends_on`
+- `generated_until`: dokle su termini već napravljeni, pa se obrisan termin ne vraća
 
 **habits**
-- `id`, `name`, `area_id`, `schedule` (`daily` | `weekdays` | `weekly_count`), `weekdays`, `weekly_target`
+- `owner_id`, `id`, `name`, `area_id`, `schedule` (`daily` | `weekdays` | `weekly_count`), `weekdays`, `weekly_target`
 - `remind_time`, `last_reminded_day`, `sort_order`, `started_on`, `archived_at`
 
 **habit_logs:** `habit_id`, `day`, `done_at`; primarni ključ je (`habit_id`, `day`), pa ista navika ne može dva puta u danu
 
 **push_subscriptions:** `id`, `endpoint` (jedinstven), `p256dh`, `auth`, `device_name`, `created_at`
 
-**sessions:** `token_hash`, `created_at`, `expires_at`
+**sessions:** `token_hash`, `user_id`, `created_at`, `expires_at`
 
-**settings** (jedan red): `day_ends_at` (05:00), `timezone` (Europe/Belgrade), `theme`
-- `password_hash`: prazno dok se lozinka ne izabere pri prvom otvaranju
+**settings** (jedan red): `timezone` (Europe/Belgrade), `theme`
 
-**login_attempts:** `id`, `attempted_at`; najviše 5 pogrešnih pokušaja za 5 minuta
+**login_attempts:** `id`, `user_id`, `attempted_at`; najviše 5 pogrešnih pokušaja za 5 minuta
 
 ### Računanje dana
 - Trenutni dan = lokalno vreme minus 5 sati, pa datum.
@@ -116,7 +136,7 @@ Svaka faza se završava nečim što radi na telefonu.
 
 ## Namerno izostavljeno iz prve verzije
 
-Čitanje naglas, AI, sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika, više korisnika.
+Čitanje naglas, AI, sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika.
 Čitanje naglas je prvi kandidat posle faze 5.
 
 ## Odlučeno 25. decembra 2026.

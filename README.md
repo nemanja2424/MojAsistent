@@ -27,11 +27,15 @@ Vraćanje **briše trenutni sadržaj baze `mojasistent`** i zamenjuje ga kopijom
 pg_restore -U postgres -d mojasistent --clean --if-exists --no-owner --single-transaction backups/IME_FAJLA.dump
 ```
 
-## Zaboravljena lozinka
+## Nalozi
+
+Drugi nalog se dodaje u Podešavanjima, na nalogu vlasnika. Dobija se jednokratni kod, kojim ta osoba bira svoju lozinku. Isto važi i kad je zaboravi: „Novi kod“.
+
+## Zaboravljena lozinka vlasnika
 
 Pokreni nad bazom `mojasistent`, pa pri sledećem otvaranju izaberi novu:
 
 ```sql
-UPDATE settings SET password_hash = NULL;
-DELETE FROM sessions;
+UPDATE users SET password_hash = NULL WHERE is_admin;
+DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE is_admin);
 ```

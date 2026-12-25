@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Navike" };
 const STARTERS = ["Trening", "Čitanje", "Sređivanje kuće"];
 
 export default async function HabitsPage() {
-  await requireSession();
-  const [habits, archived] = await Promise.all([getHabits(await getToday()), getArchivedHabits()]);
+  const user = await requireSession();
+  const [habits, archived] = await Promise.all([getHabits(user, await getToday(user)), getArchivedHabits(user)]);
   const names = new Set([...habits, ...archived].map((habit) => habit.name.toLowerCase()));
 
   return (

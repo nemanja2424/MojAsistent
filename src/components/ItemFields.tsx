@@ -23,13 +23,16 @@ export function ItemFields({
   value,
   onChange,
   withDate = true,
+  canSetPrivate = true,
 }: {
   value: ItemDetails;
   onChange: (value: ItemDetails) => void;
   /** false kad je dan već izabran na drugom mestu */
   withDate?: boolean;
+  /** Samo onaj ko je dodao stavku bira da li je privatna. */
+  canSetPrivate?: boolean;
 }) {
-  const { today, dayEndsAt, areas } = useApp();
+  const { today, dayEndsAt, areas, others } = useApp();
   const change = (patch: Partial<ItemDetails>) => onChange(normalizeDetails({ ...value, ...patch }));
   const dateOf = (offset: number) => calendarDate(addDays(today, offset), value.dueTime, dayEndsAt);
 
@@ -63,6 +66,20 @@ export function ItemFields({
           />
         )}
         <AreaField areas={areas} value={value.areaId} onChange={(areaId) => change({ areaId })} />
+        {canSetPrivate && (
+          <label className={`${styles.picker} ${styles.toggle}`} title="Privatnu stavku vidiš samo ti">
+            <span className={styles.pickerLabel}>Privatno</span>
+            <span className={value.isPrivate ? undefined : styles.muted}>
+              {value.isPrivate ? "Vidiš samo ti" : `Vidi i ${others.length > 0 ? others.join(" i ") : "partner, kad dobije nalog"}`}
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={value.isPrivate}
+              onChange={(event) => change({ isPrivate: event.target.checked })}
+            />
+          </label>
+        )}
       </div>
       {withDate && <div className={styles.chips} role="group" aria-label="Brzi izbor datuma">
         {[

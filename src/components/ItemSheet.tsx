@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { stopSeries, updateFollowing } from "@/actions/series";
+import { describeRule } from "@/lib/repeat";
 import { deleteItem, setItemStatus, updateItem } from "@/actions/items";
 import type { Item, ItemInput } from "@/lib/types";
 import { MAX_NOTE, MAX_TITLE } from "@/lib/validation";
@@ -11,7 +13,8 @@ import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 
 export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }) {
-  const { showToast } = useApp();
+  const { today, user, showToast } = useApp();
+  const isOwner = item.ownerId === user.id;
   const { pending, run } = useAction();
   const id = useId();
   const [original] = useState<ItemInput>({
@@ -22,6 +25,7 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
     dueDate: item.dueDate,
     dueTime: item.dueTime,
     endTime: item.endTime,
+    isPrivate: item.isPrivate,
   });
   const [draft, setDraft] = useState(original);
   const [error, setError] = useState("");
@@ -35,6 +39,18 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
         onClose();
       },
     });
+
+  const { series, occurrenceDate } = item;
+  const saveFollowing = () => {
+    setError("");
+    run(() => updateFollowing(item.id, draft), {
+      onError: setError,
+      onSuccess: () => {
+        showToast({ message: "Sačuvano za ovaj i naredne termine." });
+        onClose();
+      },
+    });
+  };
 
   return (
     <Sheet title={item.kind === "decision" ? "Odluka" : "Zadatak"} isDirty={isDirty} onClose={onClose}>
@@ -65,7 +81,12 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
             onChange={(event) => setDraft({ ...draft, title: event.target.value })}
           />
         </div>
-        <ItemFields value={draft} onChange={(details) => setDraft({ ...draft, ...details })} />
+        {!isOwner && <p className={styles.muted}>Zajednička stavka, dodao {item.ownerName}.</p>}
+        <ItemFields
+          value={draft}
+          onChange={(details) => setDraft({ ...draft, ...details })}
+          canSetPrivate={isOwner}
+        />
         <div className={styles.field}>
           <label htmlFor={`${id}-note`}>Beleška</label>
           <textarea
@@ -77,12 +98,28 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
             onChange={(event) => setDraft({ ...draft, note: event.target.value })}
           />
         </div>
+        {series && (
+          <p className={styles.muted}>
+            {describeRule(series, today)}. Izmena, „Odustajem“ i „Obriši“ važe samo za ovaj termin.
+          </p>
+        )}
         <p role="alert" className={styles.error}>
           {error}
         </p>
         <button type="submit" className="button" disabled={pending || !isDirty}>
-          {pending ? "Čuvam…" : "Sačuvaj"}
+          {pending ? "Čuvam…" : series ? "Sačuvaj samo ovaj termin" : "Sačuvaj"}
         </button>
+        {series && isDirty && (
+          <button
+            type="button"
+            className="button secondary"
+            title="Menja sve osim datuma i na svim narednim otvorenim terminima"
+            disabled={pending}
+            onClick={saveFollowing}
+          >
+            Sačuvaj za ovaj i naredne
+          </button>
+        )}
         <div className={styles.buttonRow}>
           {item.status === "open" ? (
             <button
@@ -105,7 +142,7 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
               Vrati u plan
             </button>
           )}
-          <ConfirmButton
+          {isOwner && <ConfirmButton
             label="Obriši"
             confirmLabel="Obriši zauvek?"
             hint="Briše zauvek, traži još jedan dodir"
@@ -119,8 +156,25 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
                 },
               })
             }
-          />
+          />}
         </div>
+        {series && occurrenceDate && isOwner && (
+          <ConfirmButton
+            label="Prekini ponavljanje"
+            confirmLabel="Obriši sve naredne termine?"
+            hint="Ovaj termin ostaje, a naredni otvoreni se brišu"
+            disabled={pending}
+            onConfirm={() =>
+              run(() => stopSeries(series.id, occurrenceDate), {
+                onError: setError,
+                onSuccess: () => {
+                  showToast({ message: `Više se ne ponavlja: ${item.title}` });
+                  onClose();
+                },
+              })
+            }
+          />
+        )}
       </form>
     </Sheet>
   );

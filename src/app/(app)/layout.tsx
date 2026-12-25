@@ -4,15 +4,23 @@ import { QuickAdd } from "@/components/QuickAdd";
 import styles from "@/components/shell.module.css";
 import { getOpenItems, getSuggestions } from "@/lib/items";
 import { requireSession } from "@/lib/session";
-import { getAreas, getSettings, getToday } from "@/lib/settings";
+import { getAreas, getTimezone, getToday } from "@/lib/settings";
+import { getOthers } from "@/lib/users";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  await requireSession();
-  const [settings, today, areas, openItems, suggestions] = await Promise.all([
-    getSettings(), getToday(), getAreas(), getOpenItems(), getSuggestions(),
+  const user = await requireSession();
+  const [timezone, today, areas, openItems, suggestions, others] = await Promise.all([
+    getTimezone(), getToday(user), getAreas(user), getOpenItems(user), getSuggestions(user), getOthers(user),
   ]);
   return (
-    <AppProvider today={today} areas={areas} dayEndsAt={settings.dayEndsAt} timezone={settings.timezone}>
+    <AppProvider
+      today={today}
+      areas={areas}
+      dayEndsAt={user.dayEndsAt}
+      timezone={timezone}
+      user={{ id: user.id, name: user.name }}
+      others={others}
+    >
       <div className={styles.shell}>
         <Navigation />
         <main className={styles.content}>{children}</main>

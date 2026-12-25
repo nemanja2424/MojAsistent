@@ -1,8 +1,8 @@
 "use client";
 
-import { Archive } from "lucide-react";
+import { Archive, Lock, Users } from "lucide-react";
 import { useId, useState } from "react";
-import { createArea, renameArea, setAreaArchived, setDayEnd } from "@/actions/settings";
+import { createArea, renameArea, setAreaArchived, setDayEnd, shareArea, unshareArea } from "@/actions/settings";
 import type { Area } from "@/lib/types";
 import { MAX_NAME } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
@@ -79,6 +79,24 @@ export function AreaRow({ area }: { area: Area }) {
           autoComplete="off"
           onChange={(event) => setName(event.target.value)}
         />
+        {!isDirty && (
+          <button
+            type="button"
+            className={styles.shareButton}
+            aria-label={`${area.name}: ${area.isPrivate ? "privatna, podeli" : "zajednička, učini privatnom"}`}
+            title={area.isPrivate ? "Vidiš je samo ti. Dodirni da bude zajednička." : "Vide je svi nalozi. Dodirni da bude privatna."}
+            disabled={pending}
+            onClick={() =>
+              run(() => (area.isPrivate ? shareArea(area.id) : unshareArea(area.id)), {
+                onSuccess: () =>
+                  showToast({ message: area.isPrivate ? `Sada je zajednička: ${area.name}` : `Sada je privatna: ${area.name}` }),
+              })
+            }
+          >
+            {area.isPrivate ? <Lock size={16} aria-hidden="true" /> : <Users size={16} aria-hidden="true" />}
+            {area.isPrivate ? "Privatna" : "Zajednička"}
+          </button>
+        )}
         {isDirty ? (
           <button type="submit" className={styles.textButton} disabled={pending}>
             Sačuvaj
@@ -109,6 +127,7 @@ export function AddArea() {
   const { pending, run } = useAction();
   const id = useId();
   const [name, setName] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
   const [error, setError] = useState("");
   return (
     <form
@@ -116,7 +135,7 @@ export function AddArea() {
       onSubmit={(event) => {
         event.preventDefault();
         setError("");
-        run(() => createArea(name), { onError: setError, onSuccess: () => setName("") });
+        run(() => createArea(name, isPrivate), { onError: setError, onSuccess: () => setName("") });
       }}
     >
       <div className={styles.inlineForm}>
@@ -135,6 +154,10 @@ export function AddArea() {
           Dodaj
         </button>
       </div>
+      <label className={styles.checkLabel}>
+        <input type="checkbox" checked={isPrivate} onChange={(event) => setIsPrivate(event.target.checked)} />
+        Privatna, vidim je samo ja
+      </label>
       <p id={id} role="alert" className={styles.error}>
         {error}
       </p>

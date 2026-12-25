@@ -8,7 +8,15 @@ import { currentDay, type Day, type Time } from "@/lib/day";
 import type { ActionResult, Area } from "@/lib/types";
 import styles from "./ui.module.css";
 
-type AppData = { today: Day; dayEndsAt: Time; timezone: string; areas: Area[] };
+type AppData = {
+  today: Day;
+  dayEndsAt: Time;
+  timezone: string;
+  areas: Area[];
+  user: { id: string; name: string };
+  /** Imena ostalih naloga, koji vide zajedničke stavke. */
+  others: string[];
+};
 type Toast = { message: string; undo?: () => Promise<ActionResult> };
 
 const AppContext = createContext<(AppData & { showToast: (toast: Toast) => void }) | null>(null);
@@ -32,7 +40,7 @@ async function attempt(action: () => Promise<ActionResult>): Promise<ActionResul
 type RunOptions = {
   /** Izmena koja se vidi odmah, pre odgovora servera. */
   optimistic?: () => void;
-  onSuccess?: () => void;
+  onSuccess?: (result: ActionResult) => void;
   /** Bez ovoga se greška prikazuje kao obaveštenje. */
   onError?: (message: string) => void;
 };
@@ -43,8 +51,9 @@ export function useAction() {
   const run = (action: () => Promise<ActionResult>, options: RunOptions = {}) =>
     start(async () => {
       options.optimistic?.();
-      const { error } = await attempt(action);
-      if (!error) options.onSuccess?.();
+      const result = await attempt(action);
+      const { error } = result;
+      if (!error) options.onSuccess?.(result);
       else if (options.onError) options.onError(error);
       else showToast({ message: error });
     });
@@ -75,7 +84,7 @@ function AutoRefresh({ today, dayEndsAt, timezone }: Pick<AppData, "today" | "da
 const TOAST_DURATION = 7000;
 
 export function AppProvider({ children, ...data }: AppData & { children: React.ReactNode }) {
-  const { today, dayEndsAt, timezone, areas } = data;
+  const { today, dayEndsAt, timezone, areas, user, others } = data;
   const [toast, setToast] = useState<(Toast & { id: number }) | null>(null);
   const [undoing, startUndo] = useTransition();
   const lastId = useRef(0);
@@ -92,8 +101,8 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
   }, [toast]);
 
   const value = useMemo(
-    () => ({ today, dayEndsAt, timezone, areas, showToast }),
-    [today, dayEndsAt, timezone, areas, showToast],
+    () => ({ today, dayEndsAt, timezone, areas, user, others, showToast }),
+    [today, dayEndsAt, timezone, areas, user, others, showToast],
   );
 
   const undo = toast?.undo;

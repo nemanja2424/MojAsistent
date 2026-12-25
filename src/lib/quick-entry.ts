@@ -2,6 +2,7 @@ import {
   addDays, addMonths, calendarDate, endOfMonth, makeDay, startOfWeek, timeOrder, weekday,
   type Day, type Time,
 } from "./day";
+import { firstOccurrence, toRule, type RepeatChoice, type RepeatKind } from "./repeat";
 import type { Area, ItemKind } from "./types";
 
 export type QuickEntryContext = {
@@ -25,6 +26,7 @@ export type QuickEntry = {
   dueDate: Day | null;
   dueTime: Time | null;
   endTime: Time | null;
+  repeat: RepeatChoice | null;
 };
 
 // Diktiranje na Androidu ume da ispiše ćirilicu.
@@ -77,6 +79,11 @@ const WEEKDAY: Record<string, number> = {
 const WEEKDAY_GENITIVE: Record<string, number> = {
   ponedeljka: 1, utorka: 2, srede: 3, cetvrtka: 4, petka: 5, subote: 6, nedelje: 7,
 };
+const WEEKDAY_INSTRUMENTAL: Record<string, number> = {
+  ponedeljkom: 1, utorkom: 2, sredom: 3, cetvrtkom: 4, petkom: 5, subotom: 6, nedeljom: 7,
+};
+const ANY_WEEKDAY: Record<string, number> = { ...WEEKDAY, ...WEEKDAY_GENITIVE, ...WEEKDAY_INSTRUMENTAL };
+const EVERY = "svak(?:i|u|e|oga|og)";
 const NEXT = "(?:sledec|naredn|iduc)(?:i|a|u|e|eg|og)";
 
 const HOUR_WORD = "sati|sata|sat|casova|casa|cas";
@@ -102,8 +109,10 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
   let plain = toPlain(text);
 
   /** Prvi pogodak koji `accept` prihvati seče se iz naziva; "keep" ga prihvata, ali ostavlja u nazivu. */
+  let current = ""; // tekst pogotka koji se upravo proverava
   function take(pattern: RegExp, accept: (match: RegExpExecArray) => boolean | "keep"): boolean {
     for (const match of plain.matchAll(pattern)) {
+      current = match[0];
       const result = accept(match);
       if (!result) continue;
       if (result === true) {
@@ -150,8 +159,16 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
   // --- datum ---
   let date: Day | null = null;
   let isToday = false;
+  let dateText = "";
+  // Objekat, a ne promenljive, jer se popunjava iz funkcija koje prima `take`.
+  const recurring = { repeat: null as RepeatChoice | null, isEveryWeek: false, from: today };
+  const setRepeat = (kind: RepeatKind, days: number[] = [], monthDay: number | null = null) => {
+    recurring.repeat = { kind, days, monthDay, endsOn: null };
+    return true;
+  };
   const set = (day: Day | null) => {
     date = day;
+    if (day) dateText = current;
     return day !== null;
   };
   /** Bez godine: prvi takav datum od danas pa nadalje. */
@@ -168,6 +185,33 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
   if (context.day) {
     date = context.day;
   } else if (context.dates !== false) {
+    // --- ponavljanje: "svakog utorka i četvrtka", "petkom", "svakog 15. u mesecu", "svaki dan" ---
+    const names = Object.keys(ANY_WEEKDAY).join("|");
+    const instrumental = Object.keys(WEEKDAY_INSTRUMENTAL).join("|");
+    const setWeekdays = ([matched]: RegExpExecArray) => {
+      const days = [...new Set([...matched.matchAll(phrase(names))].map(([name]) => ANY_WEEKDAY[name]))].sort();
+      recurring.isEveryWeek = matched === "svake nedelje";
+      return setRepeat(days.length > 1 ? "days" : "weekly", days);
+    };
+    const isMonthDay = (value: number) => value >= 1 && value <= 31;
+    void (
+      take(phrase(`radnim\\s+danima|${EVERY}\\s+radn(?:i|og)\\s+dana?`), () => setRepeat("workdays")) ||
+      take(phrase(`${EVERY}\\s+dana?|svakodnevno`), () => setRepeat("daily")) ||
+      take(
+        phrase(`svakog\\s+(\\d{1,2}|prvog)(?:\\.|\\s?-?og)?(?:\\s+u\\s+mesecu)?(?!\\.?\\s*(?:${MONTH})(?!\\p{L}))${NOT_UNIT}`),
+        ([, d]) => {
+          const monthDay = d === "prvog" ? 1 : Number(d);
+          return isMonthDay(monthDay) && setRepeat("monthly", [], monthDay);
+        },
+      ) ||
+      take(phrase("(?:(\\d{1,2})\\.?\\s+)?svakog\\s+meseca(?:\\s+(\\d{1,2})\\.)?"), ([, a, b]) => {
+        const monthDay = Number(a ?? b ?? today.slice(8));
+        return isMonthDay(monthDay) && setRepeat("monthly", [], monthDay);
+      }) ||
+      take(phrase(`${EVERY}\\s+(?:${names})(?:(?:\\s*,\\s*|\\s+i\\s+)(?:${EVERY}\\s+)?(?:${names}))*`), setWeekdays) ||
+      take(phrase(`(?:${instrumental})(?:(?:\\s*,\\s*|\\s+i\\s+)(?:${instrumental}))*`), setWeekdays)
+    );
+
     let hasNumericDate =
       // 14.2. | 14.2 | 14. 2. 2027. | 14.2.27
       take(
@@ -273,6 +317,15 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
         });
       if (!found && isNextWeek) set(inWeekAfter(isWeekEnd ? 7 : 1));
     }
+  }
+
+  if (recurring.repeat && date !== null) {
+    // Uz ponavljanje je "do 31.5." kraj, a svaki drugi datum početak.
+    if (/^do\s/.test(dateText)) recurring.repeat.endsOn = date;
+    else recurring.from = date;
+    // "svake nedelje u petak"
+    if (recurring.isEveryWeek && recurring.from === date) recurring.repeat.days = [weekday(date)];
+    date = null;
   }
 
   // --- vreme ---
@@ -390,7 +443,13 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
   }
 
   const dueTime = start === null ? null : clock(start);
-  if (isMidnight) {
+  if (recurring.repeat) {
+    const { repeat, from } = recurring;
+    const hasPassed = dueTime !== null && from === today && timeOrder(dueTime, dayEndsAt) < timeOrder(now.time, dayEndsAt);
+    // Za prvi termin pravilo mora da ima tačan dan, a kod "weekly" ga inače daje datum.
+    const rule = toRule({ ...repeat, kind: repeat.kind === "weekly" ? "days" : repeat.kind }, from);
+    date = calendarDate(firstOccurrence(rule, hasPassed ? addDays(from, 1) : from), dueTime, dayEndsAt);
+  } else if (isMidnight) {
     date = addDays(date ?? today, 1);
   } else if (context.day) {
     date = calendarDate(context.day, dueTime, dayEndsAt);
@@ -413,5 +472,6 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
     dueDate: date,
     dueTime,
     endTime: end === null || start === null ? null : clock(end),
+    repeat: recurring.repeat,
   };
 }

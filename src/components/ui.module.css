@@ -690,6 +690,10 @@ textarea.input {
   color: var(--text-muted);
 }
 
+.wideLabel {
+  width: 6.5rem;
+}
+
 .pickerTarget input {
   position: absolute;
   inset: 0;
@@ -801,6 +805,138 @@ textarea.input {
 
 .areaRow .textButton {
   padding: 0 0.75rem;
+}
+
+.toggle {
+  padding-right: 0.875rem;
+  cursor: pointer;
+}
+
+.toggle > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.toggle input {
+  flex: none;
+  position: relative;
+  appearance: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  margin: 0 0 0 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  background: var(--background);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.toggle input::before {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+.toggle input:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.toggle input:checked::before {
+  background: var(--on-primary);
+  transform: translateX(1.125rem);
+}
+
+.checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.checkLabel input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--primary);
+}
+
+.shareButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.shareButton:hover {
+  color: var(--text);
+}
+
+.invite {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+}
+
+.invite output {
+  display: block;
+  margin: 0.5rem 0;
+  color: var(--primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+/* --- filter Sve / Zajedničko / Privatno --- */
+
+.scope {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 24rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.scope a {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border-radius: calc(var(--radius) - 0.25rem);
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.scope a:hover {
+  color: var(--text);
+}
+
+.scope a:active {
+  opacity: 0.7;
+}
+
+.scope a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
 }
 
 /* --- obaveštenje --- */

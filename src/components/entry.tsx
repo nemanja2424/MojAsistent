@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import type { Day, Time } from "@/lib/day";
 import { parseQuickEntry, plainText, type QuickEntryContext } from "@/lib/quick-entry";
+import type { RepeatChoice } from "@/lib/repeat";
 import type { Suggestion } from "@/lib/types";
 import { MAX_NOTE } from "@/lib/validation";
 import { normalizeDetails, type ItemDetails } from "./ItemFields";
@@ -18,6 +19,8 @@ export type EntryState = {
   chosen: Partial<ItemDetails>;
   /** null: polje za belešku nije otvoreno */
   note: string | null;
+  /** Bez ovoga ponavljanje prati tekst. */
+  repeat?: RepeatChoice | null;
 };
 
 export const EMPTY_ENTRY: EntryState = { text: "", chosen: {}, note: null };
@@ -30,16 +33,19 @@ export function useEntry() {
 }
 
 export function readEntry(
-  { text, chosen }: Pick<EntryState, "text" | "chosen">,
+  { text, chosen, repeat: chosenRepeat }: Pick<EntryState, "text" | "chosen" | "repeat">,
   context: Omit<QuickEntryContext, "dates" | "times">,
-): { title: string; details: ItemDetails } {
-  const { title, ...parsed } = parseQuickEntry(text, {
+): { title: string; details: ItemDetails; repeat: RepeatChoice | null } {
+  const { title, repeat, ...parsed } = parseQuickEntry(text, {
     ...context,
     // Uklonjen datum znači da ga je unos pogrešno prepoznao, pa te reči ostaju u nazivu.
     dates: chosen.dueDate !== null,
     times: chosen.dueTime !== null,
   });
-  return { title, details: normalizeDetails<ItemDetails>({ ...parsed, ...chosen }) };
+  const areaId = chosen.areaId !== undefined ? chosen.areaId : parsed.areaId;
+  // Stavka u privatnoj oblasti je privatna, osim ako je drugačije izabrano dodirom.
+  const isPrivate = context.areas.find((area) => area.id === areaId)?.isPrivate ?? false;
+  return { title, details: normalizeDetails<ItemDetails>({ isPrivate, ...parsed, ...chosen }), repeat: chosenRepeat !== undefined ? chosenRepeat : repeat };
 }
 
 /** Pamti samo polja koja su zaista promenjena; ostala i dalje prate tekst. */
@@ -51,11 +57,11 @@ export function chooseDetails(state: EntryState, current: ItemDetails, next: Ite
 }
 
 /** Upis postojeće stavke nazad u polja. Prazna polja i dalje mogu da se popune iz teksta. */
-export function entryFrom({ title, kind, areaId, dueTime, endTime }: Suggestion, note: string | null): EntryState {
+export function entryFrom({ title, kind, areaId, dueTime, endTime, isPrivate }: Suggestion, note: string | null): EntryState {
   return {
     text: title,
     note,
-    chosen: { kind, ...(areaId && { areaId }), ...(dueTime && { dueTime }), ...(endTime && { endTime }) },
+    chosen: { kind, isPrivate, ...(areaId && { areaId }), ...(dueTime && { dueTime }), ...(endTime && { endTime }) },
   };
 }
 

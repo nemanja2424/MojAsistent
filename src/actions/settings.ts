@@ -21,14 +21,15 @@ function explain(error: unknown): ActionResult {
   throw error;
 }
 
-export async function createArea(input: string): Promise<ActionResult> {
-  await requireSession();
+export async function createArea(input: string, isPrivate: boolean): Promise<ActionResult> {
+  const user = await requireSession();
   const name = checkName(input);
   if (name.error !== undefined) return { error: name.error };
   try {
     await db().query(
-      "INSERT INTO areas (name, sort_order) VALUES ($1, (SELECT coalesce(max(sort_order), 0) + 1 FROM areas))",
-      [name.value],
+      `INSERT INTO areas (name, owner_id, sort_order)
+       VALUES ($1, $2, (SELECT coalesce(max(sort_order), 0) + 1 FROM areas))`,
+      [name.value, isPrivate === false ? null : user.id],
     );
   } catch (error) {
     return explain(error);
@@ -37,13 +38,48 @@ export async function createArea(input: string): Promise<ActionResult> {
 }
 
 export async function renameArea(id: string, input: string): Promise<ActionResult> {
-  await requireSession();
+  const user = await requireSession();
   const name = checkName(input);
   if (name.error !== undefined) return { error: name.error };
   if (!isId(id)) return { error: MISSING };
   try {
-    const { rowCount } = await db().query("UPDATE areas SET name = $2 WHERE id = $1", [id, name.value]);
+    const { rowCount } = await db().query(
+      "UPDATE areas SET name = $2 WHERE id = $1 AND (owner_id IS NULL OR owner_id = $3)",
+      [id, name.value, user.id],
+    );
     if (rowCount !== 1) return { error: MISSING };
+  } catch (error) {
+    return explain(error);
+  }
+  return done();
+}
+
+export async function shareArea(id: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  try {
+    const { rowCount } = await db().query("UPDATE areas SET owner_id = NULL WHERE id = $1 AND owner_id = $2", [id, user.id]);
+    if (rowCount !== 1) return { error: MISSING };
+  } catch (error) {
+    return explain(error);
+  }
+  return done();
+}
+
+/** Zajednička oblast postaje privatna samo dok je niko drugi ne koristi, da njegove stavke ne ostanu bez nje. */
+export async function unshareArea(id: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  if (!user.isAdmin) return { error: "Zajedničku oblast može da povuče samo vlasnik aplikacije." };
+  try {
+    const { rowCount } = await db().query(
+      `UPDATE areas SET owner_id = $2 WHERE id = $1 AND owner_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM items WHERE area_id = $1 AND owner_id <> $2)
+         AND NOT EXISTS (SELECT 1 FROM habits WHERE area_id = $1 AND owner_id <> $2)
+         AND NOT EXISTS (SELECT 1 FROM series WHERE area_id = $1 AND owner_id <> $2)`,
+      [id, user.id],
+    );
+    if (rowCount !== 1) return { error: "Ovu oblast koristi i drugi nalog, pa ostaje zajednička." };
   } catch (error) {
     return explain(error);
   }
@@ -52,18 +88,19 @@ export async function renameArea(id: string, input: string): Promise<ActionResul
 
 /** Arhivirana oblast ostaje na postojećim stavkama, ali se ne nudi za nove. */
 export async function setAreaArchived(id: string, archived: boolean): Promise<ActionResult> {
-  await requireSession();
+  const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
   const { rowCount } = await db().query(
-    "UPDATE areas SET archived_at = CASE WHEN $2::boolean THEN now() END WHERE id = $1",
-    [id, archived === true],
+    `UPDATE areas SET archived_at = CASE WHEN $2::boolean THEN now() END
+     WHERE id = $1 AND (owner_id IS NULL OR owner_id = $3)`,
+    [id, archived === true, user.id],
   );
   return rowCount === 1 ? done() : { error: MISSING };
 }
 
 export async function setDayEnd(time: string): Promise<ActionResult> {
-  await requireSession();
+  const user = await requireSession();
   if (!isTime(time) || time > "08:00") return { error: "Izaberi vreme od 00:00 do 08:00." };
-  await db().query("UPDATE settings SET day_ends_at = $1", [time]);
+  await db().query("UPDATE users SET day_ends_at = $1 WHERE id = $2", [time, user.id]);
   return done();
 }

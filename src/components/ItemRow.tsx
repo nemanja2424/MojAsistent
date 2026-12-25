@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, StickyNote } from "lucide-react";
+import { Check, Lock, Repeat, StickyNote } from "lucide-react";
 import { useOptimistic, useState } from "react";
 import { moveItem, setItemStatus } from "@/actions/items";
 import { addDays, calendarDate, formatDay, formatShortDay } from "@/lib/day";
@@ -14,14 +14,17 @@ export function ItemRow({
   showDate = false,
   showKind = false,
   isPast = false,
+  moreCount,
 }: {
   item: Item;
   showDate?: boolean;
   showKind?: boolean;
   /** Nudi Danas, Sutra, Drugi datum i Odustajem. */
   isPast?: boolean;
+  /** Koliko još termina iste stalne obaveze ima u ovoj grupi. */
+  moreCount?: number;
 }) {
-  const { today, dayEndsAt, showToast } = useApp();
+  const { today, dayEndsAt, user, showToast } = useApp();
   const { pending, run } = useAction();
   const [editing, setEditing] = useState(false);
   const [status, setStatus] = useOptimistic(item.status);
@@ -50,9 +53,12 @@ export function ItemRow({
   const meta = [
     showKind && item.kind === "decision" && "Odluka",
     status === "dropped" && "Odustao",
+    status !== "open" && item.closedById && item.closedById !== user.id && `Zatvorio ${item.closedByName}`,
     showDate && item.dueDate && formatShortDay(item.dueDate, today),
     item.dueTime && `${item.dueTime}${item.endTime ? `–${item.endTime}` : ""}${isAfterMidnight && !showDate ? " posle ponoći" : ""}`,
+    moreCount && `još ${moreCount} ${moreCount % 10 === 1 && moreCount % 100 !== 11 ? "termin" : "termina"}`,
     item.areaName,
+    item.ownerId !== user.id && `Dodao ${item.ownerName}`,
   ].filter(Boolean);
 
   return (
@@ -72,9 +78,11 @@ export function ItemRow({
         </button>
         <button type="button" className={styles.rowMain} title="Otvori i izmeni" aria-haspopup="dialog" onClick={() => setEditing(true)}>
           <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
-          {(meta.length > 0 || item.note) && (
+          {(meta.length > 0 || item.note || item.isPrivate || item.series) && (
             <span className={styles.meta}>
               {meta.join(" · ")}
+              {item.series && <Repeat size={14} role="img" aria-label="Ponavlja se" />}
+              {item.isPrivate && <Lock size={14} role="img" aria-label="Privatno" />}
               {item.note && <StickyNote size={14} role="img" aria-label="Ima belešku" />}
             </span>
           )}

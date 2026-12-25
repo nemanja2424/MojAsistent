@@ -39,7 +39,6 @@ const countItems = (count: number) => {
 };
 
 export function WeekPlan({
-  mode,
   moment,
   drafts,
   setDrafts,
@@ -49,8 +48,6 @@ export function WeekPlan({
   suggestions,
   onSaved,
 }: {
-  /** "seven": narednih 7 dana od danas; "week": od ponedeljka do nedelje */
-  mode: "seven" | "week";
   moment: Moment;
   drafts: Draft[];
   setDrafts: (drafts: Draft[]) => void;
@@ -73,8 +70,7 @@ export function WeekPlan({
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState("");
 
-  const first = mode === "seven" ? today : monday;
-  const days = Array.from({ length: 7 }, (_, index) => addDays(first, index));
+  const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
   const day = days.includes(picked) ? picked : days.find((other) => other >= today)!;
   const targets = choice?.base === day ? choice.days : repeat === "monthly" ? monthlyDays(day) : [day];
 
@@ -108,7 +104,8 @@ export function WeekPlan({
   const complete = title
     ? append(
         drafts.filter((draft) => draft.key !== editing),
-        { title, kind: details.kind, areaId: details.areaId, dueTime: details.dueTime, endTime: details.endTime },
+        { title, kind: details.kind, areaId: details.areaId, dueTime: details.dueTime,
+          endTime: details.endTime, isPrivate: details.isPrivate },
       )
     : drafts;
 
@@ -124,12 +121,10 @@ export function WeekPlan({
 
   const edit = (draft: Draft) => {
     const [firstDay] = draft.days;
-    if (mode === "week") setMonday(startOfWeek(firstDay));
-    const isShown = mode === "week" || days.includes(firstDay);
-    const base = isShown ? firstDay : day;
-    setPicked(base);
-    setChoice({ base, days: draft.days });
-    setRepeat(draft.days.length > 1 || !isShown ? "custom" : null);
+    setMonday(startOfWeek(firstDay));
+    setPicked(firstDay);
+    setChoice({ base: firstDay, days: draft.days });
+    setRepeat(draft.days.length > 1 ? "custom" : null);
     setEntry(entryFrom(draft, draft.note || null));
     setEditing(draft.key);
     setError("");
@@ -145,9 +140,10 @@ export function WeekPlan({
     if (isMissingTitle) return setError("Dodaj i šta treba da uradiš.");
     if (complete.length === 0) return setError("Dodaj bar jednu obavezu.");
     setError("");
-    const items = complete.flatMap(({ days: onDays, kind, title, note, areaId, dueTime, endTime }) =>
+    const items = complete.flatMap(({ days: onDays, kind, title, note, areaId, dueTime, endTime, isPrivate }) =>
       onDays.map((other) => ({
         kind, title, note, areaId, dueDate: calendarDate(other, dueTime, dayEndsAt), dueTime, endTime,
+        isPrivate,
       })),
     );
     run(() => createItems(items), {
@@ -172,6 +168,7 @@ export function WeekPlan({
       item.kind === "decision" ? "Odluka" : "Zadatak",
       item.dueTime && `${item.dueTime}${item.endTime ? `–${item.endTime}` : ""}`,
       areaName(item.areaId),
+      item.isPrivate && "Privatno",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -188,32 +185,30 @@ export function WeekPlan({
 
   return (
     <div className={styles.form}>
-      {mode === "week" && (
-        <div className={styles.weekNav}>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label="Prethodna nedelja"
-            title="Prethodna nedelja"
-            disabled={monday <= thisWeek}
-            onClick={() => changeWeek(-7)}
-          >
-            <ChevronLeft size={24} aria-hidden="true" />
-          </button>
-          <span aria-live="polite">
-            {formatShortDay(monday, today)} – {formatShortDay(addDays(monday, 6), today)}
-          </span>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label="Sledeća nedelja"
-            title="Sledeća nedelja"
-            onClick={() => changeWeek(7)}
-          >
-            <ChevronRight size={24} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <div className={styles.weekNav}>
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label="Prethodna nedelja"
+          title="Prethodna nedelja"
+          disabled={monday <= thisWeek}
+          onClick={() => changeWeek(-7)}
+        >
+          <ChevronLeft size={24} aria-hidden="true" />
+        </button>
+        <span aria-live="polite">
+          {formatShortDay(monday, today)} – {formatShortDay(addDays(monday, 6), today)}
+        </span>
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label="Sledeća nedelja"
+          title="Sledeća nedelja"
+          onClick={() => changeWeek(7)}
+        >
+          <ChevronRight size={24} aria-hidden="true" />
+        </button>
+      </div>
 
       <div className={styles.dayStrip} role="group" aria-label="Izaberi dan">
         {days.map((other) => {
