@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BulkProvider } from "@/components/Bulk";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemRow } from "@/components/ItemRow";
 import { PageHeader } from "@/components/PageHeader";
@@ -59,20 +60,27 @@ export default async function PlanPage({
           </Link>
         ))}
       </nav>
-      {groups.map((group) => (
-        <Section key={group.title} title={group.title} subtitle={group.subtitle}>
-          {group.items.map((item) => (
-            <ItemRow key={item.id} item={item} showDate={group.showDate} moreCount={group.more.get(item.id)} />
-          ))}
-        </Section>
-      ))}
-      {decisions.length > 0 && (
-        <Section title="Odluke">
-          {decisions.map((item) => (
-            <ItemRow key={item.id} item={item} showDate />
-          ))}
-        </Section>
-      )}
+      <BulkProvider items={[...groups.flatMap((group) => group.items), ...decisions]}>
+        {groups.map((group) => (
+          <Section
+            key={group.title}
+            title={group.title}
+            subtitle={group.subtitle}
+            selectIds={group.items.map((item) => item.id)}
+          >
+            {group.items.map((item) => (
+              <ItemRow key={item.id} item={item} showDate={group.showDate} moreCount={group.more.get(item.id)} isSelectable />
+            ))}
+          </Section>
+        ))}
+        {decisions.length > 0 && (
+          <Section title="Odluke" selectIds={decisions.map((item) => item.id)}>
+            {decisions.map((item) => (
+              <ItemRow key={item.id} item={item} showDate isSelectable />
+            ))}
+          </Section>
+        )}
+      </BulkProvider>
       {groups.length === 0 && decisions.length === 0 && (
         <EmptyState
           title={selected ? `${selected.name}: ništa u planu` : "Plan je prazan"}

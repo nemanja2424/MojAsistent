@@ -35,6 +35,7 @@ Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupn
 - Jedna lista: Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
 - **Odluke** su posebna sekcija, odvojena od zadataka. Primer: „datum izvlačenja za giveaway“.
 - Filter po oblasti.
+- Grupne akcije postoje samo ovde: „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
 - Na dnu je zatvorena lista poslednjih završenih i otkazanih stavki, iz koje se svaka može vratiti.
 
 ### Navike

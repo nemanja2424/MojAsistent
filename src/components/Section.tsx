@@ -1,22 +1,29 @@
 import { useId } from "react";
+import { SelectAll } from "./Bulk";
 import styles from "./ui.module.css";
 
 export function Section({
   title,
   subtitle,
+  selectIds,
   children,
 }: {
   title: string;
   subtitle?: string;
+  /** Stavke koje dugme „Izaberi sve“ označava dok traje izbor. */
+  selectIds?: string[];
   children: React.ReactNode;
 }) {
   const id = useId();
   return (
     <section className={styles.section} aria-labelledby={id}>
-      <h2 id={id}>
-        {title}
-        {subtitle && <span>{subtitle}</span>}
-      </h2>
+      <div className={styles.sectionHeader}>
+        <h2 id={id}>
+          {title}
+          {subtitle && <span>{subtitle}</span>}
+        </h2>
+        {selectIds && <SelectAll ids={selectIds} label={title} />}
+      </div>
       <ul className={styles.list}>{children}</ul>
     </section>
   );
