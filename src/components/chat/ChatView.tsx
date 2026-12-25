@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stopAnswer } from "@/actions/chats";
 import { MAX_FILES } from "@/lib/chat-files";
+import { MAIN_MODEL } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
 import { readAnswer } from "@/lib/speech";
@@ -19,6 +20,7 @@ import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
 import { ContextSheet } from "./ContextSheet";
 import { CopyButton, Markdown } from "./Markdown";
+import { ModelSheet, useChatModel } from "./ModelSheet";
 import styles from "./chat.module.css";
 
 const SUGGESTIONS = [
@@ -45,6 +47,8 @@ type Live = {
   replacedId: string | null;
   text: string;
   isThinking: boolean;
+  /** Šta piše dok se čeka prva reč. */
+  waiting: string;
 };
 
 /** Posle neuspeha je pitanje ili sačuvano, ili vraćeno u polje. */
@@ -135,6 +139,8 @@ export function ChatView({ chats, messages, memory }: Props) {
   const [files, setFiles] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(0);
   const [think, setThink] = useState(false);
+  const [model, chooseModel] = useChatModel();
+  const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
   const [isContextOpen, setIsContextOpen] = useState(false);
@@ -207,7 +213,7 @@ export function ChatView({ chats, messages, memory }: Props) {
     if (refusals.length > 0) setProblem({ chatId, message: refusals.join(" "), isSaved: false });
   };
 
-  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = []) => {
+  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = [], asked = model) => {
     const run = ++lastRun.current;
     request.current?.abort();
     const controller = new AbortController();
@@ -224,7 +230,7 @@ export function ChatView({ chats, messages, memory }: Props) {
       run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
       question: mode === "retry" ? toQuestion(target!) : ownQuestion,
       replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
-      text: "", isThinking: false,
+      text: "", isThinking: false, waiting: asked.warning ? `Čekam da se ${asked.label} javi…` : "",
     });
     toBottom();
 
@@ -238,7 +244,7 @@ export function ChatView({ chats, messages, memory }: Props) {
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, think }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -293,6 +299,10 @@ export function ChatView({ chats, messages, memory }: Props) {
     void ask(mode, content, isEditing ? [] : files);
   };
   const retry = () => void ask("retry", "");
+  const retryWithMain = () => {
+    chooseModel(MAIN_MODEL);
+    void ask("retry", "", [], MAIN_MODEL);
+  };
 
   const stopId = active ? active.chatId : (chat?.id ?? null);
   const stop = stopId && !isStopping ? () => runAction(() => stopAnswer(stopId)) : null;
@@ -440,7 +450,7 @@ export function ChatView({ chats, messages, memory }: Props) {
                 {active.text ? <Markdown text={active.text} /> : (
                   <Writing
                     label={
-                      active.isThinking ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : ""
+                      active.isThinking ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
                     }
                   />
                 )}
@@ -452,10 +462,17 @@ export function ChatView({ chats, messages, memory }: Props) {
           {(isUnanswered || problemHere?.isSaved) && (
             <div className={styles.problem} role="alert">
               <p>{problemHere?.isSaved ? problemHere.message : "Na ovo pitanje nema odgovora."}</p>
-              <button type="button" className={ui.chip} onClick={retry}>
-                <RefreshCw size={18} aria-hidden="true" />
-                Pokušaj ponovo
-              </button>
+              <div className={styles.problemActions}>
+                <button type="button" className={ui.chip} onClick={retry}>
+                  <RefreshCw size={18} aria-hidden="true" />
+                  Pokušaj ponovo
+                </button>
+                {model.id !== MAIN_MODEL.id && (
+                  <button type="button" className={ui.chip} onClick={retryWithMain}>
+                    Pređi na {MAIN_MODEL.label}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -487,6 +504,8 @@ export function ChatView({ chats, messages, memory }: Props) {
             isPreparing={preparing > 0}
             tokens={memory?.tokens ?? 0}
             onContext={() => setIsContextOpen(true)}
+            model={model}
+            onModel={() => setIsModelOpen(true)}
             think={think}
             onThink={setThink}
             isBusy={isBusy}
@@ -518,6 +537,7 @@ export function ChatView({ chats, messages, memory }: Props) {
       {isContextOpen && (
         <ContextSheet chatId={chatId} memory={memory} canEdit={isOwner} onClose={() => setIsContextOpen(false)} />
       )}
+      {isModelOpen && <ModelSheet current={model} onChoose={chooseModel} onClose={() => setIsModelOpen(false)} />}
       {options && (
         <ChatSheet
           key={options.id}

@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUp, Brain, FileText, Film, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Brain, ChevronDown, FileText, Film, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
+import type { ChatModel } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
 import { MAX_MESSAGE } from "@/lib/validation";
 import ui from "../ui.module.css";
@@ -23,6 +24,8 @@ type Props = {
   onThink: (think: boolean) => void;
   tokens: number;
   onContext: () => void;
+  model: ChatModel;
+  onModel: () => void;
   isBusy: boolean;
   /** null dok server ne potvrdi pitanje, jer dotle nema šta da se zaustavi. */
   onStop: (() => void) | null;
@@ -34,16 +37,19 @@ type Props = {
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, tokens, onContext } = props;
-  const { isBusy, onStop, onSend, onCancelEdit, error } = props;
+  const { model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const isEditing = onCancelEdit !== null;
   const percent = contextPercent(tokens);
   const isTooLong = text.trim().length > MAX_MESSAGE;
   const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
-  const canSend = !isBusy && !isPreparing && !isTooLong && hasContent;
+  const hasUnseenVideo = !isEditing && model.media.video === 0 && files.some(({ kind }) => kind === "video");
+  const canSend = !isBusy && !isPreparing && !isTooLong && !hasUnseenVideo && hasContent;
   const problem = isTooLong
     ? `Poruka ima ${formatCount(text.trim().length)} znakova, a može najviše ${formatCount(MAX_MESSAGE)}.`
-    : error;
+    : hasUnseenVideo
+      ? `${model.label} ne gleda video. Izaberi drugi model ili ukloni video.`
+      : error;
   const send = () => {
     if (canSend) onSend(text.trim());
   };
@@ -169,6 +175,17 @@ export function Composer(props: Props) {
               <circle cx="12" cy="12" r="9" />
               {percent > 0 && <circle cx="12" cy="12" r="9" pathLength={100} strokeDasharray={`${percent} 100`} />}
             </svg>
+          </button>
+          <button
+            type="button"
+            className={styles.modelButton}
+            aria-haspopup="dialog"
+            aria-label={`Model: ${model.label}`}
+            title={`Model: ${model.name}`}
+            onClick={onModel}
+          >
+            {model.label}
+            <ChevronDown size={16} aria-hidden="true" />
           </button>
           <span className={styles.gap} />
           {isBusy ? (

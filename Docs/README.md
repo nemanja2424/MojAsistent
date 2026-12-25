@@ -1,6 +1,6 @@
 # Testovi modela za Rajku
 
-Sve je mereno 25. decembra 2026. preko NVIDIA API-ja (`https://integrate.api.nvidia.com/v1`), na izmišljenim tekstovima.
+Mereno 25. i 26. decembra 2026. preko NVIDIA API-ja (`https://integrate.api.nvidia.com/v1`), na izmišljenim tekstovima.
 
 | Test | Zaključak |
 |---|---|

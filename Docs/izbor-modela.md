@@ -25,4 +25,18 @@ Bez razmišljanja su prve reči kod sva tri Nemotrona stizale za 0,3–0,6 s.
 | Greška na serveru (503) | Inkling 2 Mini |
 | Nedostupni na našem nalogu ili adresi (404) | Gemma 3 4B, Gemma 3 12B, Nemotron 3 Ultra, Nemotron 3.5 Decision, pplx-decider |
 
-Modele bez odgovora vredi ponovo probati kad servis ne bude pretrpan, pre svega Kimi i GLM.
+## Ponovljeno 26. decembra
+
+Modeli bez odgovora i Nemotron 3 Ultra dobili su još po jedno pitanje. Odgovorio je samo **Qwen4 35B**, za 40 s. Kimi, GLM, MiniMax, Step i Inkling 2 Small opet nisu odgovorili za 60 s, Inkling 2 Mini je vratio 503, Bolt 502, a Ultra 404.
+
+Qwen4 35B je zatim dobio pet pitanja bez razmišljanja:
+
+| Zadatak | Vreme | Rezultat |
+|---|---|---|
+| Rata: 118.000 + 9% na 12 rata | 26,3 s | ✅ |
+| Koji je dan 14. 2. 2027. | 10,0 s | ✅ |
+| Ispravka rečenice | 8,8 s | ❌ promenjen smisao |
+| Radnja „Proklete avlije“ | 14,9 s | ❌ izmišljena |
+| Poruka klijentu | - | ❌ bez odgovora za 60 s |
+
+Dodat je kao drugi izbor, uz napomenu da možda neće raditi. Preko NVIDIA-e prima tekst i slike, ali ne i video.

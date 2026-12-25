@@ -1,15 +1,15 @@
 import "server-only";
-import { MAX_SUMMARY, MEDIA_LIMITS, mediaKey, shorten, visibleMedia, type MediaLimits } from "./chat-memory";
+import { MAX_SUMMARY, mediaKey, shorten, visibleMedia, type MediaLimits } from "./chat-memory";
+import { FIRST_WORD_SECONDS, MAIN_MODEL, type ChatModel } from "./chat-models";
 import { cleanTitle, detectLanguage, type Language } from "./chat-text";
 import { formatDay, type Day } from "./day";
 
-// Rajka radi preko servisa koji prima isti oblik zahteva kao OpenAI. Model i adresa se menjaju u .env.local.
+// Rajka radi preko servisa koji prima isti oblik zahteva kao OpenAI. Adresa se menja u .env.local, a modeli su u chat-models.ts.
 const API_URL = process.env.AI_URL || "https://integrate.api.nvidia.com/v1";
-const MODEL = process.env.AI_MODEL || "nvidia/nemotron-3.5-super-vl-120b-a12b";
 
-/** Koliko se čeka na sledeći deo odgovora, i koliko odgovor sme ukupno da traje. */
+/** Koliko se čeka na sledeći deo započetog odgovora, i koliko odgovor sme ukupno da traje. */
 const SILENCE_TIMEOUT = 60_000;
-/** Slike i video se duže obrađuju pre prve reči. */
+/** Slike i video se duže šalju i obrađuju, pa za njih ne važi FIRST_WORD_SECONDS. */
 const MEDIA_TIMEOUT = 120_000;
 export const ANSWER_TIMEOUT = 210_000;
 
@@ -111,7 +111,7 @@ ${summary}`
   }`;
 }
 
-type RequestOptions = { think: boolean; maxTokens: number; stream: boolean; signal: AbortSignal };
+type RequestOptions = { model: ChatModel; think: boolean; maxTokens: number; stream: boolean; signal: AbortSignal };
 
 async function request(messages: Message[], options: RequestOptions) {
   const key = process.env.NVIDIA_API_KEY;
@@ -120,7 +120,7 @@ async function request(messages: Message[], options: RequestOptions) {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: MODEL,
+      model: options.model.apiName,
       messages,
       max_tokens: options.maxTokens,
       temperature: 0.3,
@@ -133,7 +133,7 @@ async function request(messages: Message[], options: RequestOptions) {
   });
   if (response.ok) return response;
   const reason = await response.text();
-  console.error(`Rajka: ${response.status} ${reason.slice(0, 500)}`);
+  console.error(`Rajka (${options.model.label}): ${response.status} ${reason.slice(0, 500)}`);
   const limit = /at most (\d+) (image|video)/i.exec(reason);
   const hasMedia = messages.some(({ content }) => typeof content !== "string" && content.some(({ type }) => type !== "text"));
   if (hasMedia && limit) throw new MediaError("limit", limit[2].toLowerCase() as keyof MediaLimits, Number(limit[1]));
@@ -144,8 +144,8 @@ async function request(messages: Message[], options: RequestOptions) {
   }
   if (response.status === 429) throw new RajkaError("Previše pitanja odjednom. Sačekaj malo, pa pokušaj ponovo.");
   if (response.status === 401 || response.status === 403) throw new RajkaError("Servis ne prihvata ključ. Proveri NVIDIA_API_KEY.");
-  if (response.status === 404) throw new RajkaError("Izabrani model više nije dostupan. Promeni AI_MODEL.");
-  throw new RajkaError("AI servis trenutno ne radi. Pokušaj ponovo malo kasnije.");
+  if (response.status === 404) throw new RajkaError(`Model ${options.model.label} trenutno nije dostupan. Izaberi drugi model.`);
+  throw new RajkaError(`Model ${options.model.label} trenutno ne radi. Pokušaj ponovo ili izaberi drugi model.`);
 }
 
 /** Redovi „data: ...“ iz odgovora koji stiže u delovima. */
@@ -168,8 +168,8 @@ type Usage = { prompt_tokens: number; completion_tokens: number; completion_toke
 const contextTokens = (usage: Usage) =>
   usage.prompt_tokens + usage.completion_tokens - (usage.completion_tokens_details?.reasoning_tokens ?? 0);
 
-// Koliko priloga servis prima nije objavljeno, pa se pamti ono što je prošlo.
-let mediaLimits = MEDIA_LIMITS;
+// Koliko priloga servis prima nije objavljeno, pa se za svaki model pamti ono što je prošlo.
+const mediaLimits = new Map<string, MediaLimits>();
 
 /** Sledeći pokušaj sa manje priloga, ili null ako manje ne pomaže. */
 function reduceLimits(limits: MediaLimits, sentImages: number, error: MediaError): MediaLimits | null {
@@ -185,12 +185,17 @@ function reduceLimits(limits: MediaLimits, sentImages: number, error: MediaError
  * ili videu, šalje samo tekst, da ceo chat ne stane zbog stare slike. Rajka tada zna da priloge ne vidi.
  */
 async function requestAnswer(system: string, turns: Turn[], options: RequestOptions) {
-  const needsMedia = turns.at(-1)!.files.some(({ kind }) => kind === "image" || kind === "video");
-  let limits = mediaLimits;
+  const { model } = options;
+  const newFiles = turns.at(-1)!.files;
+  if (model.media.video === 0 && newFiles.some(({ kind }) => kind === "video")) {
+    throw new RajkaError(`Model ${model.label} ne gleda video. Izaberi drugi model.`);
+  }
+  const needsMedia = newFiles.some(({ kind }) => kind === "image" || kind === "video");
+  let limits = mediaLimits.get(model.id) ?? model.media;
   while (true) {
     try {
       const response = await request([{ role: "system", content: system }, ...toMessages(turns, limits)], options);
-      if (limits.image > 0) mediaLimits = limits;
+      if (limits.image > 0) mediaLimits.set(model.id, limits);
       return response;
     } catch (error) {
       if (!(error instanceof MediaError)) throw error;
@@ -212,30 +217,46 @@ async function requestAnswer(system: string, turns: Turn[], options: RequestOpti
 
 /** Odgovor deo po deo. „cut“ znači da je dostignuta najveća dužina. */
 export async function* streamAnswer(
-  { turns, summary, today, think }: { turns: Turn[]; summary: string; today: Day; think: boolean },
+  { turns, summary, today, model, think }: { turns: Turn[]; summary: string; today: Day; model: ChatModel; think: boolean },
   stop: AbortSignal,
 ): AsyncGenerator<AnswerPart> {
   const silence = new AbortController();
-  const hasMedia = turns.some(({ files }) => files.some(({ kind }) => kind !== "text"));
-  let timer = setTimeout(() => silence.abort(), hasMedia ? MEDIA_TIMEOUT : SILENCE_TIMEOUT);
+  // Raniji video se šalje ponovo uz svako pitanje, a ranije slike su male.
+  const hasMedia =
+    turns.at(-1)!.files.some(({ kind }) => kind !== "text") ||
+    (model.media.video > 0 && turns.some(({ files }) => files.some(({ kind }) => kind === "video")));
+  let hasStarted = false;
+  let timer = setTimeout(() => silence.abort(), hasMedia ? MEDIA_TIMEOUT : FIRST_WORD_SECONDS * 1000);
   const signal = AbortSignal.any([stop, silence.signal, AbortSignal.timeout(ANSWER_TIMEOUT)]);
   try {
-    const response = await requestAnswer(instructions(turns, summary, today), turns, { think, maxTokens: think ? 12_000 : 3000, stream: true, signal });
+    const response = await requestAnswer(instructions(turns, summary, today), turns, {
+      model, think, maxTokens: think ? 12_000 : 3000, stream: true, signal,
+    });
     for await (const event of readEvents(response.body!)) {
-      clearTimeout(timer);
-      timer = setTimeout(() => silence.abort(), SILENCE_TIMEOUT);
       if (event === "[DONE]") return;
       const data = JSON.parse(event);
       if (data.error) throw new Error(JSON.stringify(data.error).slice(0, 500));
       if (data.usage) yield { type: "usage", tokens: contextTokens(data.usage) };
       const choice = data.choices?.[0];
-      if (choice?.delta?.reasoning_content || choice?.delta?.reasoning) yield { type: "thinking" };
-      if (choice?.delta?.content) yield { type: "text", text: choice.delta.content };
+      const isThinking = Boolean(choice?.delta?.reasoning_content || choice?.delta?.reasoning);
+      const text = choice?.delta?.content;
+      // Servis se javi i pre prve reči, praznim delom. Odgovor počinje tek razmišljanjem ili tekstom.
+      hasStarted ||= isThinking || Boolean(text);
+      if (hasStarted) {
+        clearTimeout(timer);
+        timer = setTimeout(() => silence.abort(), SILENCE_TIMEOUT);
+      }
+      if (isThinking) yield { type: "thinking" };
+      if (text) yield { type: "text", text };
       if (choice?.finish_reason === "length") yield { type: "cut" };
     }
   } catch (error) {
     if (error instanceof RajkaError || stop.aborted) throw error;
-    if (signal.aborted) throw new RajkaError("Rajka nije odgovorila na vreme. Servis je verovatno pretrpan.");
+    if (silence.signal.aborted && !hasStarted) {
+      const waited = hasMedia ? MEDIA_TIMEOUT / 1000 : FIRST_WORD_SECONDS;
+      throw new RajkaError(`Model ${model.label} nije počeo da odgovara za ${waited} sekundi. Pokušaj ponovo ili izaberi drugi model.`);
+    }
+    if (signal.aborted) throw new RajkaError("Rajka nije završila odgovor na vreme. Servis je verovatno pretrpan.");
     console.error("Rajka:", error);
     throw new RajkaError("Veza sa AI servisom je prekinuta. Pokušaj ponovo.");
   } finally {
@@ -259,7 +280,7 @@ Examples: Kamenac u bojleru | Plan učenja za ispit | Weekend in Rome
 ${talk}
 </conversation>`;
   const response = await request([{ role: "user", content: prompt }], {
-    think: false, maxTokens: 40, stream: false, signal: AbortSignal.timeout(20_000),
+    model: MAIN_MODEL, think: false, maxTokens: 40, stream: false, signal: AbortSignal.timeout(20_000),
   });
   const data = await response.json();
   return cleanTitle(data.choices?.[0]?.message?.content ?? "");
@@ -302,7 +323,7 @@ export async function summarize(summary: string, turns: Turn[]): Promise<string>
       { role: "user", content: `<memory>\n${summary || "(prazno)"}\n</memory>\n\n<chat>\n${talk}\n</chat>` },
     ],
     // Bez razmišljanja je u probi zadržavao zastarele odluke uz nove.
-    { think: true, maxTokens: 10_000, stream: false, signal: AbortSignal.timeout(180_000) },
+    { model: MAIN_MODEL, think: true, maxTokens: 10_000, stream: false, signal: AbortSignal.timeout(180_000) },
   );
   const choice = (await response.json()).choices?.[0];
   const text = String(choice?.message?.content ?? "").trim();

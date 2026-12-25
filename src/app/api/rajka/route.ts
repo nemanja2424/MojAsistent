@@ -1,3 +1,4 @@
+import { findModel, type ChatModel } from "@/lib/chat-models";
 import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
 import {
@@ -15,7 +16,7 @@ const BUSY_SECONDS = ANSWER_TIMEOUT / 1000 + 30;
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { think: boolean }) | null {
+function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { model: ChatModel; think: boolean }) | null {
   let body: unknown;
   try {
     body = JSON.parse(String(input));
@@ -23,7 +24,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, think } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think } = body as Record<string, unknown>;
   if (mode !== "send" && mode !== "retry" && mode !== "edit") return null;
   if (chatId !== null && !isId(chatId)) return null;
   if (chatId === null && mode !== "send") return null;
@@ -31,7 +32,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
   if (question.length > MAX_MESSAGE) return null;
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
-  return { chatId, mode, text: question, think: think === true };
+  return { chatId, mode, text: question, model: findModel(model), think: think === true };
 }
 
 /** Prima pitanje i fajlove (FormData: `question` je JSON, a `files` prilozi) i šalje odgovor dok nastaje, red po red u JSON-u (`ChatEvent`). */
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, question.think, send).finally(() => {
+      void answer(started, today, question, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -87,7 +88,12 @@ export async function POST(request: Request) {
 }
 
 /** Nikad ne baca grešku: sve što pođe po zlu stiže kao događaj. */
-async function answer(started: Started, today: Day, think: boolean, send: (event: ChatEvent) => void) {
+async function answer(
+  started: Started,
+  today: Day,
+  { model, think }: { model: ChatModel; think: boolean },
+  send: (event: ChatEvent) => void,
+) {
   const { chatId, questionId, turns, summary } = started;
   const controller = new AbortController();
   runningAnswers.set(chatId, controller);
@@ -98,7 +104,7 @@ async function answer(started: Started, today: Day, think: boolean, send: (event
   try {
     send({ type: "start", chatId, questionId });
     try {
-      for await (const part of streamAnswer({ turns, summary, today, think }, controller.signal)) {
+      for await (const part of streamAnswer({ turns, summary, today, model, think }, controller.signal)) {
         if (part.type === "thinking") send({ type: "thinking" });
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;
