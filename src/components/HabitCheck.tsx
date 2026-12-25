@@ -3,7 +3,8 @@
 import { Check } from "lucide-react";
 import { useOptimistic } from "react";
 import { setHabitDone } from "@/actions/habits";
-import { formatProgress, weekProgress } from "@/lib/habit-schedule";
+import type { Day } from "@/lib/day";
+import { describeSchedule, formatProgress, weekProgress } from "@/lib/habit-schedule";
 import type { Habit } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import styles from "./ui.module.css";
@@ -21,11 +22,12 @@ export function useHabitDays(habit: Habit) {
   return { habit: { ...habit, days }, pending, toggle };
 }
 
-/** Red na ekranu Danas: jedan dodir štiklira, drugi poništava. */
-export function HabitCheck({ habit: saved }: { habit: Habit }) {
+/** Red sa navikom: jedan dodir štiklira, drugi poništava. Bez `day` važi za danas. */
+export function HabitCheck({ habit: saved, day: past }: { habit: Habit; day?: Day }) {
   const { today } = useApp();
+  const day = past ?? today;
   const { habit, pending, toggle } = useHabitDays(saved);
-  const isDone = habit.days.includes(today);
+  const isDone = habit.days.includes(day);
 
   return (
     <li className={styles.item}>
@@ -34,16 +36,16 @@ export function HabitCheck({ habit: saved }: { habit: Habit }) {
         role="checkbox"
         aria-checked={isDone}
         className={`${styles.row} ${styles.habitRow}`}
-        title={isDone ? "Poništi za danas" : "Označi kao urađeno danas"}
+        title={isDone ? "Poništi za ovaj dan" : "Označi kao urađeno"}
         disabled={pending}
-        onClick={() => toggle(today)}
+        onClick={() => toggle(day)}
       >
         <span className={styles.check} aria-hidden="true">
           <span>{isDone && <Check size={18} strokeWidth={3} />}</span>
         </span>
         <span className={styles.rowMain}>
           <span className={isDone ? `${styles.rowTitle} ${styles.closed}` : styles.rowTitle}>{habit.name}</span>
-          <span className={styles.meta}>{formatProgress(weekProgress(habit, today))}</span>
+          <span className={styles.meta}>{past ? describeSchedule(habit) : formatProgress(weekProgress(habit, today))}</span>
         </span>
       </button>
     </li>

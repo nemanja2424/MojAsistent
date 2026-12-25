@@ -501,13 +501,17 @@ button.rowMain:active,
   cursor: default;
 }
 
+nav.dayStrip {
+  margin-top: 1rem;
+}
+
 .dayStrip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.125rem;
 }
 
-.dayStrip button {
+.dayStrip :is(button, a) {
   display: grid;
   justify-items: center;
   align-content: center;
@@ -521,7 +525,7 @@ button.rowMain:active,
   cursor: pointer;
 }
 
-.dayStrip button:active {
+.dayStrip :is(button, a):active {
   opacity: 0.7;
 }
 
@@ -542,13 +546,13 @@ button.rowMain:active,
   font-weight: 700;
 }
 
-.dayStrip button[aria-pressed="true"] {
+.dayStrip :is([aria-pressed="true"], [aria-current="page"]) {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);
 }
 
-.dayStrip button[aria-pressed="true"] small {
+.dayStrip :is([aria-pressed="true"], [aria-current="page"]) small {
   color: inherit;
 }
 
@@ -1137,6 +1141,8 @@ select.input {
 }
 
 .toast button {
+  flex: none;
+  white-space: nowrap;
   min-height: 2.75rem;
   padding: 0 0.75rem;
   border: 0;

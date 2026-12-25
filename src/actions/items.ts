@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { addDays, PAST_DAYS } from "@/lib/day";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
+import { getToday } from "@/lib/settings";
 import type { ActionResult, ItemInput, ItemStatus } from "@/lib/types";
 import { checkItem, isDay, isId, MAX_BATCH } from "@/lib/validation";
 
@@ -77,6 +79,22 @@ export async function setItemStatus(id: string, status: ItemStatus): Promise<Act
        closed_by = CASE WHEN $3 <> 'open' THEN $1::bigint END
      WHERE id = $2 AND (owner_id = $1 OR NOT is_private)`,
     [user.id, id, status],
+  );
+  return rowCount === 1 ? done() : { error: MISSING };
+}
+
+/** Naknadno: upisuje da je stavka završena jednog od prethodnih dana. */
+export async function setItemDoneOn(id: string, day: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const today = await getToday(user);
+  if (!isDay(day) || day >= today || day < addDays(today, -PAST_DAYS)) return { error: "Ovaj dan ne može da se menja." };
+  // Podne sigurno pripada tom danu, kad god da se dan završava.
+  const { rowCount } = await db().query(
+    `UPDATE items SET status = 'done', closed_by = $1,
+       done_at = ($3::date + time '12:00') AT TIME ZONE (SELECT timezone FROM settings)
+     WHERE id = $2 AND (owner_id = $1 OR NOT is_private)`,
+    [user.id, id, day],
   );
   return rowCount === 1 ? done() : { error: MISSING };
 }

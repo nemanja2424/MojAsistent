@@ -2,8 +2,8 @@
 
 import { Check, Lock, Repeat, StickyNote } from "lucide-react";
 import { useOptimistic, useState } from "react";
-import { moveItem, setItemStatus } from "@/actions/items";
-import { addDays, calendarDate, formatDay, formatShortDay } from "@/lib/day";
+import { moveItem, setItemDoneOn, setItemStatus } from "@/actions/items";
+import { addDays, calendarDate, formatDay, formatShortDay, type Day } from "@/lib/day";
 import type { Item } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import { useBulk } from "./Bulk";
@@ -18,6 +18,7 @@ export function ItemRow({
   isPast = false,
   moreCount,
   isSelectable = false,
+  doneOn,
 }: {
   item: Item;
   showDate?: boolean;
@@ -27,6 +28,8 @@ export function ItemRow({
   moreCount?: number;
   /** Može da se izabere za grupne akcije. */
   isSelectable?: boolean;
+  /** Raniji dan za koji se upisuje da je završeno. Bez ovoga je to sada. */
+  doneOn?: Day;
 }) {
   const { today, dayEndsAt, user, showToast } = useApp();
   const { pending, run } = useAction();
@@ -38,10 +41,12 @@ export function ItemRow({
   const isDone = status === "done";
   const { id, title } = item;
 
+  const save = (next: Item["status"]) =>
+    next === "done" && doneOn ? setItemDoneOn(id, doneOn) : setItemStatus(id, next);
   const changeStatus = (next: Item["status"], message: string) =>
-    run(() => setItemStatus(id, next), {
+    run(() => save(next), {
       optimistic: () => setStatus(next),
-      onSuccess: () => showToast({ message, undo: () => setItemStatus(id, item.status) }),
+      onSuccess: () => showToast({ message, undo: () => save(item.status) }),
     });
 
   const moveTo = (offset: number) => {
@@ -120,7 +125,7 @@ export function ItemRow({
           className={styles.check}
           title={isDone ? "Vrati u nezavršene" : "Označi kao završeno"}
           disabled={pending}
-          onClick={() => (isDone ? changeStatus("open", `Vraćeno: ${title}`) : changeStatus("done", `Završeno: ${title}`))}
+          onClick={() => (isDone ? changeStatus("open", `Vraćeno: ${title}`) : changeStatus("done", `Završeno${doneOn ? ` za ${formatShortDay(doneOn, today)}` : ""}: ${title}`))}
         >
           <span>{isDone && <Check size={18} strokeWidth={3} aria-hidden="true" />}</span>
         </button>

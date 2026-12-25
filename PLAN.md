@@ -24,7 +24,7 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Ekrani
 
-Donja traka: Danas, Plan, AI agent i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno.
+Donja traka: Danas, Plan, AI agent i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. „Još“ otvara mali meni preko dugmeta **+**: Navike, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno.
 AI agent je za sada prazna strana.
 Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
@@ -43,6 +43,9 @@ Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozor
 - Ista obaveza za više datuma u kasnijim mesecima i među odlukama je jedan red, uz „Još N termina“.
 - Grupne akcije postoje samo u Listi i u Pregledu nedelje: „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
 - Na dnu je zatvorena lista poslednjih završenih i otkazanih stavki, iz koje se svaka može vratiti.
+
+### Vremeplov
+Prethodnih 7 dana, dan po dan: šta nije obeleženo, navike i šta je završeno. Štikliranje se upisuje na dan koji se gleda. Broj ispod dana kaže koliko obaveza nije obeleženo.
 
 ### Pregled nedelje
 Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.

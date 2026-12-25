@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CalendarDays, ClipboardCheck, Ellipsis, Repeat, Search, Settings, Sun } from "lucide-react";
+import { Bot, CalendarDays, ClipboardCheck, Ellipsis, History, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -15,6 +15,7 @@ const LINKS = [
 /** Iza tri tačkice */
 const MORE = [
   { href: "/navike", label: "Navike", hint: "Navike, ova nedelja i istorija", Icon: Repeat },
+  { href: "/vremeplov", label: "Vremeplov", hint: "Prethodnih 7 dana, i ono što si zaboravio da obeležiš", Icon: History },
   { href: "/nedelja", label: "Pregled nedelje", hint: "Šta je završeno, a šta je ostalo", Icon: ClipboardCheck },
   { href: "/podesavanja", label: "Podešavanja", hint: "Kraj dana, oblasti, odjava", Icon: Settings },
 ];
@@ -53,7 +54,7 @@ export function Navigation() {
           ref={moreButton}
           type="button"
           className={styles.link}
-          title="Navike, pregled nedelje i podešavanja"
+          title="Navike, Vremeplov, pregled nedelje i podešavanja"
           aria-expanded={open}
           aria-controls="more-menu"
           aria-current={MORE.some(({ href }) => isCurrent(href)) || undefined}

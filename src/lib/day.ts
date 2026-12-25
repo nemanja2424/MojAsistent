@@ -10,6 +10,9 @@ const MONTHS = [
   "jul", "avgust", "septembar", "oktobar", "novembar", "decembar",
 ];
 
+/** Koliko dana unazad pokazuje Vremeplov. */
+export const PAST_DAYS = 7;
+
 const toUtc = (day: Day) => new Date(`${day}T00:00:00Z`);
 const fromUtc = (date: Date): Day => date.toISOString().slice(0, 10);
 

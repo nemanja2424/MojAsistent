@@ -28,6 +28,13 @@ export function formatProgress({ done, target }: { done: number; target: number 
   return target > 0 ? `${done} od ${target} ove nedelje` : done > 0 ? `${done} ove nedelje` : "Počinje sledeće nedelje";
 }
 
+/** Da li je navika mogla da se radi tog dana. Obavljena se uvek vidi. */
+export function isPlanned(habit: Habit, day: Day): boolean {
+  if (habit.days.includes(day)) return true;
+  if (day < habit.startedOn) return false;
+  return habit.schedule !== "weekdays" || Boolean(habit.weekdays?.includes(weekday(day)));
+}
+
 /** Da li se navika vidi na ekranu Danas. Urađena ostaje, da bi mogla da se poništi. */
 export function isDue(habit: Habit, today: Day): boolean {
   if (habit.days.includes(today)) return true;
