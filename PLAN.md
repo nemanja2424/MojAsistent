@@ -84,7 +84,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Zvučnik na ekranu Danas čita datum, ono što je ostalo od ranije, današnje obaveze i neurađene navike. Beleške se ne čitaju.
 - Čita se samo ono što je prikazano, pa „Zajedničko“ preskače privatno.
 - Traka ima pauzu, sledeće, brzinu i zaustavljanje; red koji se čita je istaknut.
-- Čita Google glas (Chirp3-HD Achernar), pa taj tekst ide Google-u. Znakovi se broje pre slanja, i na granici čitanje staje uz obaveštenje. Bez ključa čita „Dragana“, na našem serveru.
+- Čita Google glas (Chirp3-HD Achernar), pa taj tekst ide Google-u. Znakovi se broje pre slanja, i na granici čitanje staje uz obaveštenje. Bez ključa čitanje ne radi.
 - Brojevi, vremena i datumi se pre toga pretvaraju u reči, bez AI-ja.
 
 ### Podešavanja
