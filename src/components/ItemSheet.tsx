@@ -88,6 +88,7 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
             <button
               type="button"
               className="button secondary"
+              title="Sklanja iz plana, a ostaje među zatvorenima"
               disabled={pending || isDirty}
               onClick={() => setStatus("dropped", `Odustao: ${item.title}`)}
             >
@@ -97,6 +98,7 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
             <button
               type="button"
               className="button secondary"
+              title="Ponovo otvara ovu stavku"
               disabled={pending || isDirty}
               onClick={() => setStatus("open", `Ponovo otvoreno: ${item.title}`)}
             >
@@ -106,6 +108,7 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
           <ConfirmButton
             label="Obriši"
             confirmLabel="Obriši zauvek?"
+            hint="Briše zauvek, traži još jedan dodir"
             disabled={pending}
             onConfirm={() =>
               run(() => deleteItem(item.id), {

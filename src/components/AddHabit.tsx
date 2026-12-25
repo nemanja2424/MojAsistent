@@ -13,14 +13,14 @@ export function AddHabit({ suggestions }: { suggestions: string[] }) {
       {suggestions.length > 0 && (
         <div className={styles.chips} role="group" aria-label="Predlozi">
           {suggestions.map((suggestion) => (
-            <button key={suggestion} type="button" className={styles.chip} onClick={() => setName(suggestion)}>
+            <button key={suggestion} type="button" className={styles.chip} title="Dodaj ovu naviku" onClick={() => setName(suggestion)}>
               <Plus size={16} aria-hidden="true" />
               {suggestion}
             </button>
           ))}
         </div>
       )}
-      <button type="button" className="button secondary" aria-haspopup="dialog" onClick={() => setName("")}>
+      <button type="button" className="button secondary" title="Napravi svoju naviku" aria-haspopup="dialog" onClick={() => setName("")}>
         Dodaj naviku
       </button>
       {name !== null && <HabitSheet suggestedName={name} onClose={() => setName(null)} />}

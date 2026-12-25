@@ -3,7 +3,7 @@
 import { addDays, calendarDate, formatDay } from "@/lib/day";
 import type { ItemInput } from "@/lib/types";
 import { useApp } from "./AppProvider";
-import { AreaField, PickerField, Segmented } from "./fields";
+import { AreaField, DateField, Segmented, TimeField } from "./fields";
 import styles from "./ui.module.css";
 
 export type ItemDetails = Omit<ItemInput, "title" | "note">;
@@ -19,7 +19,16 @@ export function normalizeDetails<T extends ItemDetails>(details: T): T {
   return { ...details, dueTime, endTime: dueTime ? details.endTime : null };
 }
 
-export function ItemFields({ value, onChange }: { value: ItemDetails; onChange: (value: ItemDetails) => void }) {
+export function ItemFields({
+  value,
+  onChange,
+  withDate = true,
+}: {
+  value: ItemDetails;
+  onChange: (value: ItemDetails) => void;
+  /** false kad je dan već izabran na drugom mestu */
+  withDate?: boolean;
+}) {
   const { today, dayEndsAt, areas } = useApp();
   const change = (patch: Partial<ItemDetails>) => onChange(normalizeDetails({ ...value, ...patch }));
   const dateOf = (offset: number) => calendarDate(addDays(today, offset), value.dueTime, dayEndsAt);
@@ -28,18 +37,16 @@ export function ItemFields({ value, onChange }: { value: ItemDetails; onChange: 
     <div className={styles.fields}>
       <Segmented label="Vrsta" options={[...KINDS]} value={value.kind} onChange={(kind) => change({ kind })} />
       <div className={styles.pickers}>
-        <PickerField
+        {withDate && <DateField
           label="Datum"
-          type="date"
           value={value.dueDate}
           display={value.dueDate ? formatDay(value.dueDate, today) : "Bez datuma"}
           onChange={(dueDate) => change({ dueDate })}
-        />
-        <PickerField
+        />}
+        <TimeField
           label="Vreme"
-          type="time"
           value={value.dueTime}
-          display={value.dueTime ?? "Bez vremena"}
+          empty="Bez vremena"
           onChange={(dueTime) =>
             change({
               dueTime,
@@ -48,17 +55,16 @@ export function ItemFields({ value, onChange }: { value: ItemDetails; onChange: 
           }
         />
         {value.dueTime && (
-          <PickerField
+          <TimeField
             label="Do"
-            type="time"
             value={value.endTime}
-            display={value.endTime ?? "Bez kraja"}
+            empty="Bez kraja"
             onChange={(endTime) => change({ endTime })}
           />
         )}
         <AreaField areas={areas} value={value.areaId} onChange={(areaId) => change({ areaId })} />
       </div>
-      <div className={styles.chips} role="group" aria-label="Brzi izbor datuma">
+      {withDate && <div className={styles.chips} role="group" aria-label="Brzi izbor datuma">
         {[
           { label: "Danas", offset: 0 },
           { label: "Sutra", offset: 1 },
@@ -74,7 +80,7 @@ export function ItemFields({ value, onChange }: { value: ItemDetails; onChange: 
             {label}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -6,9 +6,9 @@ import { usePathname } from "next/navigation";
 import styles from "./shell.module.css";
 
 const LINKS = [
-  { href: "/", label: "Danas", Icon: Sun },
-  { href: "/plan", label: "Plan", Icon: CalendarDays },
-  { href: "/navike", label: "Navike", Icon: Repeat },
+  { href: "/", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
+  { href: "/plan", label: "Plan", hint: "Sve što dolazi i otvorene odluke", Icon: CalendarDays },
+  { href: "/navike", label: "Navike", hint: "Navike, ova nedelja i istorija", Icon: Repeat },
 ];
 
 export function Navigation() {
@@ -18,8 +18,8 @@ export function Navigation() {
   return (
     <>
       <nav className={styles.nav} aria-label="Glavna navigacija">
-        {LINKS.map(({ href, label, Icon }) => (
-          <Link key={href} href={href} className={styles.link} aria-current={current(href)}>
+        {LINKS.map(({ href, label, hint, Icon }) => (
+          <Link key={href} href={href} className={styles.link} title={hint} aria-current={current(href)}>
             <Icon size={24} aria-hidden="true" />
             {label}
           </Link>
@@ -29,6 +29,7 @@ export function Navigation() {
         href="/podesavanja"
         className={styles.settings}
         aria-label="Podešavanja"
+        title="Podešavanja: kraj dana, oblasti, odjava"
         aria-current={current("/podesavanja")}
       >
         <Settings size={24} aria-hidden="true" />

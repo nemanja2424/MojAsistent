@@ -53,6 +53,7 @@ export function AreaRow({ area }: { area: Area }) {
         <button
           type="button"
           className="button secondary"
+          title="Vrati među aktivne oblasti"
           disabled={pending}
           onClick={() => run(() => setAreaArchived(area.id, false))}
         >
@@ -87,6 +88,7 @@ export function AreaRow({ area }: { area: Area }) {
             type="button"
             className={styles.iconButton}
             aria-label={`Arhiviraj oblast ${area.name}`}
+            title="Arhiviraj: više se ne nudi, a možeš da je vratiš"
             disabled={pending}
             onClick={() =>
               run(() => setAreaArchived(area.id, true), {

@@ -4,76 +4,112 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { createItem } from "@/actions/items";
 import { currentDay, formatShortDay, localNow } from "@/lib/day";
-import { parseQuickEntry } from "@/lib/quick-entry";
-import { MAX_NOTE, MAX_TITLE } from "@/lib/validation";
+import type { Item, Suggestion } from "@/lib/types";
+import { MAX_TITLE } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
-import { ItemFields, normalizeDetails, type ItemDetails } from "./ItemFields";
+import {
+  chooseDetails, entryFrom, hasContent, NoteField, readEntry, Suggestions, useEntry, type Moment,
+} from "./entry";
+import { Segmented } from "./fields";
+import { ItemFields } from "./ItemFields";
 import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
+import { WeekPlan, type Draft } from "./WeekPlan";
 
-export function QuickAdd() {
+const MODES = [
+  { value: "one", label: "Jedna obaveza" },
+  { value: "seven", label: "7 dana" },
+  { value: "week", label: "Pon–ned" },
+] as const;
+
+type Props = {
+  openItems: Item[];
+  /** Ranije upisano, najčešće prvo. */
+  suggestions: Suggestion[];
+};
+
+export function QuickAdd(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={styles.addButton} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={styles.addButton}
+        title="Dodaj obavezu ili odluku"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
         <Plus size={28} aria-hidden="true" />
         <span>Dodaj</span>
       </button>
-      {open && <QuickAddSheet onClose={() => setOpen(false)} />}
+      {open && <QuickAddSheet {...props} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function QuickAddSheet({ onClose }: { onClose: () => void }) {
+function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: () => void }) {
   const { timezone, dayEndsAt, areas, showToast } = useApp();
   const { pending, run } = useAction();
-  const [text, setText] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  // Ono što je promenjeno dodirom ima prednost nad onim što piše u polju.
-  const [chosen, setChosen] = useState<Partial<ItemDetails>>({});
-  const [moment] = useState(() => {
+  const [mode, setMode] = useState<(typeof MODES)[number]["value"]>("one");
+  const [moment] = useState<Moment>(() => {
     const now = new Date();
     return { today: currentDay(now, timezone, dayEndsAt), now: localNow(now, timezone) };
   });
 
-  const parsed = parseQuickEntry(text, {
-    ...moment,
-    dayEndsAt,
-    areas,
-    // Uklonjen datum znači da ga je unos pogrešno prepoznao, pa te reči ostaju u nazivu.
-    dates: chosen.dueDate !== null,
-    times: chosen.dueTime !== null,
-  });
-  const { title, ...parsedDetails } = parsed;
-  const details = normalizeDetails<ItemDetails>({ ...parsedDetails, ...chosen });
+  const one = useEntry();
+  const [error, setError] = useState("");
+  const { title, details } = readEntry(one.state, { ...moment, dayEndsAt, areas });
 
-  const choose = (next: ItemDetails) => {
-    const changed = Object.fromEntries(
-      Object.entries(next).filter(([key, value]) => value !== details[key as keyof ItemDetails]),
-    );
-    setChosen({ ...chosen, ...changed });
-  };
+  const plan = useEntry();
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+
+  const hasOne = hasContent(one.state);
+  const hasPlan = drafts.length > 0 || hasContent(plan.state);
 
   const save = () => {
     if (!title) {
-      setError(text.trim() ? "Dodaj i šta treba da uradiš." : "Upiši šta treba da uradiš.");
+      setError(one.state.text.trim() ? "Dodaj i šta treba da uradiš." : "Upiši šta treba da uradiš.");
       return;
     }
     setError("");
-    run(() => createItem({ ...details, title, note: note ?? "" }), {
+    run(() => createItem({ ...details, title, note: one.state.note ?? "" }), {
       onError: setError,
       onSuccess: () => {
         const when = details.dueDate ? formatShortDay(details.dueDate, moment.today) : "bez datuma";
         showToast({ message: `Dodato: ${title} (${when})` });
-        onClose();
+        // Započet plan nedelje se ne gubi kad se sačuva jedna obaveza.
+        if (!hasPlan) return onClose();
+        one.reset();
+        setMode("week");
       },
     });
   };
 
   return (
-    <Sheet title="Dodaj" isDirty={Boolean(text.trim() || note)} onClose={onClose}>
+    <Sheet title="Dodaj" isDirty={hasOne || hasPlan} onClose={onClose}>
+      <Segmented label="Šta dodaješ" options={[...MODES]} value={mode} onChange={setMode} />
+
+      {/* Oba dela ostaju učitana, pa se prelaskom sa jednog na drugi ništa ne gubi. */}
+      <div hidden={mode === "one"}>
+        <WeekPlan
+          mode={mode === "week" ? "week" : "seven"}
+          moment={moment}
+          drafts={drafts}
+          setDrafts={setDrafts}
+          entry={plan.state}
+          setEntry={plan.setState}
+          openItems={openItems}
+          suggestions={suggestions}
+          onSaved={() => {
+            if (!hasOne) return onClose();
+            setDrafts([]);
+            setMode("one");
+          }}
+        />
+      </div>
+
       <form
+        hidden={mode !== "one"}
         className={styles.form}
         noValidate
         onSubmit={(event) => {
@@ -89,36 +125,32 @@ function QuickAddSheet({ onClose }: { onClose: () => void }) {
             aria-describedby="quick-preview quick-error"
             aria-invalid={error ? true : undefined}
             placeholder="zubar 14.2. u 15h"
-            value={text}
+            value={one.state.text}
             maxLength={MAX_TITLE}
             autoComplete="off"
             enterKeyHint="done"
             onChange={(event) => {
-              setText(event.target.value);
+              one.setState({ ...one.state, text: event.target.value });
               setError("");
             }}
           />
           <p id="quick-preview" className={styles.preview}>
-            {title ? <strong>{title}</strong> : "Možeš i: sutra pozovi Marka, odluka: pravila giveawaya"}
+            {title ? <strong>{title}</strong> : ""}
           </p>
         </div>
-        <ItemFields value={details} onChange={choose} />
-        {note === null ? (
-          <button type="button" className={styles.textButton} onClick={() => setNote("")}>
-            Dodaj belešku
-          </button>
-        ) : (
-          <textarea
-            className={styles.input}
-            aria-label="Beleška"
-            placeholder="Beleška"
-            rows={3}
-            maxLength={MAX_NOTE}
-            autoFocus
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        )}
+        <Suggestions
+          items={suggestions}
+          text={one.state.text}
+          hint="Upiši ovo u polje"
+          onPick={(item) => {
+            const { text, chosen, note } = entryFrom(item, one.state.note);
+            // Već izabran datum ostaje.
+            one.setState({ text, note, chosen: { ...chosen, ...(details.dueDate && { dueDate: details.dueDate }) } });
+            setError("");
+          }}
+        />
+        <ItemFields value={details} onChange={(next) => one.setState(chooseDetails(one.state, details, next))} />
+        <NoteField value={one.state.note} onChange={(note) => one.setState({ ...one.state, note })} />
         <p id="quick-error" role="alert" className={styles.error}>
           {error}
         </p>

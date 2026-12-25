@@ -15,6 +15,7 @@ export function ArchivedHabit({ id, name }: { id: string; name: string }) {
         <button
           type="button"
           className="button secondary"
+          title="Vrati među aktivne navike"
           disabled={pending}
           onClick={() =>
             run(() => setHabitArchived(id, false), { onSuccess: () => showToast({ message: `Vraćeno: ${name}` }) })
@@ -25,6 +26,7 @@ export function ArchivedHabit({ id, name }: { id: string; name: string }) {
         <ConfirmButton
           label="Obriši"
           confirmLabel="Obriši i istoriju?"
+          hint="Briše naviku i istoriju zauvek, traži još jedan dodir"
           disabled={pending}
           onConfirm={() => run(() => deleteHabit(id), { onSuccess: () => showToast({ message: "Obrisano." }) })}
         />

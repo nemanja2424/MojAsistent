@@ -11,6 +11,8 @@ export type QuickEntryContext = {
   now: { date: Day; time: Time };
   dayEndsAt: Time;
   areas: Area[];
+  /** Dan je već izabran, pa se iz teksta čita samo vreme. */
+  day?: Day;
   /** false: reči koje liče na datum, odnosno vreme, ostaju u nazivu. */
   dates?: boolean;
   times?: boolean;
@@ -50,6 +52,9 @@ function toPlain(text: string): string {
   }
   return plain;
 }
+
+/** Za poređenje teksta bez obzira na pismo, kvačice i velika slova. */
+export const plainText = (text: string) => toPlain(toLatin(text));
 
 /** Cela reč ili izraz, a ne deo duže reči. */
 const phrase = (source: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`, "gu");
@@ -160,7 +165,9 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
   };
   const inWeekAfter = (day: number) => addDays(startOfWeek(today), 6 + day);
 
-  if (context.dates !== false) {
+  if (context.day) {
+    date = context.day;
+  } else if (context.dates !== false) {
     let hasNumericDate =
       // 14.2. | 14.2 | 14. 2. 2027. | 14.2.27
       take(
@@ -385,6 +392,8 @@ export function parseQuickEntry(input: string, context: QuickEntryContext): Quic
   const dueTime = start === null ? null : clock(start);
   if (isMidnight) {
     date = addDays(date ?? today, 1);
+  } else if (context.day) {
+    date = calendarDate(context.day, dueTime, dayEndsAt);
   } else if (dueTime && (date === null || isToday)) {
     const hasPassed = timeOrder(dueTime, dayEndsAt) < timeOrder(now.time, dayEndsAt);
     date = calendarDate(date === null && hasPassed ? addDays(today, 1) : today, dueTime, dayEndsAt);

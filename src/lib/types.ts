@@ -18,6 +18,9 @@ export type ItemInput = {
 
 export type Item = ItemInput & { id: string; status: ItemStatus; areaName: string | null };
 
+/** Ranije upisana obaveza koja može da se doda jednim dodirom. */
+export type Suggestion = Pick<ItemInput, "title" | "kind" | "areaId" | "dueTime" | "endTime">;
+
 export type HabitSchedule = "daily" | "weekdays" | "weekly_count";
 
 export type HabitInput = {

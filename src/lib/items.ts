@@ -1,7 +1,7 @@
 import "server-only";
 import type { Day } from "./day";
 import { db } from "./db";
-import type { Item } from "./types";
+import type { Item, Suggestion } from "./types";
 
 const SELECT_ITEM = `
   SELECT i.id, i.kind, i.title, i.note, i.status,
@@ -21,6 +21,21 @@ export async function getDoneToday(today: Day): Promise<Item[]> {
      WHERE i.status = 'done' AND i.done_at >= ($1::date + s.day_ends_at) AT TIME ZONE s.timezone
      ORDER BY i.done_at DESC`,
     [today],
+  );
+  return rows;
+}
+
+/** Različiti nazivi, najčešći prvi, sa vremenom i oblašću iz poslednjeg unosa. */
+export async function getSuggestions(): Promise<Suggestion[]> {
+  const { rows } = await db().query<Suggestion>(
+    `SELECT title, kind, "areaId", "dueTime", "endTime" FROM (
+       SELECT DISTINCT ON (lower(i.title)) i.title, i.kind, a.id AS "areaId", i.created_at,
+              left(i.due_time::text, 5) AS "dueTime", left(i.end_time::text, 5) AS "endTime",
+              count(*) OVER (PARTITION BY lower(i.title)) AS uses
+       FROM items i LEFT JOIN areas a ON a.id = i.area_id AND a.archived_at IS NULL
+       ORDER BY lower(i.title), i.created_at DESC, i.id DESC
+     ) latest
+     ORDER BY uses DESC, created_at DESC LIMIT 100`,
   );
   return rows;
 }

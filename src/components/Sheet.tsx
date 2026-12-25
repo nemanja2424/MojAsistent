@@ -43,7 +43,13 @@ export function Sheet({
       <div className={styles.sheetBody}>
         <header className={styles.sheetHeader}>
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className={styles.iconButton} aria-label="Zatvori" onClick={() => ref.current?.close()}>
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label="Zatvori"
+            title="Zatvori bez čuvanja"
+            onClick={() => ref.current?.close()}
+          >
             <X size={24} aria-hidden="true" />
           </button>
         </header>

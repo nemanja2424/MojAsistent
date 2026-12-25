@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0d1413",
+  themeColor: "#050505",
   viewportFit: "cover",
   // Tastatura na Androidu smanjuje stranicu, pa ne prekriva prozor za unos.
   interactiveWidget: "resizes-content",

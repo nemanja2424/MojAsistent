@@ -146,6 +146,7 @@ export function HabitSheet({
           <button
             type="button"
             className="button secondary"
+            title="Sklanja naviku, a možeš da je vratiš"
             disabled={pending || isDirty}
             onClick={() =>
               run(() => setHabitArchived(habit.id, true), {

@@ -2,19 +2,18 @@
 
 import { X } from "lucide-react";
 import { useId, useState } from "react";
+import type { Time } from "@/lib/day";
 import type { Area } from "@/lib/types";
 import styles from "./ui.module.css";
 
 /** Red sa ispisanom vrednošću. Preko njega je pravo polje, pa dodir otvara sistemski birač. */
-export function PickerField({
+export function DateField({
   label,
-  type,
   value,
   display,
   onChange,
 }: {
   label: string;
-  type: "date" | "time";
   value: string | null;
   display: string;
   onChange: (value: string | null) => void;
@@ -29,11 +28,11 @@ export function PickerField({
           {display}
         </span>
         <input
-          type={type}
+          type="date"
           aria-label={label}
           value={value ?? ""}
-          min={type === "date" ? "2000-01-01" : undefined}
-          max={type === "date" ? "2100-12-31" : undefined}
+          min="2000-01-01"
+          max="2100-12-31"
           onChange={(event) => onChange(event.target.value || null)}
           onClick={(event) => {
             try {
@@ -45,9 +44,147 @@ export function PickerField({
         />
       </div>
       {value && (
-        <button type="button" className={styles.iconButton} aria-label={`Ukloni: ${label}`} onClick={() => onChange(null)}>
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label={`Ukloni: ${label}`}
+          title={`Ukloni: ${label}`}
+          onClick={() => onChange(null)}
+        >
           <X size={20} aria-hidden="true" />
         </button>
+      )}
+    </div>
+  );
+}
+
+const pad = (value: number) => String(value).padStart(2, "0");
+const HOURS = Array.from({ length: 24 }, (_, hour) => pad(hour));
+const MINUTES = Array.from({ length: 12 }, (_, index) => pad(index * 5));
+
+/** "14:37", "14.37" i "1437" -> "14:37"; null ako vreme ne postoji. */
+function readTime(text: string): Time | null {
+  const match = /^(\d{1,2})(?:[:.\s]?(\d{2}))?h?$/.exec(text.trim());
+  if (!match || Number(match[1]) > 23 || Number(match[2] ?? 0) > 59) return null;
+  return `${pad(Number(match[1]))}:${match[2] ?? "00"}`;
+}
+
+/** Uvek 24 sata. Sistemski birač bi pratio jezik pregledača, pa bi negde prikazao AM/PM. */
+export function TimeField({
+  label,
+  value,
+  empty,
+  onChange,
+}: {
+  label: string;
+  value: Time | null;
+  /** Tekst kad vreme nije izabrano */
+  empty: string;
+  onChange: (value: Time | null) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [exact, setExact] = useState("");
+  const [isInvalid, setIsInvalid] = useState(false);
+  const [hour, minute] = value?.split(":") ?? [null, null];
+
+  const readExact = () => {
+    if (!exact.trim()) return setIsInvalid(false);
+    const time = readTime(exact);
+    setIsInvalid(time === null);
+    if (time === null) return;
+    onChange(time);
+    setExact("");
+    setOpen(false);
+  };
+
+  return (
+    <div>
+      <div className={styles.picker}>
+        <button
+          type="button"
+          className={styles.timeButton}
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          <span className={styles.pickerLabel}>{label}</span>
+          <span className={value ? undefined : styles.muted}>{value ?? empty}</span>
+        </button>
+        {value && (
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label={`Ukloni: ${label}`}
+            title={`Ukloni: ${label}`}
+            onClick={() => {
+              onChange(null);
+              setOpen(false);
+            }}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div id={id} className={styles.timePanel}>
+          <p id={`${id}-hours`}>Sat</p>
+          <div className={styles.timeGrid} role="group" aria-labelledby={`${id}-hours`}>
+            {HOURS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={option === hour}
+                aria-label={`${option} h`}
+                onClick={() => onChange(`${option}:${minute ?? "00"}`)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          <p id={`${id}-minutes`}>Minuti</p>
+          <div className={styles.timeGrid} role="group" aria-labelledby={`${id}-minutes`}>
+            {MINUTES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={option === minute}
+                aria-label={`${option} minuta`}
+                disabled={hour === null}
+                onClick={() => {
+                  onChange(`${hour}:${option}`);
+                  setOpen(false);
+                }}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          <input
+            className={styles.input}
+            aria-label={`${label}, tačno u minut`}
+            aria-invalid={isInvalid || undefined}
+            placeholder="Ili upiši tačno, npr. 14:37"
+            autoComplete="off"
+            maxLength={6}
+            value={exact}
+            onChange={(event) => {
+              setExact(event.target.value);
+              setIsInvalid(false);
+            }}
+            onBlur={readExact}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault(); // inače bi Enter sačuvao celu obavezu
+              readExact();
+            }}
+          />
+          {isInvalid && (
+            <p role="alert" className={styles.error}>
+              Upiši vreme od 00:00 do 23:59.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -117,11 +254,13 @@ export function Segmented<T extends string>({
 export function ConfirmButton({
   label,
   confirmLabel,
+  hint,
   disabled,
   onConfirm,
 }: {
   label: string;
   confirmLabel: string;
+  hint: string;
   disabled?: boolean;
   onConfirm: () => void;
 }) {
@@ -130,6 +269,7 @@ export function ConfirmButton({
     <button
       type="button"
       className={`button secondary ${styles.danger}`}
+      title={hint}
       disabled={disabled}
       onBlur={() => setAsking(false)}
       onClick={() => {

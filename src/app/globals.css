@@ -1,13 +1,15 @@
+/* Crno-zlatna paleta sa asi-solution.com */
 :root {
   color-scheme: dark;
-  --background: #0d1413;
-  --surface: #16201e;
-  --border: #283633;
-  --border-strong: #6b7f7a;
-  --text: #ecf3f1;
-  --text-muted: #9fb1ac;
-  --primary: #2dd4bf;
-  --on-primary: #04201c;
+  --background: #050505;
+  --surface: #111111;
+  --border: #2b271c;
+  --border-strong: #7d6f45;
+  --text: #f5efe2;
+  --text-muted: #b7b1a5;
+  --primary: #d4af37;
+  --primary-fill: linear-gradient(135deg, #f6e7b1, #d4af37 60%);
+  --on-primary: #050505;
   --danger: #f98b8b;
   --radius: 0.75rem;
   --nav-height: 4rem;
@@ -63,7 +65,7 @@ a {
   padding: 0 1.25rem;
   border: 0;
   border-radius: var(--radius);
-  background: var(--primary);
+  background: var(--primary-fill);
   color: var(--on-primary);
   font-weight: 600;
   cursor: pointer;

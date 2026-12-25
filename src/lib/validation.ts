@@ -6,6 +6,8 @@ import type { HabitInput, ItemInput } from "./types";
 export const MAX_TITLE = 300;
 export const MAX_NAME = 80;
 export const MAX_NOTE = 5000;
+/** Najviše obaveza u jednom planu nedelje. */
+export const MAX_BATCH = 100;
 
 export const isId = (value: unknown): value is string => typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);
 export const isDay = (value: unknown): value is string =>

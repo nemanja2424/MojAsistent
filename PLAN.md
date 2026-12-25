@@ -40,6 +40,8 @@ Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupn
 - Ispod polja se odmah vidi tumačenje: vrsta, tačan datum, vreme, oblast. Svako se menja dodirom.
 - Oblast se prepoznaje po imenu u tekstu, `#fakultet` ili `Čuvar: popravi prijavu`.
 - Kad se uklone datum ili vreme, reči iz kojih su pročitani vraćaju se u naziv.
+- Plan nedelje: „7 dana“ (od danas) ili „Pon–ned“ (bilo koja nedelja). Dodirom se bira dan, pa se stavke dodaju jedna po jedna, sa istim poljima kao obična obaveza. „Mesečna obaveza“ je upisuje za isti dan u nedelji narednih mesec dana, a „Prilagođeni dani“ za bilo koje datume iz tog meseca. Svaki datum postaje zasebna stavka; trajno ponavljanje je faza 5.
+- Ranije upisane obaveze nude se kao dugmad, najčešće prve.
 - Bez prepoznatog datuma stavka ide u „Bez datuma“.
 - Diktiranje radi preko mikrofona na tastaturi telefona i ne pravi se posebno.
 
@@ -120,6 +122,7 @@ Svaka faza se završava nečim što radi na telefonu.
 ## Odlučeno 25. decembra 2026.
 
 - Telefon je Android.
+- Boje su crno-zlatne, kao na asi-solution.com (`#050505`, `#d4af37`, `#f5efe2`).
 - Dan se završava u 05:00.
 - Do prelaska na VPS backup se pravi ručno: `npm run backup`.
 - Za sada aplikacija radi samo lokalno. VPS, poddomen i backup van računara dolaze kasnije.

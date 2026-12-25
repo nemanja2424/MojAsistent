@@ -34,6 +34,7 @@ export function HabitCheck({ habit: saved }: { habit: Habit }) {
         role="checkbox"
         aria-checked={isDone}
         className={`${styles.row} ${styles.habitRow}`}
+        title={isDone ? "Poništi za danas" : "Označi kao urađeno danas"}
         disabled={pending}
         onClick={() => toggle(today)}
       >

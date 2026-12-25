@@ -64,12 +64,13 @@ export function ItemRow({
           aria-checked={isDone}
           aria-label={title}
           className={styles.check}
+          title={isDone ? "Vrati u nezavršene" : "Označi kao završeno"}
           disabled={pending}
           onClick={() => (isDone ? changeStatus("open", `Vraćeno: ${title}`) : changeStatus("done", `Završeno: ${title}`))}
         >
           <span>{isDone && <Check size={18} strokeWidth={3} aria-hidden="true" />}</span>
         </button>
-        <button type="button" className={styles.rowMain} aria-haspopup="dialog" onClick={() => setEditing(true)}>
+        <button type="button" className={styles.rowMain} title="Otvori i izmeni" aria-haspopup="dialog" onClick={() => setEditing(true)}>
           <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
           {(meta.length > 0 || item.note) && (
             <span className={styles.meta}>
@@ -81,18 +82,19 @@ export function ItemRow({
       </div>
       {isPast && (
         <div className={styles.pastActions}>
-          <button type="button" className={styles.chip} disabled={pending} onClick={() => moveTo(0)}>
+          <button type="button" className={styles.chip} title="Prebaci na danas" disabled={pending} onClick={() => moveTo(0)}>
             Danas
           </button>
-          <button type="button" className={styles.chip} disabled={pending} onClick={() => moveTo(1)}>
+          <button type="button" className={styles.chip} title="Prebaci na sutra" disabled={pending} onClick={() => moveTo(1)}>
             Sutra
           </button>
-          <button type="button" className={styles.chip} disabled={pending} onClick={() => setEditing(true)}>
+          <button type="button" className={styles.chip} title="Otvori i izaberi datum" disabled={pending} onClick={() => setEditing(true)}>
             Drugi datum
           </button>
           <button
             type="button"
             className={styles.chip}
+            title="Sklanja iz plana, a ostaje među zatvorenima"
             disabled={pending}
             onClick={() => changeStatus("dropped", `Odustao: ${title}`)}
           >

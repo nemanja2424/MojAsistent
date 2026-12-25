@@ -36,6 +36,7 @@ export function HabitCard({ habit: saved }: { habit: Habit }) {
           type="button"
           className={ui.iconButton}
           aria-label={`Izmeni naviku: ${habit.name}`}
+          title="Izmeni ili arhiviraj naviku"
           aria-haspopup="dialog"
           onClick={() => setEditing(true)}
         >
@@ -54,6 +55,7 @@ export function HabitCard({ habit: saved }: { habit: Habit }) {
               type="button"
               aria-pressed={isDone}
               aria-label={formatDay(day, today)}
+              title={`${formatDay(day, today)}${isDone ? ": urađeno" : ""}`}
               aria-current={day === today ? "date" : undefined}
               disabled={pending || day > today || (day < habit.startedOn && !isDone)}
               onClick={() => toggle(day)}

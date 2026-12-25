@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import type { ActionResult, ItemInput, ItemStatus } from "@/lib/types";
-import { checkItem, isDay, isId } from "@/lib/validation";
+import { checkItem, isDay, isId, MAX_BATCH } from "@/lib/validation";
 
 const MISSING = "Ova stavka više ne postoji.";
 
@@ -26,6 +26,28 @@ export async function createItem(input: ItemInput): Promise<ActionResult> {
     `INSERT INTO items (kind, title, note, area_id, due_date, due_time, end_time)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     values(item.value),
+  );
+  return done();
+}
+
+/** Upisuje sve ili ništa. */
+export async function createItems(inputs: ItemInput[]): Promise<ActionResult> {
+  await requireSession();
+  if (!Array.isArray(inputs) || inputs.length === 0 || inputs.length > MAX_BATCH) {
+    return { error: `Možeš da dodaš od 1 do ${MAX_BATCH} obaveza odjednom.` };
+  }
+  const items: ItemInput[] = [];
+  for (const input of inputs) {
+    const item = checkItem(input);
+    if (item.error !== undefined) return { error: item.error };
+    items.push(item.value);
+  }
+  await db().query(
+    `INSERT INTO items (kind, title, note, area_id, due_date, due_time, end_time)
+     SELECT kind, title, note, "areaId", "dueDate", "dueTime", "endTime"
+     FROM jsonb_to_recordset($1::jsonb) AS plan
+       (kind text, title text, note text, "areaId" bigint, "dueDate" date, "dueTime" time, "endTime" time)`,
+    [JSON.stringify(items)],
   );
   return done();
 }
