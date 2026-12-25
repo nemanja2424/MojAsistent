@@ -80,6 +80,12 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Ponavljanje prekida onaj ko ga je dodao; završeni termini ostaju.
 - Sve stalne obaveze su u listi na dnu.
 
+### Čitanje naglas (proba)
+- Zvučnik na ekranu Danas čita datum, ono što je ostalo od ranije, današnje obaveze i neurađene navike. Beleške se ne čitaju.
+- Čita se samo ono što je prikazano, pa „Zajedničko“ preskače privatno.
+- Traka ima pauzu, sledeće, brzinu i zaustavljanje; red koji se čita je istaknut.
+- Glas „Dragana“ radi na našem serveru. Brojevi, vremena i datumi se pre toga pretvaraju u reči, bez AI-ja.
+
 ### Podešavanja
 Kraj dana, oblasti, odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
 
@@ -154,8 +160,7 @@ Svaka faza se završava nečim što radi na telefonu.
 
 ## Namerno izostavljeno iz prve verzije
 
-Čitanje naglas, AI, sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika.
-Čitanje naglas je prvi kandidat posle faze 5.
+AI, sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika.
 
 ## Odlučeno 25. decembra 2026.
 

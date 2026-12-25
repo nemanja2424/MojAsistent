@@ -5,6 +5,7 @@ import { useOptimistic } from "react";
 import { setHabitDone } from "@/actions/habits";
 import type { Day } from "@/lib/day";
 import { describeSchedule, formatProgress, weekProgress } from "@/lib/habit-schedule";
+import { habitTarget } from "@/lib/speech";
 import type { Habit } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import styles from "./ui.module.css";
@@ -30,7 +31,7 @@ export function HabitCheck({ habit: saved, day: past }: { habit: Habit; day?: Da
   const isDone = habit.days.includes(day);
 
   return (
-    <li className={styles.item}>
+    <li id={habitTarget(habit.id)} className={styles.item}>
       <button
         type="button"
         role="checkbox"

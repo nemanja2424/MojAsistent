@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { numberWords, ordinalWords, timeWords, toSpoken } from "../src/lib/speech.ts";
+
+test("brojevi u reči", () => {
+  assert.equal(numberWords(0), "nula");
+  assert.equal(numberWords(2, true), "dve");
+  assert.equal(numberWords(21, true), "dvadeset jedna");
+  assert.equal(numberWords(115), "sto petnaest");
+  assert.equal(numberWords(1000), "hiljadu");
+  assert.equal(numberWords(2027), "dve hiljade dvadeset sedam");
+  assert.equal(numberWords(21500), "dvadeset jedna hiljada petsto");
+  assert.equal(ordinalWords(14), "četrnaesti");
+  assert.equal(ordinalWords(25), "dvadeset peti");
+  assert.equal(ordinalWords(30), "trideseti");
+});
+
+test("vreme", () => {
+  assert.equal(timeWords("09:00"), "devet sati");
+  assert.equal(timeWords("01:00"), "jedan sat");
+  assert.equal(timeWords("22:00"), "dvadeset dva sata");
+  assert.equal(timeWords("15:45"), "petnaest i četrdeset pet");
+  assert.equal(timeWords("00:30"), "ponoć i trideset");
+});
+
+test("naslovi", () => {
+  const cases: [string, string][] = [
+    ["Zubar u 15h", "zubar u petnaest sati"],
+    ["Sastanak 9:30", "sastanak devet i trideset"],
+    ["Uplata 12.500 RSD", "uplata dvanaest hiljada petsto dinara"],
+    ["Faktura 200€", "faktura dvesta evra"],
+    ["Popust 10%", "popust deset posto"],
+    ["Ispit 14.2.", "ispit četrnaesti februar"],
+    ["Plati PDV", "plati pe de ve"],
+    ["Позови Ђорђа и Љиљу", "pozovi đorđa i ljilju"],
+    ["Teretana 💪 (noge)", "teretana, noge,"],
+    ["2,5 kg", "dva zarez pet kilograma"],
+    ["Café Müller", "cafe muller"],
+    ["Pozovi 0641", "pozovi nula, šest, četiri, jedan"],
+    ["ŠTAMPA ZA KLIJENTA", "štampa za klijenta"],
+  ];
+  for (const [title, expected] of cases) assert.equal(toSpoken(title), expected);
+});

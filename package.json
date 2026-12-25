@@ -9,11 +9,13 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "backup": "node --env-file=.env.local scripts/backup.mjs",
-    "test": "node --test --experimental-strip-types \"tests/*.test.ts\""
+    "test": "node --test --experimental-strip-types \"tests/*.test.ts\"",
+    "glas": "node scripts/glas.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "onnxruntime-node": "^1.31.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

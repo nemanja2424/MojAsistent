@@ -13,6 +13,12 @@ Na računaru otvori http://localhost:3000.
 
 Na telefonu, preko iste Wi-Fi mreže, otvori `http://ADRESA:3000`. ADRESA je „IPv4 Address“ Wi-Fi kartice iz komande `ipconfig`. Adresa koju Next.js ispiše pod „Network“ može da pripada VMware-u, pa preko nje telefon ne radi.
 
+## Glas za čitanje naglas
+
+`npm run glas` jednom preuzima srpski glas (oko 64 MB) u folder `glas/`, koji ne ide u git. Radi na ovom računaru, pa tekst ne ide nikome.
+
+Glas: [„Dragana“](https://huggingface.co/wozymandias/vidim-voice-sr-dragana), VIdim, licenca CC BY 4.0. Na Linux serveru instaliraj pakete sa `ONNXRUNTIME_NODE_INSTALL=skip npm install`, da ne preuzima dodatke za grafičku karticu.
+
 ## Provere
 
 `npm run lint`, `npm run typecheck`, `npm test`

@@ -375,7 +375,7 @@ button.rowMain:active,
 .addButton {
   position: fixed;
   right: calc(var(--side) + 1rem + env(safe-area-inset-right));
-  bottom: calc(var(--nav-height) + 1rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--nav-height) + var(--nav-offset, 0rem) + 1rem + env(safe-area-inset-bottom));
   z-index: 11;
   display: grid;
   place-items: center;
@@ -1116,7 +1116,7 @@ select.input {
 .toastArea {
   position: fixed;
   right: var(--side);
-  bottom: calc(var(--nav-height) + 1rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--nav-height) + var(--nav-offset, 0rem) + 1rem + env(safe-area-inset-bottom));
   left: var(--side);
   z-index: 12;
   display: grid;

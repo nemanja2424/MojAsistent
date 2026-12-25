@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { HabitCheck } from "@/components/HabitCheck";
 import { ItemRow } from "@/components/ItemRow";
 import { PageHeader } from "@/components/PageHeader";
+import { ReadAloud } from "@/components/ReadAloud";
 import { ScopeFilter } from "@/components/ScopeFilter";
 import { Collapsed, Section } from "@/components/Section";
 import ui from "@/components/ui.module.css";
@@ -15,6 +16,7 @@ import { itemDay, sortItems } from "@/lib/plan";
 import { filterHref, inScope, readScope } from "@/lib/scope";
 import { requireSession } from "@/lib/session";
 import { getToday } from "@/lib/settings";
+import { readToday } from "@/lib/speech";
 
 export const metadata: Metadata = { title: "Danas" };
 
@@ -42,6 +44,7 @@ export default async function TodayPage({
   return (
     <>
       <PageHeader title="Danas" subtitle={formatDay(today)} />
+      <ReadAloud parts={readToday(today, past.map(({ item }) => item), current.map(({ item }) => item), habits)} />
       <ScopeFilter path="/" scope={scope} />
       {past.length > 0 && (
         <Section title="Prošlo">

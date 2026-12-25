@@ -4,6 +4,7 @@ import { Check, Lock, Repeat, StickyNote } from "lucide-react";
 import { useOptimistic, useState } from "react";
 import { moveItem, setItemDoneOn, setItemStatus } from "@/actions/items";
 import { addDays, calendarDate, formatDay, formatShortDay, type Day } from "@/lib/day";
+import { itemTarget } from "@/lib/speech";
 import type { Item } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import { useBulk } from "./Bulk";
@@ -115,7 +116,7 @@ export function ItemRow({
   }
 
   return (
-    <li className={styles.item}>
+    <li id={itemTarget(id)} className={styles.item}>
       <div className={styles.row}>
         <button
           type="button"
