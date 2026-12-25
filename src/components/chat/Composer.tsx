@@ -80,13 +80,13 @@ export function Composer(props: Props) {
               <li key={file.key}>
                 {file.url ? (
                   // eslint-disable-next-line @next/next/no-img-element -- slika je samo u pregledaču
-                  <img src={file.url} alt="" />
+                  <img src={file.url} alt={file.name} title={file.name} />
                 ) : file.kind === "video" ? (
                   <Film size={20} aria-hidden="true" />
                 ) : (
                   <FileText size={20} aria-hidden="true" />
                 )}
-                <span>{file.name}</span>
+                {!file.url && <span>{file.name}</span>}
                 <button
                   type="button"
                   className={ui.iconButton}
