@@ -6,12 +6,15 @@ export function Section({
   title,
   subtitle,
   selectIds,
+  action,
   children,
 }: {
   title: string;
   subtitle?: string;
   /** Stavke koje dugme „Izaberi sve“ označava dok traje izbor. */
   selectIds?: string[];
+  /** Dugme desno od naslova. */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const id = useId();
@@ -23,6 +26,7 @@ export function Section({
           {subtitle && <span>{subtitle}</span>}
         </h2>
         {selectIds && <SelectAll ids={selectIds} label={title} />}
+        {action}
       </div>
       <ul className={styles.list}>{children}</ul>
     </section>

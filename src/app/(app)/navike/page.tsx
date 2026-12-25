@@ -23,7 +23,7 @@ export default async function HabitsPage() {
     <>
       <PageHeader title="Navike" />
       {habits.length === 0 ? (
-        <EmptyState title="Još nema navika" text="Izaberi predlog ili dodaj svoju. Učestalost biraš u sledećem koraku." />
+        <EmptyState title="Još nema navika" text="Izaberi predlog ili dodaj svoju dugmetom +. Učestalost biraš u sledećem koraku." />
       ) : (
         <ul className={styles.cards}>
           {habits.map((habit) => (

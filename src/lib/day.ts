@@ -108,6 +108,15 @@ export function formatShortDay(day: Day, today: Day): string {
   return `${WEEKDAYS[weekday(day) - 1].slice(0, 3)}, ${Number(day.slice(8))}. ${month}${yearSuffix(day, today)}`;
 }
 
+/** "21–27. decembar", a preko dva meseca "28. dec – 3. jan" */
+export function formatWeek(monday: Day, today: Day): string {
+  const sunday = addDays(monday, 6);
+  if (monday.slice(0, 7) === sunday.slice(0, 7)) {
+    return `${Number(monday.slice(8))}–${Number(sunday.slice(8))}. ${MONTHS[Number(monday.slice(5, 7)) - 1]}${yearSuffix(monday, today)}`;
+  }
+  return [monday, sunday].map((day) => formatShortDay(day, today).slice(5)).join(" – ");
+}
+
 /** "2027-02-14" -> "Februar 2027." Godina se izostavlja ako je tekuća. */
 export function formatMonth(day: Day, today: Day): string {
   const month = MONTHS[Number(day.slice(5, 7)) - 1];

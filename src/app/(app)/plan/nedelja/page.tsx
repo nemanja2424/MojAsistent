@@ -9,7 +9,7 @@ import { PeriodNav } from "@/components/PeriodNav";
 import { PlanTabs } from "@/components/PlanTabs";
 import { ScopeFilter } from "@/components/ScopeFilter";
 import { Collapsed, Section } from "@/components/Section";
-import { addDays, formatShortDay, startOfWeek, weekday } from "@/lib/day";
+import { addDays, formatWeek, startOfWeek, weekday } from "@/lib/day";
 import { getHabits } from "@/lib/habits";
 import { getDone, getOpenItems } from "@/lib/items";
 import { itemDay, sortItems } from "@/lib/plan";
@@ -63,7 +63,7 @@ export default async function WeekPage({
       <PlanTabs current="/plan/nedelja" scope={scope} />
       <ScopeFilter path="/plan/nedelja" scope={scope} params={{ od: isCurrent ? undefined : monday }} />
       <PeriodNav
-        title={`${formatShortDay(monday, today)} – ${formatShortDay(sunday, today)}`}
+        title={formatWeek(monday, today)}
         previous={weekLink(-7, "Prethodna nedelja")}
         next={isCurrent ? null : weekLink(7, "Sledeća nedelja")}
       />
@@ -73,7 +73,11 @@ export default async function WeekPage({
           text={done.length > 0 ? "Ništa nije ostalo iz ove nedelje." : "Ovde se vidi šta je završeno, a šta je ostalo."}
         />
       )}
-      <BulkProvider key={monday} items={[...left, ...coming]}>
+      <BulkProvider
+        key={monday}
+        items={[...left, ...coming]}
+        selectIds={[...left, ...coming].map((item) => item.id)}
+      >
         {left.length > 0 && (
           <>
             <Section title="Nije završeno" subtitle={String(left.length)} selectIds={left.map((item) => item.id)}>

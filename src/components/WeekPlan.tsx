@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
 import { useState } from "react";
 import { createItems } from "@/actions/items";
-import { addDays, addMonths, calendarDate, formatDay, formatMonth, formatShortDay, startOfWeek, timeOrder, weekday, type Day } from "@/lib/day";
+import { addDays, addMonths, calendarDate, formatDay, formatMonth, formatShortDay, formatWeek, startOfWeek, timeOrder, weekday, type Day } from "@/lib/day";
 import { itemDay } from "@/lib/plan";
 import type { Item, Suggestion } from "@/lib/types";
 import { MAX_TITLE } from "@/lib/validation";
@@ -197,7 +197,7 @@ export function WeekPlan({
           <ChevronLeft size={24} aria-hidden="true" />
         </button>
         <span aria-live="polite">
-          {formatShortDay(monday, today)} – {formatShortDay(addDays(monday, 6), today)}
+          {formatWeek(monday, today)}
         </span>
         <button
           type="button"

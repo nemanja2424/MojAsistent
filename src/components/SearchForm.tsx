@@ -55,7 +55,7 @@ export function SearchForm({
   const select = (name: keyof SearchFilters, empty: string, options: { value: string; label: string }[]) => (
     <select
       key={name}
-      className={styles.filter}
+      className={ui.filter}
       aria-label={empty}
       title={empty}
       data-on={filters[name] ? "" : undefined}
@@ -89,7 +89,7 @@ export function SearchForm({
           className={ui.input}
           aria-label="Pretraga"
           aria-busy={pending}
-          placeholder="Naziv, beleška ili oblast"
+          placeholder="Šta tražiš?"
           autoComplete="off"
           enterKeyHint="search"
           maxLength={MAX_SEARCH}
@@ -114,7 +114,7 @@ export function SearchForm({
         </button>
       </div>
       <div id={id} className={styles.panel} hidden={!open}>
-        <div className={ui.chips} role="group" aria-label="Filteri">
+        <div className={styles.filters} role="group" aria-label="Filteri">
           {choice("status")}
           {choice("datum")}
           {select("oblast", "Oblast", [
@@ -123,7 +123,7 @@ export function SearchForm({
           ])}
           {choice("vrsta")}
           {choice("prikaz")}
-          {people.length > 1 && select("dodao", "Ko je dodao", people.map(({ id: value, name }) => ({ value, label: name })))}
+          {people.length > 1 && select("dodao", "Dodao", people.map(({ id: value, name }) => ({ value, label: name })))}
           {choice("ponavljanje")}
           {choice("beleska")}
           {choice("redosled")}

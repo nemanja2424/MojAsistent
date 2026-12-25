@@ -128,22 +128,30 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
             {describeRule(series, today)}. Izmena, „Odustajem“ i „Obriši“ važe samo za ovaj termin.
           </p>
         )}
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-        <button type="submit" className="button" disabled={pending || !isDirty}>
-          {pending ? "Čuvam…" : series ? "Sačuvaj samo ovaj termin" : "Sačuvaj"}
-        </button>
-        {series && isDirty && (
-          <button
-            type="button"
-            className="button secondary"
-            title="Menja sve osim datuma i na svim narednim otvorenim terminima"
-            disabled={pending}
-            onClick={saveFollowing}
-          >
-            Sačuvaj za ovaj i naredne
-          </button>
+        {isDirty ? (
+          <div className={styles.saveBar}>
+            <p role="alert" className={styles.error}>
+              {error}
+            </p>
+            <button type="submit" className="button" disabled={pending}>
+              {pending ? "Čuvam…" : series ? "Sačuvaj samo ovaj termin" : "Sačuvaj"}
+            </button>
+            {series && (
+              <button
+                type="button"
+                className="button secondary"
+                title="Menja sve osim datuma i na svim narednim otvorenim terminima"
+                disabled={pending}
+                onClick={saveFollowing}
+              >
+                Sačuvaj za ovaj i naredne
+              </button>
+            )}
+          </div>
+        ) : (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
         )}
         <div className={styles.buttonRow}>
           {item.status === "open" ? (
@@ -154,7 +162,7 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
               disabled={pending || isDirty}
               onClick={() => setStatus("dropped", `Odustao: ${item.title}`)}
             >
-              Odustajem
+              {item.kind === "decision" ? "Odustajem od odluke" : "Odustajem od obaveze"}
             </button>
           ) : (
             <button

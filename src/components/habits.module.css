@@ -1,5 +1,5 @@
 .cards {
-  margin-top: 1rem;
+  margin-top: 0.5rem;
   padding: 0;
   list-style: none;
   display: grid;
@@ -7,7 +7,7 @@
 }
 
 .card {
-  padding: 1rem 0.75rem;
+  padding: 0.875rem 0.25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -18,7 +18,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-left: 0.25rem;
+  padding: 0 0.25rem 0 0.75rem;
 }
 
 .cardHeader > div {
@@ -32,7 +32,7 @@
 }
 
 .progress {
-  margin: 0.75rem 0.25rem 0.25rem;
+  margin: 0.5rem 0.75rem 0.25rem;
   color: var(--primary);
   font-weight: 600;
 }
@@ -91,8 +91,8 @@
 }
 
 .history {
-  margin-top: 0.75rem;
-  padding: 0.75rem 0.25rem 0;
+  margin: 0.5rem 0.75rem 0;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border);
   display: flex;
   align-items: center;

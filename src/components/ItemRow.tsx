@@ -8,6 +8,7 @@ import type { Item } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import { useBulk } from "./Bulk";
 import { ItemSheet } from "./ItemSheet";
+import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 
 export function ItemRow({
@@ -33,6 +34,7 @@ export function ItemRow({
   const bulk = useBulk();
   const isSelecting = isSelectable && Boolean(bulk?.isActive);
   const [editing, setEditing] = useState(false);
+  const [readingNote, setReadingNote] = useState(false);
   const [status, setStatus] = useOptimistic(item.status);
   const isDone = status === "done";
   const { id, title } = item;
@@ -62,20 +64,29 @@ export function ItemRow({
     status !== "open" && item.closedById && item.closedById !== user.id && `Zatvorio ${item.closedByName}`,
     showDate && item.dueDate && formatShortDay(item.dueDate, today),
     item.dueTime && `${item.dueTime}${item.endTime ? `–${item.endTime}` : ""}${isAfterMidnight && !showDate ? " posle ponoći" : ""}`,
-    moreCount && (isSelecting ? "samo ovaj termin" : `još ${moreCount} ${moreCount % 10 === 1 && moreCount % 100 !== 11 ? "termin" : "termina"}`),
+    moreCount && `još ${moreCount} ${moreCount % 10 === 1 && moreCount % 100 !== 11 ? "termin" : "termina"}`,
     item.areaName,
     item.ownerId !== user.id && `Dodao ${item.ownerName}`,
   ].filter(Boolean);
 
   const content = (
     <>
-      <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
-      {(meta.length > 0 || item.note || item.isPrivate || item.series) && (
-        <span className={styles.meta}>
-          {meta.join(" · ")}
-          {item.series && <Repeat size={14} role="img" aria-label="Ponavlja se" />}
-          {item.isPrivate && <Lock size={14} role="img" aria-label="Privatno" />}
-          {item.note && <StickyNote size={14} role="img" aria-label="Ima belešku" />}
+      <span className={styles.rowText}>
+        <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
+        {meta.length > 0 && (
+          <span className={styles.meta}>
+            {/* Prelama se samo između podataka, a ne usred naziva oblasti. */}
+            {meta.map((text, index) => (
+              <span key={index}>{index < meta.length - 1 ? `${text} ·` : text}</span>
+            ))}
+          </span>
+        )}
+      </span>
+      {(item.isPrivate || item.series || (isSelecting && item.note)) && (
+        <span className={styles.rowIcons}>
+          {item.series && <Repeat size={16} role="img" aria-label="Ponavlja se" />}
+          {item.isPrivate && <Lock size={16} role="img" aria-label="Privatno" />}
+          {isSelecting && item.note && <StickyNote size={16} role="img" aria-label="Ima belešku" />}
         </span>
       )}
     </>
@@ -95,7 +106,7 @@ export function ItemRow({
           <span className={styles.check} aria-hidden="true">
             <span>{isSelected && <Check size={18} strokeWidth={3} />}</span>
           </span>
-          <span className={styles.rowMain}>{content}</span>
+          <span className={`${styles.rowMain} ${styles.rowSplit}`}>{content}</span>
         </button>
       </li>
     );
@@ -116,9 +127,27 @@ export function ItemRow({
         >
           <span>{isDone && <Check size={18} strokeWidth={3} aria-hidden="true" />}</span>
         </button>
-        <button type="button" className={styles.rowMain} title="Otvori i izmeni" aria-haspopup="dialog" onClick={() => setEditing(true)}>
+        <button
+          type="button"
+          className={`${styles.rowMain} ${styles.rowSplit}`}
+          title="Otvori i izmeni"
+          aria-haspopup="dialog"
+          onClick={() => setEditing(true)}
+        >
           {content}
         </button>
+        {item.note && (
+          <button
+            type="button"
+            className={styles.noteButton}
+            aria-label={`Beleška: ${title}`}
+            title="Otvori belešku"
+            aria-haspopup="dialog"
+            onClick={() => setReadingNote(true)}
+          >
+            <StickyNote size={20} aria-hidden="true" />
+          </button>
+        )}
       </div>
       {isPast && (
         <div className={styles.pastActions}>
@@ -129,7 +158,7 @@ export function ItemRow({
             Sutra
           </button>
           <button type="button" className={styles.chip} title="Otvori i izaberi datum" disabled={pending} onClick={() => setEditing(true)}>
-            Drugi datum
+            Datum
           </button>
           <button
             type="button"
@@ -141,6 +170,11 @@ export function ItemRow({
             Odustajem
           </button>
         </div>
+      )}
+      {readingNote && (
+        <Sheet title={title} isDirty={false} onClose={() => setReadingNote(false)}>
+          <p className={styles.noteText}>{item.note}</p>
+        </Sheet>
       )}
       {editing && <ItemSheet item={item} onClose={() => setEditing(false)} />}
     </li>

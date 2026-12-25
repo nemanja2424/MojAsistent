@@ -22,37 +22,18 @@
   display: none;
 }
 
-/* Sistemski izbor u obliku dugmeta: jedan dodir otvara listu. */
-.filter {
-  max-width: 100%;
-  min-height: 2.75rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9375rem;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  field-sizing: content;
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-.filter:hover {
-  border-color: var(--primary);
-}
-
-.filter[data-on] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
-}
-
-.filter option {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 400;
+.filters select {
+  flex: 1 1 auto;
+  padding: 0 1.375rem 0 0.5rem;
+  background-position: right 0.25rem center;
+  font-size: 0.875rem;
+  field-sizing: content; /* širina prati izabrani tekst, a ne najduži iz liste */
 }
 
 .clear {

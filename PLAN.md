@@ -9,7 +9,7 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 2. **Brzi unos prvo pokaže šta je razumeo**, pa tek onda čuva.
 3. **Dan se završava u 05:00**, a ne u ponoć. Vreme se menja u podešavanjima.
 4. **Telefon i računar imaju isti sadržaj.** Na telefonu nema skrivenih tabova ni pomeranja u stranu.
-5. **Kratki ekrani.** Beleška se vidi tek kad se stavka otvori.
+5. **Kratki ekrani.** Beleška se otvara dodirom na svoju ikonicu u redu, a menja se kad se otvori stavka.
 6. **Nema procena trajanja.**
 
 7. **Privatno ostaje privatno.** Svaki upit i svaka izmena proveravaju nalog na serveru, a ne samo na ekranu.
@@ -24,10 +24,11 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Ekrani
 
-Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupno. Podešavanja su iza ikonice.
+Donja traka sa tri stavke (Danas, Plan, Navike), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** na strani Navike dodaje naviku, a svuda drugde obavezu; u podešavanjima ga nema. Pretraga i podešavanja su iza ikonica gore desno.
+Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
 ### Danas (početni)
-- **Prošlo:** nezavršene obaveze iz prethodnih dana. Za svaku: Danas, Sutra, Drugi datum, Odustajem. Sekcija se ne vidi kad je prazna.
+- **Prošlo:** nezavršene obaveze iz prethodnih dana. Za svaku: Danas, Sutra, Datum, Odustajem. Sekcija se ne vidi kad je prazna.
 - **Obaveze:** prvo one sa vremenom, po redu, pa ostale.
 - **Navike:** one koje su danas na redu. Jedan dodir štiklira, drugi poništava.
 
@@ -38,6 +39,7 @@ Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupn
 - **Lista:** Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
 - **Odluke** su posebna sekcija, odvojena od zadataka. Primer: „datum izvlačenja za giveaway“.
 - Filter po oblasti.
+- Ista obaveza za više datuma u kasnijim mesecima i među odlukama je jedan red, uz „Još N termina“.
 - Grupne akcije postoje samo na strani Plan (Lista i Pregled nedelje): „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
 - Na dnu je zatvorena lista poslednjih završenih i otkazanih stavki, iz koje se svaka može vratiti.
 
@@ -69,7 +71,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Termini se prave tri meseca unapred i sami se dopunjavaju. Svaki termin je zasebna stavka.
 - Izmena, odustajanje i brisanje važe samo za jedan termin. „Sačuvaj za ovaj i naredne“ menja i pravilo.
 - Ponavljanje prekida onaj ko ga je dodao; završeni termini ostaju.
-- U Planu se u kasnijim mesecima vidi samo prvi termin, uz broj ostalih. Sve stalne obaveze su u listi na dnu.
+- Sve stalne obaveze su u listi na dnu.
 
 ### Podešavanja
 Kraj dana, oblasti, odjava. Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.

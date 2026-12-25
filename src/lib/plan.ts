@@ -1,8 +1,29 @@
 import { addDays, calendarDate, formatDay, formatMonth, logicalDay, startOfWeek, timeOrder, weekday, type Day } from "./day";
 import type { Item } from "./types";
 
-/** `more`: koliko još termina iste obaveze ima u grupi, po id-ju prikazane stavke. */
-export type PlanGroup = { title: string; subtitle?: string; items: Item[]; showDate: boolean; more: Map<string, number> };
+/** `more`: ostali termini iste obaveze u grupi, po id-ju prikazane stavke. */
+export type PlanGroup = { title: string; subtitle?: string; items: Item[]; showDate: boolean; more: Map<string, Item[]> };
+
+/** Termini iste stalne obaveze, ili ista obaveza upisana za više datuma. */
+const isSame = (a: Item, b: Item) =>
+  a.series || b.series
+    ? a.series?.id === b.series?.id
+    : a.title.toLowerCase() === b.title.toLowerCase() &&
+      a.areaId === b.areaId && a.ownerId === b.ownerId && a.isPrivate === b.isPrivate;
+
+/** Sklapa stavku ispod iste obaveze koja je već u listi. Vraća false ako takve nema. */
+function addToSame({ items, more }: Pick<PlanGroup, "items" | "more">, item: Item): boolean {
+  const shown = items.find((other) => isSame(other, item));
+  if (shown) more.set(shown.id, [...(more.get(shown.id) ?? []), item]);
+  return Boolean(shown);
+}
+
+/** Lista u kojoj se ista obaveza vidi samo jednom. */
+export function collapseSame(items: Item[]): Pick<PlanGroup, "items" | "more"> {
+  const list = { items: [] as Item[], more: new Map<string, Item[]>() };
+  for (const item of items) if (!addToSame(list, item)) list.items.push(item);
+  return list;
+}
 
 /** Dan pod kojim se stavka vidi, ili null ako nema datum. */
 export const itemDay = (item: Item, dayEndsAt: string): Day | null =>
@@ -56,10 +77,8 @@ export function groupPlan(tasks: Item[], today: Day, dayEndsAt: string): PlanGro
       groups.set(key, { title: formatMonth(day, today), items: [], showDate: true, more: new Map() });
     }
     const group = groups.get(key)!;
-    // U kasnijim mesecima se vidi samo prvi termin, da stalne obaveze ne zatrpaju listu.
-    const shown = day >= weekAfter && item.series && group.items.find((other) => other.series?.id === item.series!.id);
-    if (shown) group.more.set(shown.id, (group.more.get(shown.id) ?? 0) + 1);
-    else group.items.push(item);
+    // U kasnijim mesecima se vidi samo prvi termin, da iste obaveze ne zatrpaju listu.
+    if (day < weekAfter || !addToSame(group, item)) group.items.push(item);
   }
   return [...groups.values(), undated].filter((group) => group.items.length > 0);
 }

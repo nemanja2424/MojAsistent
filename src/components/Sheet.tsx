@@ -47,7 +47,7 @@ export function Sheet({
             type="button"
             className={styles.iconButton}
             aria-label="Zatvori"
-            title="Zatvori bez čuvanja"
+            title={isDirty ? "Zatvori bez čuvanja" : "Zatvori"}
             onClick={() => ref.current?.close()}
           >
             <X size={24} aria-hidden="true" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { createItem } from "@/actions/items";
 import { createSeries } from "@/actions/series";
@@ -13,6 +14,7 @@ import {
   chooseDetails, entryFrom, hasContent, NoteField, readEntry, Suggestions, useEntry, type Moment,
 } from "./entry";
 import { Segmented } from "./fields";
+import { HabitSheet } from "./HabitSheet";
 import { ItemFields, type ItemDetails } from "./ItemFields";
 import { RepeatField } from "./RepeatField";
 import { Sheet } from "./Sheet";
@@ -32,19 +34,24 @@ type Props = {
 
 export function QuickAdd(props: Props) {
   const { adding, startAdding, stopAdding } = useApp();
+  const pathname = usePathname();
+  // Na strani Navike dugme dodaje naviku, a u podešavanjima nema šta da doda.
+  const isHabits = pathname === "/navike";
+  if (pathname === "/podesavanja") return null;
   return (
     <>
       <button
         type="button"
         className={styles.addButton}
-        title="Dodaj obavezu ili odluku"
+        title={isHabits ? "Dodaj naviku" : "Dodaj obavezu ili odluku"}
         aria-haspopup="dialog"
         onClick={() => startAdding()}
       >
         <Plus size={28} aria-hidden="true" />
-        <span>Dodaj</span>
+        <span>{isHabits ? "Dodaj naviku" : "Dodaj"}</span>
       </button>
-      {adding && <QuickAddSheet {...props} day={adding.day ?? undefined} onClose={stopAdding} />}
+      {adding && isHabits && <HabitSheet onClose={stopAdding} />}
+      {adding && !isHabits && <QuickAddSheet {...props} day={adding.day ?? undefined} onClose={stopAdding} />}
     </>
   );
 }
@@ -171,12 +178,14 @@ function QuickAddSheet({ openItems, suggestions, day, onClose }: Props & { day?:
         <ItemFields value={details} onChange={chooseFields} />
         <RepeatField value={repeat} firstDay={firstDay} onChange={chooseRepeat} />
         <NoteField value={one.state.note} onChange={(note) => one.setState({ ...one.state, note })} />
-        <p id="quick-error" role="alert" className={styles.error}>
-          {error}
-        </p>
-        <button type="submit" className="button" disabled={pending}>
-          {pending ? "Čuvam…" : "Sačuvaj"}
-        </button>
+        <div className={styles.saveBar}>
+          <p id="quick-error" role="alert" className={styles.error}>
+            {error}
+          </p>
+          <button type="submit" className="button" disabled={pending}>
+            {pending ? "Čuvam…" : "Sačuvaj"}
+          </button>
+        </div>
       </form>
     </Sheet>
   );

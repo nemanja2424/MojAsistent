@@ -57,8 +57,18 @@
   color: var(--text);
 }
 
+/* Dan bez ičega je samo broj, pa se zauzeti dani odmah vide. */
 div.month button {
-  min-height: 3.25rem;
+  min-height: 3rem;
+  border-color: transparent;
+}
+
+div.month button[data-busy] {
+  background: var(--raised);
+}
+
+div.month button[aria-pressed="true"] {
+  background: var(--primary);
 }
 
 div.month button:hover {
@@ -89,8 +99,9 @@ div.month button[aria-pressed="true"] small {
   font-size: 0.875rem;
 }
 
-.add {
-  margin-top: 0.75rem;
+.emptyDay {
+  padding: 0.875rem;
+  color: var(--text-muted);
 }
 
 .leftovers {

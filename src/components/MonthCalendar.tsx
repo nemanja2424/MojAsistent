@@ -26,6 +26,19 @@ export function MonthCalendar({ firstDay, items }: { firstDay: Day; items: Item[
   }
   const chosen = byDay.get(selected) ?? [];
 
+  const add = selected >= today && (
+    <button
+      type="button"
+      className={ui.chip}
+      title={`Dodaj za ${formatDay(selected, today)}`}
+      aria-haspopup="dialog"
+      onClick={() => startAdding(selected)}
+    >
+      <Plus size={18} aria-hidden="true" />
+      Dodaj
+    </button>
+  );
+
   return (
     <>
       <div className={`${ui.calendar} ${styles.month}`} role="group" aria-label="Izaberi dan">
@@ -47,6 +60,7 @@ export function MonthCalendar({ firstDay, items }: { firstDay: Day; items: Item[
               type="button"
               aria-pressed={day === selected}
               aria-current={day === today ? "date" : undefined}
+              data-busy={open > 0 || undefined}
               aria-label={summary}
               title={summary}
               onClick={() => setSelected(day)}
@@ -58,30 +72,13 @@ export function MonthCalendar({ firstDay, items }: { firstDay: Day; items: Item[
         })}
       </div>
 
-      {chosen.length > 0 ? (
-        <Section title={formatDay(selected, today)} subtitle={selected === today ? "danas" : undefined}>
-          {chosen.map((item) => (
-            <ItemRow key={item.id} item={item} showKind />
-          ))}
-        </Section>
-      ) : (
-        <section className={ui.section}>
-          <h2>{formatDay(selected, today)}</h2>
-          <p className={ui.muted}>Nema obaveza za ovaj dan.</p>
-        </section>
-      )}
-      {selected >= today && (
-        <button
-          type="button"
-          className={`${ui.chip} ${styles.add}`}
-          title="Otvara dodavanje sa ovim datumom"
-          aria-haspopup="dialog"
-          onClick={() => startAdding(selected)}
-        >
-          <Plus size={20} aria-hidden="true" />
-          Dodaj za {formatShortDay(selected, today)}
-        </button>
-      )}
+      <Section title={selected === today ? "Danas" : formatShortDay(selected, today)} action={add}>
+        {chosen.length > 0 ? (
+          chosen.map((item) => <ItemRow key={item.id} item={item} showKind />)
+        ) : (
+          <li className={styles.emptyDay}>Nema obaveza za ovaj dan.</li>
+        )}
+      </Section>
     </>
   );
 }

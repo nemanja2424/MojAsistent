@@ -35,10 +35,16 @@ const countItems = (count: number) => {
 
 export function BulkProvider({
   items,
+  selectIds,
+  filter,
   children,
 }: {
   /** Sve stavke na ekranu koje mogu da se izaberu. */
   items: Item[];
+  /** Stavke koje označava „Izaberi sve“. */
+  selectIds: string[];
+  /** Stoji levo od dugmeta „Izaberi više“. */
+  filter?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [isActive, setIsActive] = useState(false);
@@ -88,10 +94,11 @@ export function BulkProvider({
 
   return (
     <BulkContext value={bulk}>
-      {items.length > 0 && (
+      {(filter || items.length > 0) && (
         <div className={styles.tools}>
-          {isActive ? (
-            <SelectAll ids={items.map((item) => item.id)} label="sve na ekranu" />
+          {filter}
+          {items.length === 0 ? null : isActive ? (
+            <SelectAll ids={selectIds} label="sve na strani" text="Izaberi sve" />
           ) : (
             <button
               type="button"
@@ -112,7 +119,7 @@ export function BulkProvider({
 }
 
 /** Vidi se samo dok traje izbor. */
-export function SelectAll({ ids, label }: { ids: string[]; label: string }) {
+export function SelectAll({ ids, label, text = "Izaberi grupu" }: { ids: string[]; label: string; text?: string }) {
   const bulk = useBulk();
   if (!bulk?.isActive) return null;
   const hasAll = ids.every(bulk.isSelected);
@@ -123,7 +130,7 @@ export function SelectAll({ ids, label }: { ids: string[]; label: string }) {
       aria-label={`${hasAll ? "Poništi izbor" : "Izaberi"}: ${label}`}
       onClick={() => bulk.toggleAll(ids)}
     >
-      {hasAll ? "Poništi" : "Izaberi sve"}
+      {hasAll ? "Poništi" : text}
     </button>
   );
 }

@@ -8,35 +8,30 @@ import { MAX_NAME } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
 import styles from "./ui.module.css";
 
+/** Čuva se čim se izabere. */
 export function DayEndForm() {
   const { dayEndsAt, showToast } = useApp();
   const { pending, run } = useAction();
-  const [time, setTime] = useState(dayEndsAt);
   const options = Array.from({ length: 9 }, (_, hour) => `0${hour}:00`);
   if (!options.includes(dayEndsAt)) options.push(dayEndsAt);
 
   return (
-    <form
-      className={styles.inlineForm}
-      onSubmit={(event) => {
-        event.preventDefault();
-        run(() => setDayEnd(time), { onSuccess: () => showToast({ message: `Dan se završava u ${time}.` }) });
+    <select
+      className={styles.input}
+      aria-labelledby="day-end-title"
+      value={dayEndsAt}
+      disabled={pending}
+      onChange={(event) => {
+        const time = event.target.value;
+        run(() => setDayEnd(time), {
+          onSuccess: () => showToast({ message: `Dan se završava u ${time}.`, undo: () => setDayEnd(dayEndsAt) }),
+        });
       }}
     >
-      <select
-        className={styles.input}
-        aria-labelledby="day-end-title"
-        value={time}
-        onChange={(event) => setTime(event.target.value)}
-      >
-        {options.sort().map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-      <button type="submit" className="button secondary" disabled={pending || time === dayEndsAt}>
-        Sačuvaj
-      </button>
-    </form>
+      {options.sort().map((option) => (
+        <option key={option}>{option}</option>
+      ))}
+    </select>
   );
 }
 
@@ -155,8 +150,8 @@ export function AddArea() {
         </button>
       </div>
       <label className={styles.checkLabel}>
-        <input type="checkbox" checked={isPrivate} onChange={(event) => setIsPrivate(event.target.checked)} />
         Privatna, vidim je samo ja
+        <input type="checkbox" role="switch" checked={isPrivate} onChange={(event) => setIsPrivate(event.target.checked)} />
       </label>
       <p id={id} role="alert" className={styles.error}>
         {error}

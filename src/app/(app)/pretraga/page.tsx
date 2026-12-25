@@ -38,7 +38,7 @@ export default async function SearchPage({
       <SearchForm query={query} filters={filters} people={people} />
       <div role="status">
         {!canSearch && (
-          <EmptyState title="Šta tražiš?" text="Upiši reč ili samo izaberi filtere. Traži se i među završenim stavkama." />
+          <EmptyState title="Upiši reč ili izaberi filter" text="Traži se po nazivu, belešci i oblasti, i među završenim stavkama." />
         )}
         {canSearch && found.length === 0 && (
           <EmptyState title="Nema rezultata" text={isFiltered ? "Skloni neki filter ili probaj sa kraćom rečju." : "Probaj sa kraćom rečju. Kvačice i velika slova nisu važni."} />

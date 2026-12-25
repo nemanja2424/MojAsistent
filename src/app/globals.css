@@ -3,13 +3,18 @@
   color-scheme: dark;
   --background: #050505;
   --surface: #111111;
+  --raised: #1d1a13; /* dugmad i sve što se dodiruje */
   --border: #2b271c;
+  --border-soft: #40392a;
   --border-strong: #7d6f45;
   --text: #f5efe2;
   --text-muted: #b7b1a5;
   --primary: #d4af37;
   --primary-fill: linear-gradient(135deg, #f6e7b1, #d4af37 60%);
   --on-primary: #050505;
+  --selected: #2e2712; /* izabrano; puno zlatno je samo glavno dugme */
+  --column: 44rem;
+  --side: max(0px, 50% - var(--column) / 2); /* prazno sa strane na širokom ekranu */
   --danger: #f98b8b;
   --radius: 0.75rem;
   --nav-height: 4rem;
@@ -36,6 +41,7 @@ body {
   font-family: var(--font-inter), system-ui, sans-serif;
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent; /* bez plavog sloja na dodir; dugmad imaju svoj odziv */
 }
 
 h1 {
@@ -86,8 +92,8 @@ a {
 }
 
 .button.secondary {
-  border: 1px solid var(--border-strong);
-  background: transparent;
+  border: 1px solid var(--border-soft);
+  background: var(--raised);
   color: var(--text);
 }
 

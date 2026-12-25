@@ -139,9 +139,13 @@ export function HabitSheet({
         <p role="alert" className={styles.error}>
           {error}
         </p>
-        <button type="submit" className="button" disabled={pending || Boolean(habit && !isDirty)}>
-          {pending ? "Čuvam…" : "Sačuvaj"}
-        </button>
+        {(!habit || isDirty) && (
+          <div className={styles.saveBar}>
+            <button type="submit" className="button" disabled={pending}>
+              {pending ? "Čuvam…" : "Sačuvaj"}
+            </button>
+          </div>
+        )}
         {habit && (
           <button
             type="button"
