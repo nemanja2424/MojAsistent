@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { logicalDay } from "@/lib/day";
+import { addDays, logicalDay } from "@/lib/day";
 import { db } from "@/lib/db";
 import type { RepeatRule } from "@/lib/repeat";
 import { requireSession } from "@/lib/session";
+import { getToday } from "@/lib/settings";
 import type { ActionResult, ItemInput } from "@/lib/types";
 import { checkItem, checkRepeat, isDay, isId } from "@/lib/validation";
 
@@ -36,6 +37,44 @@ export async function createSeries(input: ItemInput, repeat: RepeatRule): Promis
     [user.id, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, startsOn, endsOn],
   );
   return done();
+}
+
+/** Od postojeće otvorene obaveze pravi stalnu. Ona ostaje na svom datumu kao prvi termin. */
+export async function repeatItem(itemId: string, input: ItemInput, repeat: RepeatRule): Promise<ActionResult> {
+  const user = await requireSession();
+  const item = checkItem(input);
+  if (item.error !== undefined) return { error: item.error };
+  const rule = checkRepeat(repeat);
+  if (rule.error !== undefined) return { error: rule.error };
+  if (!isId(itemId)) return { error: "Ova stavka više ne postoji." };
+  const { kind, title, note, isPrivate, areaId, dueDate, dueTime, endTime } = item.value;
+  if (!dueDate) return { error: "Izaberi od kog datuma se ponavlja." };
+  const startsOn = logicalDay(dueDate, dueTime, user.dayEndsAt);
+  const { freq, weekdays, monthDay, endsOn } = rule.value;
+  if (endsOn && endsOn <= startsOn) return { error: "Kraj ponavljanja mora da bude posle ovog termina." };
+  // Za obavezu iz prošlosti ne prave se termini koji su već prošli.
+  const yesterday = addDays(await getToday(user), -1);
+  const { rowCount } = await db().query(
+    `WITH target AS (
+       SELECT id FROM items WHERE id = $2 AND owner_id = $1 AND status = 'open' AND series_id IS NULL FOR UPDATE
+     ), rule AS (
+       INSERT INTO series (owner_id, kind, title, note, is_private, area_id, "time", end_time,
+                           freq, weekdays, month_day, starts_on, ends_on, generated_until)
+       SELECT $1, $3, $4, $5, $6::boolean,
+              (SELECT a.id FROM areas a WHERE a.id = $7 AND (a.owner_id IS NULL OR a.owner_id = $1)),
+              $8::time, $9::time, $10, $11::int[], $12::int, $13::date, $14::date, greatest($13::date, $15::date)
+       FROM target
+       RETURNING id, area_id
+     )
+     UPDATE items i SET kind = $3, title = $4, note = $5, is_private = $6, area_id = rule.area_id,
+       due_date = $16, due_time = $8, end_time = $9, series_id = rule.id, occurrence_date = $13::date
+     FROM target, rule WHERE i.id = target.id`,
+    [
+      user.id, itemId, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, startsOn, endsOn,
+      yesterday, dueDate,
+    ],
+  );
+  return rowCount === 1 ? done() : { error: "Ova stavka je u međuvremenu zatvorena ili se već ponavlja." };
 }
 
 /** Menja ovaj termin, pravilo i sve naredne otvorene termine. Datum se menja samo ovom terminu. */

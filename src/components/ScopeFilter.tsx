@@ -8,13 +8,22 @@ const OPTIONS: { scope: Scope; label: string; hint: string }[] = [
   { scope: "privatno", label: "Privatno", hint: "Ono što vidiš samo ti" },
 ];
 
-export function ScopeFilter({ path, scope, areaId = null }: { path: string; scope: Scope; areaId?: string | null }) {
+export function ScopeFilter({
+  path,
+  scope,
+  params,
+}: {
+  path: string;
+  scope: Scope;
+  /** Ostali delovi adrese koji treba da ostanu, npr. izabrana oblast ili mesec. */
+  params?: Record<string, string | undefined>;
+}) {
   return (
     <nav className={styles.scope} aria-label="Šta se prikazuje">
       {OPTIONS.map((option) => (
         <Link
           key={option.scope}
-          href={filterHref(path, option.scope, areaId)}
+          href={filterHref(path, option.scope, params)}
           title={option.hint}
           aria-current={option.scope === scope ? "page" : undefined}
           replace

@@ -4,6 +4,9 @@ import { db } from "./db";
 import type { User } from "./session";
 import type { Series } from "./types";
 
+/** Koliko dana unapred postoje termini stalnih obaveza. */
+export const SERIES_DAYS = 92;
+
 /**
  * Dopunjava termine za naredna tri meseca. `generated_until` pamti dokle se stiglo, pa se obrisan termin
  * ne vraća, a ponovljen ili istovremen poziv ne pravi duplikate.
@@ -12,9 +15,9 @@ export const ensureOccurrences = cache(async (): Promise<void> => {
   await db().query(
     `WITH due AS (
        SELECT s.*, u.day_ends_at,
-              least(greatest(current_date, s.starts_on) + 92, coalesce(s.ends_on, 'infinity'::date)) AS horizon
+              least(greatest(current_date, s.starts_on) + ${SERIES_DAYS}, coalesce(s.ends_on, 'infinity'::date)) AS horizon
        FROM series s JOIN users u ON u.id = s.owner_id
-       WHERE s.generated_until < least(greatest(current_date, s.starts_on) + 92, coalesce(s.ends_on, 'infinity'::date))
+       WHERE s.generated_until < least(greatest(current_date, s.starts_on) + ${SERIES_DAYS}, coalesce(s.ends_on, 'infinity'::date))
        FOR UPDATE OF s
      ), added AS (
        INSERT INTO items (owner_id, is_private, kind, title, note, area_id, due_date, due_time, end_time,

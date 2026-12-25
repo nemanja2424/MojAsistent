@@ -32,11 +32,18 @@ Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupn
 - **Navike:** one koje su danas na redu. Jedan dodir štiklira, drugi poništava.
 
 ### Plan
-- Jedna lista: Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
+- Tri prikaza: Lista, Mesec i Pregled nedelje.
+- **Mesec:** broj otvorenih obaveza po danu; dodir na dan prikazuje sve za njega i nudi dodavanje sa tim datumom.
+- **Pregled nedelje:** nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.
+- **Lista:** Sutra, Ove nedelje, Sledeće nedelje, Kasnije (po mesecima), Bez datuma.
 - **Odluke** su posebna sekcija, odvojena od zadataka. Primer: „datum izvlačenja za giveaway“.
 - Filter po oblasti.
-- Grupne akcije postoje samo ovde: „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
+- Grupne akcije postoje samo na strani Plan (Lista i Pregled nedelje): „Izaberi više“, pa Završi, Pomeri, Oblast, Odustajem, privatnost ili Obriši. Sve osim brisanja može da se vrati odjednom.
 - Na dnu je zatvorena lista poslednjih završenih i otkazanih stavki, iz koje se svaka može vratiti.
+
+### Pretraga
+Ikonica na vrhu svakog ekrana. Traži po nazivu, belešci i oblasti, i među zatvorenim stavkama, bez obzira na kvačice i pismo.
+Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je dodao, ponavljanje, beleška i redosled. Rade zajedno, i sa tekstom i bez njega.
 
 ### Navike
 - Za svaku naviku: koliko je urađeno ove nedelje („2 od 3“) i pregled poslednjih 12 nedelja.
@@ -58,6 +65,7 @@ Tri stavke u navigaciji (Danas, Plan, Navike) i dugme **+** koje je uvek dostupn
 
 ### Ponavljanje
 - Bira se kod jedne obaveze ili tekstom: `predavanje svakog utorka u 10h do 31.5.`, `kirija svakog 15. u mesecu`.
+- I postojeća otvorena obaveza može da postane stalna, kad se otvori. Ostaje na svom datumu kao prvi termin.
 - Termini se prave tri meseca unapred i sami se dopunjavaju. Svaki termin je zasebna stavka.
 - Izmena, odustajanje i brisanje važe samo za jedan termin. „Sačuvaj za ovaj i naredne“ menja i pravilo.
 - Ponavljanje prekida onaj ko ga je dodao; završeni termini ostaju.

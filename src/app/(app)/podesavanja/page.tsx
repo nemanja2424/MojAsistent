@@ -50,7 +50,7 @@ export default async function SettingsPage() {
         )}
       </section>
       <form action={logout} className={styles.section}>
-        <button type="submit" className="button secondary">
+        <button type="submit" className={`button secondary ${styles.danger} ${styles.dangerOutline}`}>
           Odjavi se
         </button>
       </form>

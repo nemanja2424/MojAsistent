@@ -4,6 +4,7 @@ import { BulkProvider } from "@/components/Bulk";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemRow } from "@/components/ItemRow";
 import { PageHeader } from "@/components/PageHeader";
+import { PlanTabs } from "@/components/PlanTabs";
 import { ScopeFilter } from "@/components/ScopeFilter";
 import { Collapsed, Section } from "@/components/Section";
 import { SeriesRow } from "@/components/SeriesRow";
@@ -44,7 +45,8 @@ export default async function PlanPage({
   return (
     <>
       <PageHeader title="Plan" />
-      <ScopeFilter path="/plan" scope={scope} areaId={selected?.id} />
+      <PlanTabs current="/plan" scope={scope} />
+      <ScopeFilter path="/plan" scope={scope} params={{ oblast: selected?.id }} />
       <nav className={styles.chips} aria-label="Filter po oblasti">
         <Link href={filterHref("/plan", scope)} className={styles.chip} aria-current={selected ? undefined : "page"}>
           Sve
@@ -52,7 +54,7 @@ export default async function PlanPage({
         {active.map((area) => (
           <Link
             key={area.id}
-            href={filterHref("/plan", scope, area.id)}
+            href={filterHref("/plan", scope, { oblast: area.id })}
             className={styles.chip}
             aria-current={area.id === selected?.id ? "page" : undefined}
           >

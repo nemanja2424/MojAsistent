@@ -1,0 +1,140 @@
+/* Lista / Mesec / Nedelja */
+.tabs {
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tabs a:hover {
+  color: var(--text);
+}
+
+.tabs a:active,
+.period a:active {
+  opacity: 0.7;
+}
+
+.tabs a[aria-current="page"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Naziv meseca ili nedelje između dve strelice */
+.period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  text-align: center;
+}
+
+.period h2 {
+  font-size: 1.125rem;
+}
+
+.period a,
+.period > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+
+.period a:hover {
+  color: var(--text);
+}
+
+div.month button {
+  min-height: 3.25rem;
+}
+
+div.month button:hover {
+  border-color: var(--primary);
+}
+
+div.month button[aria-current="date"] {
+  border-color: var(--primary);
+  font-weight: 700;
+}
+
+/* Mesto za broj stoji i kad je prazno, da brojevi dana budu u istoj ravni. */
+div.month small {
+  display: grid;
+  place-items: center;
+  height: 1rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+div.month button[aria-pressed="true"] small {
+  color: inherit;
+}
+
+.note {
+  margin-top: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.add {
+  margin-top: 0.75rem;
+}
+
+.leftovers {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.habit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.875rem;
+}
+
+.habit > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.habitResult {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.dots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.dots span {
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.dots span[data-done] {
+  border-color: var(--primary);
+  background: var(--primary);
+}

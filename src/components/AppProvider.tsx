@@ -17,9 +17,17 @@ type AppData = {
   /** Imena ostalih naloga, koji vide zajedničke stavke. */
   others: string[];
 };
+/** Otvoreno dodavanje. `day` je unapred izabran dan, npr. iz kalendara. */
+type Adding = { day: Day | null };
+type AppControls = {
+  showToast: (toast: Toast) => void;
+  adding: Adding | null;
+  startAdding: (day?: Day) => void;
+  stopAdding: () => void;
+};
 type Toast = { message: string; undo?: () => Promise<ActionResult> };
 
-const AppContext = createContext<(AppData & { showToast: (toast: Toast) => void }) | null>(null);
+const AppContext = createContext<(AppData & AppControls) | null>(null);
 
 export function useApp() {
   const app = useContext(AppContext);
@@ -88,6 +96,9 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
   const [toast, setToast] = useState<(Toast & { id: number }) | null>(null);
   const [undoing, startUndo] = useTransition();
   const lastId = useRef(0);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const startAdding = useCallback((day?: Day) => setAdding({ day: day ?? null }), []);
+  const stopAdding = useCallback(() => setAdding(null), []);
 
   const showToast = useCallback((next: Toast) => {
     lastId.current += 1;
@@ -101,8 +112,8 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
   }, [toast]);
 
   const value = useMemo(
-    () => ({ today, dayEndsAt, timezone, areas, user, others, showToast }),
-    [today, dayEndsAt, timezone, areas, user, others, showToast],
+    () => ({ today, dayEndsAt, timezone, areas, user, others, showToast, adding, startAdding, stopAdding }),
+    [today, dayEndsAt, timezone, areas, user, others, showToast, adding, startAdding, stopAdding],
   );
 
   const undo = toast?.undo;

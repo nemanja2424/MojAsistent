@@ -1,0 +1,67 @@
+.form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.top {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.top button {
+  flex: none;
+  min-height: 3rem;
+}
+
+.panel {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* Sistemski izbor u obliku dugmeta: jedan dodir otvara listu. */
+.filter {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  field-sizing: content;
+}
+
+.filter:hover {
+  border-color: var(--primary);
+}
+
+.filter[data-on] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.filter option {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.count {
+  margin-top: 1rem;
+  color: var(--text-muted);
+}

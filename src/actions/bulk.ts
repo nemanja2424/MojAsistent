@@ -50,8 +50,8 @@ export async function bulkMove(ids: string[], day: string | null): Promise<Actio
 
 export type DateSnapshot = { id: string; dueDate: string | null; dueTime: string | null; endTime: string | null };
 
-/** Vraća datume i vremena koje su stavke imale pre `bulkMove`. */
-export async function bulkRestoreDates(items: DateSnapshot[]): Promise<ActionResult> {
+/** Svakoj stavci upisuje njen datum i vreme. Služi i za „Vrati“ posle `bulkMove`. */
+export async function bulkSetDates(items: DateSnapshot[]): Promise<ActionResult> {
   const user = await requireSession();
   const isValid =
     Array.isArray(items) &&

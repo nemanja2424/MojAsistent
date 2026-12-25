@@ -282,6 +282,10 @@ button.rowMain:active,
   color: var(--danger) !important;
 }
 
+.dangerOutline {
+  border-color: var(--danger) !important;
+}
+
 .addButton {
   position: fixed;
   right: calc(1rem + env(safe-area-inset-right));

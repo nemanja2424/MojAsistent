@@ -1,19 +1,21 @@
 "use client";
 
 import { useId, useState } from "react";
-import { stopSeries, updateFollowing } from "@/actions/series";
-import { describeRule } from "@/lib/repeat";
+import { repeatItem, stopSeries, updateFollowing } from "@/actions/series";
+import { addDays, calendarDate, formatDay, logicalDay } from "@/lib/day";
+import { describeRule, firstOccurrence, toRule, type RepeatChoice } from "@/lib/repeat";
 import { deleteItem, setItemStatus, updateItem } from "@/actions/items";
 import type { Item, ItemInput } from "@/lib/types";
 import { MAX_NOTE, MAX_TITLE } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
 import { ConfirmButton } from "./fields";
 import { ItemFields } from "./ItemFields";
+import { RepeatField } from "./RepeatField";
 import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 
 export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }) {
-  const { today, user, showToast } = useApp();
+  const { today, dayEndsAt, user, showToast } = useApp();
   const isOwner = item.ownerId === user.id;
   const { pending, run } = useAction();
   const id = useId();
@@ -28,8 +30,9 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
     isPrivate: item.isPrivate,
   });
   const [draft, setDraft] = useState(original);
+  const [repeat, setRepeat] = useState<RepeatChoice | null>(null);
   const [error, setError] = useState("");
-  const isDirty = (Object.keys(original) as (keyof ItemInput)[]).some((key) => draft[key] !== original[key]);
+  const isDirty = repeat !== null || (Object.keys(original) as (keyof ItemInput)[]).some((key) => draft[key] !== original[key]);
 
   const setStatus = (status: Item["status"], message: string) =>
     run(() => setItemStatus(item.id, status), {
@@ -41,6 +44,14 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
     });
 
   const { series, occurrenceDate } = item;
+  const firstDay = draft.dueDate ? logicalDay(draft.dueDate, draft.dueTime, dayEndsAt) : today;
+  const rule = repeat && toRule(repeat, firstDay);
+  const nextDay = rule && firstOccurrence(rule, firstDay < today ? today : addDays(firstDay, 1));
+  const chooseRepeat = (next: RepeatChoice | null) => {
+    setRepeat(next);
+    if (next && !draft.dueDate) setDraft({ ...draft, dueDate: calendarDate(today, draft.dueTime, dayEndsAt) });
+  };
+
   const saveFollowing = () => {
     setError("");
     run(() => updateFollowing(item.id, draft), {
@@ -61,10 +72,10 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
           event.preventDefault();
           if (pending) return;
           setError("");
-          run(() => updateItem(item.id, draft), {
+          run(() => (rule ? repeatItem(item.id, draft, rule) : updateItem(item.id, draft)), {
             onError: setError,
             onSuccess: () => {
-              showToast({ message: "Sačuvano." });
+              showToast({ message: rule ? `Ponavlja se: ${draft.title.trim()} (${describeRule(rule, today)})` : "Sačuvano." });
               onClose();
             },
           });
@@ -84,9 +95,23 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
         {!isOwner && <p className={styles.muted}>Zajednička stavka, dodao {item.ownerName}.</p>}
         <ItemFields
           value={draft}
-          onChange={(details) => setDraft({ ...draft, ...details })}
+          onChange={(details) => {
+            setDraft({ ...draft, ...details });
+            // Novi datum određuje i dan ponavljanja, a bez datuma nema ponavljanja.
+            if (repeat && details.dueDate !== draft.dueDate) {
+              setRepeat(details.dueDate ? { ...repeat, monthDay: null } : null);
+            }
+          }}
           canSetPrivate={isOwner}
         />
+        {isOwner && !series && item.status === "open" && (
+          <div>
+            <RepeatField value={repeat} firstDay={firstDay} onChange={chooseRepeat} />
+            {rule && nextDay && rule.weekdays?.length !== 0 && (!rule.endsOn || nextDay <= rule.endsOn) && (
+              <p className={styles.preview}>Ova ostaje na svom datumu, a sledeća je {formatDay(nextDay, today)}.</p>
+            )}
+          </div>
+        )}
         <div className={styles.field}>
           <label htmlFor={`${id}-note`}>Beleška</label>
           <textarea

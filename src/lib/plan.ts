@@ -1,4 +1,4 @@
-import { addDays, formatDay, formatMonth, logicalDay, startOfWeek, timeOrder, type Day } from "./day";
+import { addDays, calendarDate, formatDay, formatMonth, logicalDay, startOfWeek, timeOrder, weekday, type Day } from "./day";
 import type { Item } from "./types";
 
 /** `more`: koliko još termina iste obaveze ima u grupi, po id-ju prikazane stavke. */
@@ -18,6 +18,17 @@ export function sortItems(items: Item[], dayEndsAt: string): Item[] {
     const timeB = timeOrder(b.dueTime, dayEndsAt);
     if (timeA !== timeB) return timeA < timeB ? -1 : 1;
     return Number(a.id) - Number(b.id);
+  });
+}
+
+/** Novi datumi: isti dan u nedelji, prvi od `from` pa nadalje. Vreme ostaje. */
+export function moveForward(items: Item[], from: Day, dayEndsAt: string) {
+  return items.flatMap((item) => {
+    const day = itemDay(item, dayEndsAt);
+    if (!day) return [];
+    const { id, dueTime, endTime } = item;
+    const next = addDays(from, (weekday(day) - weekday(from) + 7) % 7);
+    return [{ id, dueDate: calendarDate(next, dueTime, dayEndsAt), dueTime, endTime }];
   });
 }
 

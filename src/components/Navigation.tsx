@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Repeat, Settings, Sun } from "lucide-react";
+import { CalendarDays, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./shell.module.css";
@@ -13,7 +13,8 @@ const LINKS = [
 
 export function Navigation() {
   const pathname = usePathname();
-  const current = (href: string) => (pathname === href ? "page" : undefined);
+  const current = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)) ? "page" : undefined;
 
   return (
     <>
@@ -25,15 +26,24 @@ export function Navigation() {
           </Link>
         ))}
       </nav>
-      <Link
-        href="/podesavanja"
-        className={styles.settings}
-        aria-label="Podešavanja"
-        title="Podešavanja: kraj dana, oblasti, odjava"
-        aria-current={current("/podesavanja")}
-      >
-        <Settings size={24} aria-hidden="true" />
-      </Link>
+      <div className={styles.tools}>
+        <Link
+          href="/pretraga"
+          aria-label="Pretraga"
+          title="Pretraži sve obaveze, odluke i beleške"
+          aria-current={current("/pretraga")}
+        >
+          <Search size={24} aria-hidden="true" />
+        </Link>
+        <Link
+          href="/podesavanja"
+          aria-label="Podešavanja"
+          title="Podešavanja: kraj dana, oblasti, odjava"
+          aria-current={current("/podesavanja")}
+        >
+          <Settings size={24} aria-hidden="true" />
+        </Link>
+      </div>
     </>
   );
 }

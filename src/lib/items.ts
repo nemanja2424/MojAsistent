@@ -1,6 +1,8 @@
 import "server-only";
 import type { Day } from "./day";
 import { db } from "./db";
+import { plainText } from "./quick-entry";
+import { toConditions, type SearchFilters } from "./search";
 import { ensureOccurrences } from "./series";
 import type { User } from "./session";
 import type { Item, Suggestion } from "./types";
@@ -28,14 +30,25 @@ export async function getOpenItems(user: User): Promise<Item[]> {
   return rows;
 }
 
-/** Završeno u toku dana `today`, računajući i sate posle ponoći. */
-export async function getDoneToday(user: User, today: Day): Promise<Item[]> {
+/** Otvorene i završene stavke sa datumom od `from` do `to`. */
+export async function getItemsBetween(user: User, from: Day, to: Day): Promise<Item[]> {
+  await ensureOccurrences();
+  const { rows } = await db().query<Item>(
+    `${SELECT_ITEM} WHERE i.status <> 'dropped' AND i.due_date BETWEEN $2 AND $3 AND ${IS_VISIBLE}`,
+    [user.id, from, to],
+  );
+  return rows;
+}
+
+/** Završeno od dana `from`, a pre dana `until`. Sati posle ponoći pripadaju prethodnom danu. */
+export async function getDone(user: User, from: Day, until: Day | null = null): Promise<Item[]> {
   const { rows } = await db().query<Item>(
     `${SELECT_ITEM} CROSS JOIN settings z
      WHERE i.status = 'done' AND ${IS_VISIBLE}
        AND i.done_at >= ($2::date + $3::time) AT TIME ZONE z.timezone
+       AND ($4::date IS NULL OR i.done_at < ($4::date + $3::time) AT TIME ZONE z.timezone)
      ORDER BY i.done_at DESC`,
-    [user.id, today, user.dayEndsAt],
+    [user.id, from, user.dayEndsAt, until],
   );
   return rows;
 }
@@ -54,6 +67,71 @@ export async function getSuggestions(user: User): Promise<Suggestion[]> {
      ) latest
      ORDER BY uses DESC, created_at DESC LIMIT 100`,
     [user.id],
+  );
+  return rows;
+}
+
+// Isto što i `plainText`: mala slova, latinica, bez kvačica.
+const PLAIN_TEXT = `replace(replace(replace(translate(
+  lower(concat_ws(' ', r.title, r.note, r."areaName")),
+  'čćšžđабвгдђежзијклмнопрстћуфхцчш',
+  'ccszdabvgddezzijklmnoprstcufhccs'), 'љ', 'lj'), 'њ', 'nj'), 'џ', 'dz')`;
+
+export const SEARCH_LIMIT = 100;
+
+// Dan pod kojim se stavka vidi: pre kraja dana još traje prethodni.
+const LOGICAL_DAY = `(r."dueDate" - CASE WHEN r."dueTime"::time < $3::time THEN 1 ELSE 0 END)`;
+
+const SEARCH_ORDER: Record<string, string> = {
+  datum: `n."dueDate" NULLS LAST, n."dueTime" NULLS LAST`,
+  "datum-unazad": `n."dueDate" DESC NULLS LAST, n."dueTime" DESC NULLS LAST`,
+  dodato: "i.created_at DESC",
+  naziv: "lower(n.title)",
+};
+const DEFAULT_ORDER = `CASE WHEN n.status = 'open' THEN n."dueDate" END NULLS LAST, coalesce(i.done_at, i.updated_at) DESC`;
+
+/**
+ * Stavke koje u nazivu, belešci ili oblasti imaju svaku reč iz `query` i prolaze sve filtere: prvo otvorene, pa zatvorene.
+ * Od otvorenih termina iste stalne obaveze vraća se samo prvi, a `more` je broj ostalih.
+ */
+export async function searchItems(
+  user: User,
+  query: string,
+  filters: SearchFilters,
+  today: Day,
+): Promise<(Item & { more: number })[]> {
+  await ensureOccurrences();
+  const wanted = toConditions(filters, today);
+  const { rows } = await db().query<Item & { more: number }>(
+    `WITH found AS (
+       SELECT r.*, CASE WHEN r.status = 'open' AND r.series IS NOT NULL THEN 's' || (r.series->>'id') ELSE r.id::text END AS key
+       FROM (${SELECT_ITEM} WHERE ${IS_VISIBLE}) r
+       WHERE NOT EXISTS (SELECT 1 FROM unnest($2::text[]) AS word WHERE strpos(${PLAIN_TEXT}, word) = 0)
+         AND ($4::text IS NULL OR r.status = $4)
+         AND ($5::text IS NULL OR r.kind = $5)
+         AND ($6::bigint IS NULL OR r."areaId" = $6)
+         AND (NOT $7::boolean OR r."areaId" IS NULL)
+         AND ($8::boolean IS NULL OR r."isPrivate" = $8)
+         AND ($9::bigint IS NULL OR r."ownerId" = $9)
+         AND ($10::boolean IS NULL OR (r.series IS NOT NULL) = $10)
+         AND ($11::boolean IS NULL OR (r.note <> '') = $11)
+         AND (NOT $12::boolean OR r."dueDate" IS NULL)
+         AND ($13::date IS NULL OR ${LOGICAL_DAY} >= $13)
+         AND ($14::date IS NULL OR ${LOGICAL_DAY} <= $14)
+     ), numbered AS (
+       SELECT found.*, row_number() OVER (PARTITION BY key ORDER BY "dueDate", id) AS place,
+              (count(*) OVER (PARTITION BY key) - 1)::int AS more
+       FROM found
+     )
+     SELECT n.* FROM numbered n JOIN items i ON i.id = n.id
+     WHERE n.place = 1
+     ORDER BY n.status <> 'open', ${SEARCH_ORDER[filters.redosled] ?? DEFAULT_ORDER}, n.id
+     LIMIT ${SEARCH_LIMIT}`,
+    [
+      user.id, plainText(query).split(/\s+/).filter(Boolean), user.dayEndsAt, wanted.status, wanted.kind,
+      wanted.areaId, wanted.withoutArea, wanted.isPrivate, wanted.ownerId, wanted.isRepeating, wanted.hasNote,
+      wanted.withoutDate, wanted.from, wanted.to,
+    ],
   );
   return rows;
 }

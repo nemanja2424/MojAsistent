@@ -3,7 +3,7 @@
 import { CalendarDays, Check, Ellipsis, ListChecks, Tag, X } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
-  bulkDelete, bulkMove, bulkRestoreDates, bulkSetAreas, bulkSetPrivate, bulkSetStatus,
+  bulkDelete, bulkMove, bulkSetDates, bulkSetAreas, bulkSetPrivate, bulkSetStatus,
 } from "@/actions/bulk";
 import { addDays, formatDay, formatShortDay, startOfWeek, type Day } from "@/lib/day";
 import type { ActionResult, Item } from "@/lib/types";
@@ -156,7 +156,7 @@ function BulkBar({ selected, onStop }: { selected: Item[]; onStop: () => void })
     apply(
       () => bulkMove(ids, to),
       `${count}: ${to ? formatDay(to, today) : "bez datuma"}`,
-      () => bulkRestoreDates(before),
+      () => bulkSetDates(before),
     );
   };
 

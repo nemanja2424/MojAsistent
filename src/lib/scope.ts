@@ -12,9 +12,9 @@ export const scopeToPrivate = (scope: Scope): boolean | null => (scope === "sve"
 export const inScope = (scope: Scope) => (item: Item) => scope === "sve" || item.isPrivate === (scope === "privatno");
 
 /** Adresa sa filterima; podrazumevani se izostavljaju. */
-export function filterHref(path: string, scope: Scope, areaId: string | null = null): string {
+export function filterHref(path: string, scope: Scope, params: Record<string, string | undefined> = {}): string {
   const query = new URLSearchParams();
   if (scope !== "sve") query.set("prikaz", scope);
-  if (areaId) query.set("oblast", areaId);
+  for (const [name, value] of Object.entries(params)) if (value) query.set(name, value);
   return query.size > 0 ? `${path}?${query}` : path;
 }

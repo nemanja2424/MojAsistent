@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { HabitCheck } from "@/components/HabitCheck";
 import { ItemRow } from "@/components/ItemRow";
 import { PageHeader } from "@/components/PageHeader";
 import { ScopeFilter } from "@/components/ScopeFilter";
 import { Collapsed, Section } from "@/components/Section";
-import { formatDay } from "@/lib/day";
+import ui from "@/components/ui.module.css";
+import { addDays, formatDay, weekday } from "@/lib/day";
 import { isDue } from "@/lib/habit-schedule";
 import { getHabits } from "@/lib/habits";
-import { getDoneToday, getOpenItems } from "@/lib/items";
+import { getDone, getOpenItems } from "@/lib/items";
 import { itemDay, sortItems } from "@/lib/plan";
-import { inScope, readScope } from "@/lib/scope";
+import { filterHref, inScope, readScope } from "@/lib/scope";
 import { requireSession } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 
@@ -26,7 +28,7 @@ export default async function TodayPage({
   const scope = readScope((await searchParams).prikaz);
   const today = await getToday(user);
   const [allOpen, allDone, allHabits] = await Promise.all([
-    getOpenItems(user), getDoneToday(user, today), getHabits(user, today),
+    getOpenItems(user), getDone(user, today), getHabits(user, today),
   ]);
   const openItems = allOpen.filter(inScope(scope));
   const doneItems = allDone.filter(inScope(scope));
@@ -67,6 +69,20 @@ export default async function TodayPage({
             <HabitCheck key={habit.id} habit={habit} />
           ))}
         </Section>
+      )}
+      {weekday(today) === 7 && (
+        <p className={ui.section}>
+          <Link href={filterHref("/plan/nedelja", scope)} className={ui.chip}>
+            Pregled ove nedelje
+          </Link>
+        </p>
+      )}
+      {weekday(today) === 1 && (
+        <p className={ui.section}>
+          <Link href={filterHref("/plan/nedelja", scope, { od: addDays(today, -7) })} className={ui.chip}>
+            Pregled prošle nedelje
+          </Link>
+        </p>
       )}
       {doneItems.length > 0 && (
         <Collapsed title={`Završeno danas (${doneItems.length})`}>

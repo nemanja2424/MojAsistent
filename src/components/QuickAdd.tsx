@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { createItem } from "@/actions/items";
 import { createSeries } from "@/actions/series";
-import { calendarDate, currentDay, formatShortDay, localNow, logicalDay } from "@/lib/day";
+import { calendarDate, currentDay, formatShortDay, localNow, logicalDay, type Day } from "@/lib/day";
 import { describeRule, toRule, type RepeatChoice } from "@/lib/repeat";
 import type { Item, Suggestion } from "@/lib/types";
 import { MAX_TITLE } from "@/lib/validation";
@@ -31,7 +31,7 @@ type Props = {
 };
 
 export function QuickAdd(props: Props) {
-  const [open, setOpen] = useState(false);
+  const { adding, startAdding, stopAdding } = useApp();
   return (
     <>
       <button
@@ -39,17 +39,17 @@ export function QuickAdd(props: Props) {
         className={styles.addButton}
         title="Dodaj obavezu ili odluku"
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => startAdding()}
       >
         <Plus size={28} aria-hidden="true" />
         <span>Dodaj</span>
       </button>
-      {open && <QuickAddSheet {...props} onClose={() => setOpen(false)} />}
+      {adding && <QuickAddSheet {...props} day={adding.day ?? undefined} onClose={stopAdding} />}
     </>
   );
 }
 
-function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: () => void }) {
+function QuickAddSheet({ openItems, suggestions, day, onClose }: Props & { day?: Day; onClose: () => void }) {
   const { timezone, dayEndsAt, areas, showToast } = useApp();
   const { pending, run } = useAction();
   const [mode, setMode] = useState<(typeof MODES)[number]["value"]>("one");
@@ -60,7 +60,7 @@ function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: (
 
   const one = useEntry();
   const [error, setError] = useState("");
-  const { title, details, repeat } = readEntry(one.state, { ...moment, dayEndsAt, areas });
+  const { title, details, repeat } = readEntry(one.state, { ...moment, dayEndsAt, areas, day });
 
   const firstDay = details.dueDate ? logicalDay(details.dueDate, details.dueTime, dayEndsAt) : moment.today;
 
@@ -143,7 +143,7 @@ function QuickAddSheet({ openItems, suggestions, onClose }: Props & { onClose: (
             aria-label="Šta treba da uradiš?"
             aria-describedby="quick-preview quick-error"
             aria-invalid={error ? true : undefined}
-            placeholder="zubar 14.2. u 15h"
+            placeholder={day ? "zubar u 15h" : "zubar 14.2. u 15h"}
             value={one.state.text}
             maxLength={MAX_TITLE}
             autoComplete="off"

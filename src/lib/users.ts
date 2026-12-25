@@ -17,3 +17,9 @@ export async function getOthers(user: User): Promise<string[]> {
   const { rows } = await db().query<{ name: string }>("SELECT name FROM users WHERE id <> $1 ORDER BY id", [user.id]);
   return rows.map((row) => row.name);
 }
+
+/** Svi nalozi, za filter „Ko je dodao“. */
+export async function getPeople(): Promise<{ id: string; name: string }[]> {
+  const { rows } = await db().query<{ id: string; name: string }>("SELECT id, name FROM users ORDER BY id");
+  return rows;
+}
