@@ -333,6 +333,32 @@
   overflow-wrap: anywhere;
 }
 
+.plannerCalls {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.plannerCalls li {
+  display: grid;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.plannerCalls code {
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--raised);
+  font-size: 0.8125rem;
+}
+
+.plannerCalls span {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
 .sourcesButton {
   display: flex;
   align-items: center;
@@ -414,6 +440,22 @@
   margin-top: 0.25rem;
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+/* Šta je Rajka gledala u obavezama i navikama. */
+.looks {
+  display: flex;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.looks svg {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--primary);
 }
 
 .problem {

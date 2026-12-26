@@ -5,6 +5,30 @@ import type { WebMode } from "./web-modes.ts";
 /** Tokeni jednog poziva modela. `reasoning` je deo izlaza, a `cached` deo ulaza. */
 export type Tokens = { input: number; output: number; reasoning: number; cached: number };
 
+/** Jedan pogled u obaveze ili navike. */
+export type PlannerCall = {
+  /** Koji put zaredom traži za isti odgovor. */
+  round: number;
+  /** Alat i polja tačno kako ih je model popunio. */
+  asked: string;
+  /** Kako je aplikacija to razumela. Prazno kad obrazac nije ispravan. */
+  name: string;
+  /** Šta je aplikacija izostavila iz obrasca, jer nije bilo u pitanju. */
+  ignored: string[];
+  /** Broj nađenih obaveza, grupa ili navika; null posle greške. */
+  found: number | null;
+  problem: string;
+  ms: number;
+};
+export type PlannerLog = {
+  isShared: boolean;
+  /** Model koji odgovara sam poziva alate. Inače se pre odgovora bira šta treba. */
+  isDirect: boolean;
+  /** Izbor pre odgovora nije uspeo. */
+  isBroken: boolean;
+  calls: PlannerCall[];
+};
+
 export type AnswerLog = {
   /** Pored samog odgovora, i izbor pretrage i ispravka prikaza su posebni pozivi. */
   calls: Tokens[];
@@ -14,6 +38,8 @@ export type AnswerLog = {
   keys: string[];
   /** Šta je traženo ili otvoreno na internetu. */
   lookups: string[];
+  /** null kad obaveze i navike nisu bile dostupne. */
+  planner: PlannerLog | null;
 };
 
 export type AnswerInfo = Tokens & {
@@ -29,12 +55,15 @@ export type AnswerInfo = Tokens & {
   /** Stariji odgovori ga nemaju. */
   keys?: string[];
   lookups: string[];
+  /** Šta je gledala u obavezama i navikama. Stariji odgovori ovo dvoje nemaju. */
+  looks?: string[];
+  planner?: PlannerLog | null;
   /** Do prve reči; null ako nije stigla. */
   firstWordMs: number | null;
   totalMs: number;
 };
 
-export const newLog = (): AnswerLog => ({ calls: [], credits: 0, keys: [], lookups: [] });
+export const newLog = (): AnswerLog => ({ calls: [], credits: 0, keys: [], lookups: [], planner: null });
 
 /** Nov poziv u evidenciji. Vraća zapis koji se menja kako potrošnja stiže. */
 export function logCall(log: AnswerLog | undefined): Tokens {
@@ -45,7 +74,7 @@ export function logCall(log: AnswerLog | undefined): Tokens {
 
 const MAX_LOOKUPS = 20;
 
-export function summarizeLog({ calls, credits, keys, lookups }: AnswerLog) {
+export function summarizeLog({ calls, credits, keys, lookups, planner }: AnswerLog) {
   const sum = (key: keyof Tokens) => calls.reduce((total, call) => total + call[key], 0);
   return {
     input: sum("input"),
@@ -57,6 +86,8 @@ export function summarizeLog({ calls, credits, keys, lookups }: AnswerLog) {
     credits,
     keys: [...new Set(keys)],
     lookups: [...new Set(lookups.map((lookup) => lookup.trim().slice(0, 300)).filter(Boolean))].slice(0, MAX_LOOKUPS),
+    looks: [...new Set(planner?.calls.map(({ name }) => name).filter(Boolean))],
+    planner,
   };
 }
 

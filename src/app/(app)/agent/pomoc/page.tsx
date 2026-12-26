@@ -69,7 +69,7 @@ const UNDER_ANSWER: Row[] = [
   ["Kopiraj", "Ceo odgovor, zajedno sa izvorima.", Copy],
   ["Zvučnik", "Čita odgovor naglas. Troši istu mesečnu granicu kao čitanje na ekranu Danas.", Volume2],
   ["Nov odgovor", "Rajka ponovo odgovara na poslednje pitanje.", RefreshCw],
-  ["Tri tačke > Info", "Model, tokeni, krediti, šta je traženo na internetu i koliko je trajalo.", Ellipsis],
+  ["Tri tačke > Info", "Model, tokeni, krediti, šta je traženo na internetu i u obavezama, i koliko je trajalo.", Ellipsis],
   ["Izvori", "Strane iz kojih je odgovor. Vidi se samo kad ih ima.", Globe],
   ["Olovka", "Stoji ispod tvog poslednjeg pitanja: ispraviš ga i Rajka odgovara ponovo.", Pencil],
 ];
@@ -87,6 +87,7 @@ const AGENT: Row[] = [
 
 const PREFERENCES: Row[] = [
   ["Gde su", "Tri tačke u listi chatova, pa „Podešavanja“. Ti i drugi nalog imate svako svoja."],
+  ["Vidi obaveze i navike", "Kad uključiš, pitaj na primer „Šta mi kasni?“ ili „Koju naviku zapostavljam?“. Ispod odgovora piše šta je pogledala. U zajedničkom chatu vidi samo zajedničke obaveze, bez navika, a u inkognito chatu ništa."],
   ["Šta zna o meni", "Nekoliko rečenica koje Rajka ima u svakom chatu, da ih ne ponavljaš. Idu uz svako pitanje, pa ne upisuj ništa poverljivo."],
   ["Moja pravila", "Kako da odgovara, na primer „Uvek mi daj i cenu“."],
   ["Dužina odgovora", "Kratko, srednje ili detaljno. U pitanju uvek možeš da tražiš i drugačije."],
@@ -116,7 +117,7 @@ const GESTURES: Row[] = [
 ];
 
 const PRIVACY: Row[] = [
-  ["Ne vidi tvoje obaveze", "Za sada ne zna šta ti je u planu i navikama. Obaveze može samo da predloži, a upisuješ ih ti."],
+  ["Tvoje obaveze", "Vidi ih samo ako to uključiš u podešavanjima. Tada ono što pogleda ide NVIDIA-i, a uz GPT modele i OpenAI-ju. Ne može da ih menja, a upisuje samo predlog koji potvrdiš."],
   ["Ume da pogreši", "Važne brojeve, zdravlje, pravo i novac uvek proveri."],
   ["Nemotron i Qwen", "Razgovor i fajlovi idu NVIDIA-i, koja sme da ih koristi za svoje modele. Ne šalji lozinke ni poverljive podatke."],
   ["GPT modeli", "Razgovor i fajlovi idu OpenAI-ju, preko povezane ChatGPT pretplate."],

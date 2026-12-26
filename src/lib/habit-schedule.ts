@@ -1,4 +1,4 @@
-import { addDays, startOfWeek, weekday, type Day } from "./day";
+import { addDays, startOfWeek, weekday, type Day } from "./day.ts";
 import type { Habit, HabitInput } from "./types";
 
 /** Pola godine. */

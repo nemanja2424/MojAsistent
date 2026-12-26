@@ -5,6 +5,8 @@ export type ChatEvent =
   | { type: "start"; chatId: string; questionId: string }
   | { type: "thinking" }
   | { type: "searching" }
+  /** Gleda obaveze i navike. */
+  | { type: "looking" }
   | { type: "text"; text: string }
   /** Agent je završio korak. Stiže ceo pregled posla. */
   | { type: "task"; task: AgentTask }

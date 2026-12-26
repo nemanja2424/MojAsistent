@@ -3,12 +3,13 @@ import type { Day } from "./day";
 import { db } from "./db";
 import { plainText } from "./quick-entry";
 import { toConditions, type SearchFilters } from "./search";
+import { MAX_TASKS, type FoundTask, type Lookup, type OverviewRow } from "./planner-tools";
 import { ensureOccurrences } from "./series";
 import type { User } from "./session";
 import type { Item, Suggestion } from "./types";
 
 // U svakom upitu je $1 nalog koji gleda. Tuđa privatna oblast se ne otkriva ni na zajedničkoj stavci.
-const SELECT_ITEM = `
+const selectItem = (seesOwnArea: string) => `
   SELECT i.id, i.kind, i.title, i.note, i.status,
          a.id AS "areaId", a.name AS "areaName", i.due_date AS "dueDate",
          left(i.due_time::text, 5) AS "dueTime", left(i.end_time::text, 5) AS "endTime",
@@ -21,7 +22,8 @@ const SELECT_ITEM = `
   JOIN users o ON o.id = i.owner_id
   LEFT JOIN series s ON s.id = i.series_id
   LEFT JOIN users c ON c.id = i.closed_by
-  LEFT JOIN areas a ON a.id = i.area_id AND (a.owner_id IS NULL OR a.owner_id = $1)`;
+  LEFT JOIN areas a ON a.id = i.area_id AND (a.owner_id IS NULL OR ${seesOwnArea})`;
+const SELECT_ITEM = selectItem("a.owner_id = $1");
 const IS_VISIBLE = "(i.owner_id = $1 OR NOT i.is_private)";
 
 export async function getOpenItems(user: User): Promise<Item[]> {
@@ -132,6 +134,77 @@ export async function searchItems(
       wanted.areaId, wanted.withoutArea, wanted.isPrivate, wanted.ownerId, wanted.isRepeating, wanted.hasNote,
       wanted.withoutDate, wanted.from, wanted.to,
     ],
+  );
+  return rows;
+}
+
+// --- šta gleda Rajka ---
+
+type TaskScope = {
+  from: Day | null;
+  to: Day | null;
+  areaIds: string[] | null;
+  withoutArea: boolean;
+  /** Odgovor čitaju i drugi nalozi: bez privatnih stavki i imena privatnih oblasti. */
+  isShared: boolean;
+};
+
+/** $1 nalog, $2 samo zajedničko, $3 kraj dana, $4 oblasti, $5 bez oblasti */
+const SCOPE = `
+  (${selectItem("(a.owner_id = $1 AND NOT $2::boolean)")} WHERE ${IS_VISIBLE} AND NOT ($2::boolean AND i.is_private)) r
+  JOIN items d ON d.id = r.id
+  CROSS JOIN settings z
+  CROSS JOIN LATERAL (SELECT ${LOGICAL_DAY} AS planned,
+    ((d.done_at AT TIME ZONE z.timezone) - $3::time::interval)::date AS finished) t
+  WHERE ($4::bigint[] IS NULL OR r."areaId" = ANY ($4::bigint[])) AND (NOT $5::boolean OR r."areaId" IS NULL)`;
+const scopeValues = (user: User, { isShared, areaIds, withoutArea }: TaskScope) => [user.id, isShared, user.dayEndsAt, areaIds, withoutArea];
+
+/** Od termina iste stalne obaveze vraća se samo prvi, a `total` broji sve. */
+export async function findTasks(
+  user: User,
+  { query, date, status, from, to, ...scope }: TaskScope & Pick<Lookup, "date" | "status"> & { query: string },
+): Promise<{ tasks: FoundTask[]; total: number }> {
+  await ensureOccurrences();
+  const { rows } = await db().query<FoundTask & { total: number }>(
+    `WITH found AS (
+       SELECT r.*, t.planned AS day, t.finished AS "finishedOn", d.updated_at AS changed,
+              CASE WHEN r.status = 'open' AND r.series IS NOT NULL THEN 's' || (r.series->>'id') ELSE r.id::text END AS key
+       FROM ${SCOPE}
+         AND NOT EXISTS (SELECT 1 FROM unnest($6::text[]) AS word WHERE strpos(${PLAIN_TEXT}, word) = 0)
+         AND ($7::text = 'any' OR r.status = $7)
+         AND ($8::text <> 'undated' OR t.planned IS NULL)
+         AND ($9::date IS NULL OR CASE $8::text WHEN 'finished' THEN t.finished ELSE t.planned END >= $9)
+         AND ($10::date IS NULL OR CASE $8::text WHEN 'finished' THEN t.finished ELSE t.planned END <= $10)
+     ), numbered AS (
+       SELECT found.*, row_number() OVER (PARTITION BY key ORDER BY day, id) AS place,
+              (count(*) OVER (PARTITION BY key) - 1)::int AS more, (count(*) OVER ())::int AS total
+       FROM found
+     )
+     SELECT * FROM numbered WHERE place = 1
+     ORDER BY status <> 'open', CASE WHEN status = 'open' THEN day END NULLS LAST, coalesce("finishedOn", day) DESC NULLS LAST,
+              "dueTime" NULLS LAST, changed DESC, id
+     LIMIT ${MAX_TASKS}`,
+    [...scopeValues(user, { ...scope, from, to }), plainText(query).split(/\s+/).filter(Boolean), status, date, from, to],
+  );
+  return { tasks: rows, total: rows[0]?.total ?? 0 };
+}
+
+const MAX_GROUPS = 60;
+
+/** Završeno se broji na dan kad je završeno, a ostalo na dan za koji je planirano. */
+export async function countTasks(user: User, { from, to, ...scope }: TaskScope, group: Lookup["group"], today: Day): Promise<OverviewRow[]> {
+  await ensureOccurrences();
+  const { rows } = await db().query<OverviewRow>(
+    `SELECT CASE $6::text WHEN 'area' THEN c."areaName" WHEN 'day' THEN c.day::text
+              WHEN 'week' THEN date_trunc('week', c.day::timestamp)::date::text WHEN 'month' THEN to_char(c.day, 'YYYY-MM') END AS name,
+            (count(*) FILTER (WHERE c.status = 'done'))::int AS finished,
+            (count(*) FILTER (WHERE c.status = 'open'))::int AS open,
+            (count(*) FILTER (WHERE c.status = 'open' AND c.day < $7::date))::int AS late,
+            (count(*) FILTER (WHERE c.status = 'dropped'))::int AS dropped
+     FROM (SELECT r.status, r."areaName", CASE WHEN r.status = 'done' THEN t.finished ELSE t.planned END AS day FROM ${SCOPE}) c
+     WHERE ($8::date IS NULL OR c.day >= $8) AND ($9::date IS NULL OR c.day <= $9)
+     GROUP BY 1 ORDER BY 1 NULLS LAST LIMIT ${MAX_GROUPS}`,
+    [...scopeValues(user, { ...scope, from, to }), group, today, from, to],
   );
   return rows;
 }

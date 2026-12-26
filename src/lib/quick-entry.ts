@@ -1,9 +1,9 @@
 import {
   addDays, addMonths, calendarDate, endOfMonth, makeDay, startOfWeek, timeOrder, weekday,
   type Day, type Time,
-} from "./day";
-import { firstOccurrence, toRule, type RepeatChoice, type RepeatKind } from "./repeat";
-import { toLatin } from "./latin";
+} from "./day.ts";
+import { firstOccurrence, toRule, type RepeatChoice, type RepeatKind } from "./repeat.ts";
+import { toLatin } from "./latin.ts";
 import type { Area, ItemKind } from "./types";
 
 export type QuickEntryContext = {

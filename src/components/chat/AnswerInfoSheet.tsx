@@ -1,7 +1,7 @@
 "use client";
 
-import { formatDuration, type AnswerInfo } from "@/lib/answer-info";
-import { describeEffort } from "@/lib/chat-models";
+import { formatDuration, type AnswerInfo, type PlannerLog } from "@/lib/answer-info";
+import { describeEffort, MAIN_MODEL } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
 import type { ChatMessage } from "@/lib/types";
 import { withoutVisuals } from "@/lib/visuals";
@@ -29,6 +29,37 @@ function Group({ title, rows, children }: { title: string; rows: Row[]; children
       </dl>
       {children}
     </section>
+  );
+}
+
+/** Svaki pogled u obaveze: šta je model popunio, kako je to shvaćeno i koliko je nađeno. */
+function PlannerCalls({ planner, model }: { planner: PlannerLog | null; model: string }) {
+  if (!planner) return <Group title="Obaveze i navike" rows={[["Pristup", "Nije bio uključen"]]} />;
+  const { isShared, isDirect, isBroken, calls } = planner;
+  return (
+    <Group
+      title="Obaveze i navike"
+      rows={[
+        ["Pristup", isShared ? "Samo zajedničke" : "Sve tvoje i zajedničke"],
+        ["Šta se traži bira", isDirect ? model : model.startsWith("GPT") ? `${model}, pre odgovora` : `${MAIN_MODEL.label}, pre odgovora`],
+        ["Traženo", calls.length > 0 ? calls.length : isBroken ? "Izbor nije uspeo" : "Nije bilo potrebno"],
+      ]}
+    >
+      {calls.length > 0 && (
+        <ol className={styles.plannerCalls}>
+          {calls.map(({ round, asked, name, ignored, found, problem, ms }, index) => (
+            <li key={index}>
+              <strong>{name || "Neispravan zahtev"}</strong>
+              <code>{asked}</code>
+              {ignored.length > 0 && <span>Izostavljeno, jer nije u pitanju: {ignored.join(", ")}</span>}
+              <span>
+                {problem || `Nađeno: ${formatCount(found ?? 0)}`} · krug {round} · {ms} ms
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Group>
   );
 }
 
@@ -60,7 +91,7 @@ function Usage({ info, sources }: { info: AnswerInfo; sources: number }) {
           ]}
         >
           <p className={styles.hint}>
-            Poslato su uputstva, razgovor, prilozi i nađene strane. Ime chata i sažimanje razgovora se ovde ne broje.
+            Poslato su uputstva, razgovor, prilozi, nađene strane i pogledane obaveze. Ime chata i sažimanje razgovora se ovde ne broje.
           </p>
         </Group>
       ) : (
@@ -68,6 +99,7 @@ function Usage({ info, sources }: { info: AnswerInfo; sources: number }) {
           <p className={styles.hint}>Potrošnja nije poznata, jer servis nije stigao da je javi.</p>
         </Group>
       )}
+      {info.planner !== undefined && <PlannerCalls planner={info.planner} model={info.model} />}
       {info.web !== "off" && (
         <Group
           title="Internet"

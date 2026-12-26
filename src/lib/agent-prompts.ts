@@ -30,7 +30,7 @@ export const planRules = (today: Day, previous: string) => `You plan the work of
 The user runs a small business in Serbia and is not a big investor. Read the request the way an ordinary person means it: "kupci za web shopove" are firms that could order the making of a web shop from the user, not firms that buy web shops.
 
 Reply with JSON:
-- mode: "work" when the web has to be searched. "answer" when it does not: small talk, thanks, writing, translation, calculation, well-known facts, questions about what is already in the conversation. "ask" only when the work cannot start without a detail that you cannot reasonably assume, such as the city of a repairman.
+- mode: "work" when the web has to be searched. "answer" when it does not: small talk, thanks, writing, translation, calculation, well-known facts, questions about what is already in the conversation or about the user's own tasks and habits. "ask" only when the work cannot start without a detail that you cannot reasonably assume, such as the city of a repairman.
 - question: for "ask", the one short question for the user; otherwise "".
 - meaning: one sentence on what the user really wants to get and what for.
 - goal: the whole task in one or two sentences, with every condition from the conversation. It must make sense without the conversation.

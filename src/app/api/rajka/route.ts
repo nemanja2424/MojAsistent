@@ -11,6 +11,7 @@ import {
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
+import { openPlanner } from "@/lib/planner";
 import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "@/lib/rajka";
 import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
@@ -107,6 +108,8 @@ export async function POST(request: Request) {
   // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi.
   if (question.mode !== "send" && web !== "agent") await deleteTask(started.questionId);
 
+  const planner = settings.seesPlanner && !started.isIncognito ? await openPlanner(user, today, !started.isPrivate) : null;
+
   const encoder = new TextEncoder();
   let isGone = false;
   const body = new ReadableStream<Uint8Array>({
@@ -116,7 +119,7 @@ export async function POST(request: Request) {
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
       const { about, rules, answerLength, showPlan } = settings;
-      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, send).finally(() => {
+      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, planner, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -166,7 +169,7 @@ async function answer(
           ? runAgent({ ...talk, questionId, settings: options, ...task }, onTask, controller.signal)
           : streamAnswer({ ...talk, ...options }, controller.signal);
       for await (const part of parts) {
-        if (part.type === "thinking" || part.type === "searching") send({ type: part.type });
+        if (part.type === "thinking" || part.type === "searching" || part.type === "looking") send({ type: part.type });
         else if (part.type === "sources") sources = toSources([...sources, ...part.sources], agent.task ? AGENT_SOURCES : undefined);
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;

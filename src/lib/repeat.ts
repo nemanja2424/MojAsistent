@@ -1,4 +1,4 @@
-import { addDays, endOfMonth, formatShortDay, weekday, type Day } from "./day";
+import { addDays, endOfMonth, formatShortDay, weekday, type Day } from "./day.ts";
 
 /** Pravilo kako stoji u bazi. */
 export type RepeatRule = {

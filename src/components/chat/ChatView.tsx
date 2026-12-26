@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, Bookmark, ChevronDown, FileText, Film, HatGlasses, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
+import { ArrowDown, Bookmark, ChevronDown, FileText, Film, HatGlasses, ListChecks, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -62,7 +62,7 @@ type Live = {
   replacedId: string | null;
   text: string;
   /** Šta radi dok ne piše. */
-  status: "thinking" | "searching" | null;
+  status: "thinking" | "searching" | "looking" | null;
   /** Šta piše dok koristi internet. */
   searching: string;
   /** Šta piše dok se čeka prva reč. */
@@ -315,7 +315,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             const isStillHere = !new URLSearchParams(window.location.search).has("chat");
             if (!isStillHere && chatId === null && isNewIncognito) incognito.discard();
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
-          } else if (event.type === "thinking" || event.type === "searching") update({ status: event.type });
+          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking") update({ status: event.type });
           else if (event.type === "task") update({ task: event.task, status: null });
           else if (event.type === "paused") {
             isFinished = true;
@@ -489,6 +489,15 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                 <article className={styles.answer} aria-label="Rajka">
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
+                  {message.info?.looks && message.info.looks.length > 0 && (
+                    <p className={styles.looks}>
+                      <ListChecks size={16} aria-hidden="true" />
+                      <span>
+                        <span className={ui.srOnly}>Rajka je pogledala: </span>
+                        {message.info.looks.join(" · ")}
+                      </span>
+                    </p>
+                  )}
                   <div className={styles.actions}>
                     <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
                     <button
@@ -547,10 +556,10 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               {active.task && <AgentCard task={active.task} isRunning onAction={null} cap={taskCap} />}
               <article className={styles.answer} aria-label="Rajka" aria-busy="true" hidden={active.task !== null && !active.text}>
                 {active.text && <Answer text={active.text} isLive />}
-                {(!active.text || active.status === "searching") && (
+                {(!active.text || active.status === "searching" || active.status === "looking") && (
                   <Writing
                     label={
-                      active.status === "searching" ? active.searching : active.status ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
+                      active.status === "searching" ? active.searching : active.status === "looking" ? "Gledam obaveze…" : active.status ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
                     }
                   />
                 )}
@@ -591,7 +600,6 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             <p>Briše se kad otvoriš drugi chat.</p>
             <button type="button" className={ui.chip} disabled={isStopping} onClick={() => keep(chat.id)}>
               <Bookmark size={18} aria-hidden="true" />
-              Sačuvaj chat
             </button>
           </div>
         )}

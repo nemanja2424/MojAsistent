@@ -24,6 +24,8 @@ export type RajkaSettings = ModelChoice &
     taskCredits: number;
     /** Da li plan prvo pokaže, ili odmah kreće. */
     showPlan: boolean;
+    /** Da li sme da pogleda obaveze i navike. */
+    seesPlanner: boolean;
   };
 export type Personal = Pick<RajkaSettings, "about" | "rules" | "answerLength">;
 
@@ -32,7 +34,7 @@ export const MAX_RULES = 1000;
 
 export const DEFAULT_SETTINGS: RajkaSettings = {
   model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false,
-  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true,
+  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false,
 };
 
 const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined);
@@ -53,6 +55,7 @@ const READERS: { [Key in keyof RajkaSettings]: (value: unknown) => RajkaSettings
   isPrivate: flag,
   taskCredits: oneOf(AGENT_CAPS),
   showPlan: flag,
+  seesPlanner: flag,
 };
 
 const isKey = (key: string): key is keyof RajkaSettings => Object.hasOwn(READERS, key);

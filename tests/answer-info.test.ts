@@ -10,8 +10,10 @@ test("potrošnja je zbir svih poziva, a isti upit i ključ stoje jednom", () => 
   log.credits += 2;
   log.keys.push("prvi", "prvi");
   log.lookups.push("kurs evra", " kurs evra", "");
+  const call = { round: 1, asked: "habits()", name: "Navike", ignored: [], found: 2, problem: "", ms: 3 };
+  log.planner = { isShared: false, isDirect: true, isBroken: false, calls: [call, call, { ...call, name: "", found: null }] };
   assert.deepEqual(summarizeLog(log), {
-    input: 1100, output: 210, reasoning: 50, cached: 400, calls: 2, credits: 2, keys: ["prvi"], lookups: ["kurs evra"],
+    input: 1100, output: 210, reasoning: 50, cached: 400, calls: 2, credits: 2, keys: ["prvi"], lookups: ["kurs evra"], looks: ["Navike"], planner: log.planner,
   });
 });
 

@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { MODELS, type ChatModel } from "./chat-models";
 import { MEDIA_LIMITS } from "./chat-memory";
-import { RajkaError } from "./rajka-error";
+import { RajkaError, ToolsError } from "./rajka-error";
 
 // Prijava po uputstvu https://developers.openai.com/siwc/token-sharing-open-source
 
@@ -349,8 +349,8 @@ export async function askChatGpt(model: ChatModel, body: Record<string, unknown>
   try {
     code = JSON.parse(reason).error?.code ?? "";
   } catch {} // greška ne mora da bude JSON
-  if (body.tools && response.status === 400 && (code === "subscription_sharing_unsupported_capability" || /web_search|tools/.test(reason))) {
-    throw new RajkaError(`OpenAI ne dozvoljava pretragu interneta za ${model.label} preko ove pretplate. Isključi globus ili izaberi drugi model.`);
+  if (body.tools && response.status === 400 && (code === "subscription_sharing_unsupported_capability" || /web_search|tools|namespace|include/.test(reason))) {
+    throw new ToolsError(`OpenAI ne dozvoljava pretragu interneta za ${model.label} preko ove pretplate. Isključi globus ili izaberi drugi model.`);
   }
   throw toChatGptError(model, response.status, code);
 }

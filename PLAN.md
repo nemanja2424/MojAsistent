@@ -66,7 +66,8 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Početne navike: trening, čitanje, sređivanje kuće. Učestalost se bira pri dodavanju.
 
 ### Rajka
-- AI chat koji za sada samo odgovara na pitanja. Ne vidi obaveze.
+- AI chat. Obaveze i navike vidi samo kad se to uključi u podešavanjima, i ne može da ih menja.
+- Obaveze i navike gleda preko tri alata (`src/lib/planner-tools.ts`): spisak obaveza sa filterima i rečima, brojevi po periodu, i navike. Model popuni obrazac, a aplikacija ga proveri i pročita bazu; najviše 50 obaveza odjednom, a brojanje radi baza. Može da traži više puta za jedan odgovor. GPT modeli alate pozivaju sami, a za Nemotron i Qwen Nemotron pre odgovora bira šta treba, što je jedan kratak poziv više uz svako pitanje. Ispod odgovora piše šta je gledano, a u Info je svaki poziv alata: polja kako ih je model popunio, šta je aplikacija izostavila, koliko je nađeno i koliko je trajalo. Kad bira Nemotron, oblast koju korisnik nije pomenuo se ne uzima kao filter, jer je tako umeo da sakrije obaveze. Ko pita određuje prijava: tuđe privatno se ne vidi nikad, u zajedničkom chatu ni sopstveno privatno ni navike, a u inkognito chatu ništa.
 - Odgovara na jeziku poslednje poruke, srpskom ili engleskom. Na srpskom latinicom, na „ti“, kratko; kaže kad nešto ne zna.
 - Gore levo je ime chata, a gore desno „Novi chat“ i lista svih chatova: pretraga po imenu, zakačeni na vrhu, grupe po datumu.
 - Ime daje AI kad prepozna temu. Upisano ime AI više ne menja.
@@ -87,7 +88,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Navigacija se skriva samo dok je otvorena tastatura.
 - Agent (`Docs/agent.md`): opcija „Rajka istražuje“ u meniju globusa, samo za Nemotron i Qwen. Sam pravi plan, traži, ulazi u svaku stavku i piše rezultat, u granici kredita sa klizača. Karticu plana svako može da ukine u podešavanjima. Oba Tavily izveštaja ostaju dok se agent ne pokaže boljim.
 - Pomoć (`/agent/pomoc`) otvara se iz liste chatova, sa tri tačke iznad dugmeta „Chat“. Kad Rajka dobije novu mogućnost, dopuni i nju.
-- Kasnije: čitanje i dodavanje obaveza (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi).
+- Kasnije: da Rajka sama upisuje šta zna o korisniku (a pravila samo kad joj se kaže), pa dodavanje i menjanje obaveza i navika (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi).
 
 ### Brzi unos (+)
 - Jedno polje. Primeri: `zubar 14.2. u 15h`, `sutra pozovi Marka`, `za 2 dana predaja projekta`, `odluka: pravila giveawaya`.
