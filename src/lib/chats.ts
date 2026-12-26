@@ -6,6 +6,7 @@ import type { Attachment } from "./chat-upload";
 import { db } from "./db";
 import { summarize, type Turn, type TurnFile } from "./rajka";
 import type { User } from "./session";
+import type { Source } from "./sources";
 import type { Chat, ChatMemory, ChatMessage } from "./types";
 
 // U svakom upitu je $1 nalog koji gleda. Zajednički chat svi čitaju i u njemu pišu, a menja ga samo vlasnik.
@@ -29,7 +30,7 @@ export async function getChats(user: User): Promise<Chat[]> {
 
 export async function getMessages(user: User, chatId: string): Promise<ChatMessage[]> {
   const { rows } = await db().query<ChatMessage>(
-    `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial",
+    `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.sources,
             coalesce((SELECT json_agg(json_build_object('id', f.id::text, 'name', f.name, 'kind', f.kind) ORDER BY f.id)
                       FROM chat_files f WHERE f.message_id = m.id), '[]') AS files
      FROM chat_messages m JOIN chats c ON c.id = m.chat_id LEFT JOIN users a ON a.id = m.author_id
@@ -237,15 +238,15 @@ export const startAnswer = (user: User, { chatId, mode, text, files, choice }: Q
 export const finishAnswer = (
   chatId: string,
   questionId: string,
-  { text, isPartial, tokens }: { text: string; isPartial: boolean; tokens: number },
+  { text, isPartial, tokens, sources }: { text: string; isPartial: boolean; tokens: number; sources: Source[] },
 ): Promise<string | null> =>
   transaction(async (client) => {
     const { rowCount } = await client.query("UPDATE chats SET busy_until = NULL, updated_at = now() WHERE id = $1", [chatId]);
     if (!rowCount || !text) return null;
     await client.query("DELETE FROM chat_messages WHERE chat_id = $1 AND id > $2", [chatId, questionId]);
     const { rows } = await client.query<{ id: string }>(
-      "INSERT INTO chat_messages (chat_id, role, content, is_partial) VALUES ($1, 'assistant', $2, $3) RETURNING id",
-      [chatId, text, isPartial],
+      "INSERT INTO chat_messages (chat_id, role, content, is_partial, sources) VALUES ($1, 'assistant', $2, $3, $4) RETURNING id",
+      [chatId, text, isPartial, JSON.stringify(sources)],
     );
     if (tokens > 0) await client.query("UPDATE chats SET context_tokens = $2 WHERE id = $1", [chatId, tokens]);
     return rows[0].id;

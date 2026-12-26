@@ -2,6 +2,7 @@
 export type ChatEvent =
   | { type: "start"; chatId: string; questionId: string }
   | { type: "thinking" }
+  | { type: "searching" }
   | { type: "text"; text: string }
   | { type: "done"; answerId: string; isPartial: boolean }
   /** AI je dao ime chatu ili sažeo stariji deo. Stiže posle „done“. */

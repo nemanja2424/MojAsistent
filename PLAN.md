@@ -66,14 +66,15 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Početne navike: trening, čitanje, sređivanje kuće. Učestalost se bira pri dodavanju.
 
 ### Rajka
-- AI chat koji za sada samo odgovara na pitanja. Ne vidi obaveze i nema internet.
+- AI chat koji za sada samo odgovara na pitanja. Ne vidi obaveze.
 - Odgovara na jeziku poslednje poruke, srpskom ili engleskom. Na srpskom latinicom, na „ti“, kratko; kaže kad nešto ne zna.
 - Gore levo je ime chata, a gore desno „Novi chat“ i lista svih chatova: pretraga po imenu, zakačeni na vrhu, grupe po datumu.
 - Ime daje AI kad prepozna temu. Upisano ime AI više ne menja.
 - Odgovor se ispisuje dok nastaje i može da se zaustavi. Čuva se i kad se telefon zaključa ili se otvori druga strana.
 - Zvučnik ispod odgovora čita ga naglas, istim glasom i iz istog brojača kao ekran Danas; engleski odgovor čita engleski glas. Kod se preskače.
 - Kopiranje svoje poruke, odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
-- Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine), ikonica grafikona, krug popunjenosti konteksta i izbor modela.
+- Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine), ikonica grafikona, globus i izbor modela. Krug popunjenosti konteksta je gore, pored „Novi chat“.
+- Pretraga interneta (globus, osnovno isključen, pamti se na uređaju): za sada samo sa ChatGPT modelima, preko OpenAI-jeve pretrage iz pretplate. Rajka sama odlučuje da li pitanje traži pretragu, a izvori stoje ispod odgovora. Pročitane strane ne ostaju u kontekstu. Za Nemotron i Qwen sledi Tavily, uz besplatnih 1.000 pretraga mesečno.
 - Prikazi u odgovoru: kad je ikonica grafikona uključena, uz pitanje ide i uputstvo za crtanje, pa svaki model može da crta. Osnovno je isključena, zbog uštede tokena, i pamti se na uređaju. Grafikoni: stubičasti (i grupisani), horizontalni, linijski (i višelinijski), kružni, radarski, toplotna mapa, levak. Paneli: KPI, ciljevi, Kanban/CRM tabla, vremenska linija, Gantt, SWOT, Eisenhower, Business Model Canvas. Dijagrami: tok i šema sa grupama, mapa uma, sequence, ER.
 - Neispravan prikaz model jednom ispravlja; ako ne uspe, vide se podaci iz njega. Dijagram se otvara preko celog ekrana, a grafikon može da se vidi i kao tabela.
 - Modeli: Nemotron (Nemotron 3.5 Super VL, osnovni) i Qwen (Qwen4 35B, uz napomenu da možda neće raditi). Kad vlasnik poveže ChatGPT, ispod njih su i modeli iz njegove pretplate, za oba naloga. NVIDIA modelima se razmišljanje uključuje ili isključuje, a svaki ChatGPT model ima svoje nivoe. Model i razmišljanje pamti svaki chat za sebe, na svim uređajima i za oba naloga; nov chat kreće od poslednjeg izbora za nov chat na tom uređaju. Model ima 30 sekundi da počne da odgovara, a uz priloženu sliku, PDF ili video 120. Imena chatova uvek daje Nemotron.
@@ -81,7 +82,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Granicu konteksta ima svaki model svoju: Nemotron i Qwen 80.000 tokena, a ChatGPT modeli 120.000–250.000. Na 80% se u pozadini sažme stariji deo; posle ChatGPT modela to radi GPT-6.1 Terra, inače Nemotron. Sve poruke ostaju vidljive, a sažetak se otvara iz kruga i može da se ispravi.
 - Nov chat je privatan. Kad vlasnik isključi privatnost, drugi nalog vidi ceo razgovor i piše u njemu, a uz pitanja stoji ko ih je poslao. Ime, kačenje, privatnost i brisanje su samo za vlasnika.
 - Navigacija se skriva samo dok je otvorena tastatura.
-- Kasnije: čitanje i dodavanje obaveza (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi), pretraga interneta.
+- Kasnije: čitanje i dodavanje obaveza (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi).
 
 ### Brzi unos (+)
 - Jedno polje. Primeri: `zubar 14.2. u 15h`, `sutra pozovi Marka`, `za 2 dana predaja projekta`, `odluka: pravila giveawaya`.

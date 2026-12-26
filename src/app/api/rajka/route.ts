@@ -11,6 +11,7 @@ import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, typ
 import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
 import { getToday } from "@/lib/settings";
+import { cleanLinks, toSources, type Source } from "@/lib/sources";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
 
 /** Chat ostaje zauzet malo duže od najdužeg odgovora i ispravke prikaza, za slučaj da se server ugasi usred njega. */
@@ -18,7 +19,7 @@ const busySeconds = (model: ChatModel) => (answerTimeout(model) + FIX_TIMEOUT) /
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-type Asked = Omit<Question, "files" | "choice"> & { modelId: unknown; think: boolean; effort: unknown; visuals: boolean };
+type Asked = Omit<Question, "files" | "choice"> & { modelId: unknown; think: boolean; effort: unknown; visuals: boolean; web: boolean };
 
 function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   let body: unknown;
@@ -28,7 +29,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think, effort, visuals } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort, visuals, web } = body as Record<string, unknown>;
   if (mode !== "send" && mode !== "retry" && mode !== "edit") return null;
   if (chatId !== null && !isId(chatId)) return null;
   if (chatId === null && mode !== "send") return null;
@@ -36,7 +37,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   if (question.length > MAX_MESSAGE) return null;
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
-  return { chatId, mode, text: question, modelId: model, think: think === true, effort, visuals: visuals === true };
+  return { chatId, mode, text: question, modelId: model, think: think === true, effort, visuals: visuals === true, web: web === true };
 }
 
 /** Prima pitanje i fajlove (FormData: `question` je JSON, a `files` prilozi) i šalje odgovor dok nastaje, red po red u JSON-u (`ChatEvent`). */
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
 
   const today = await getToday(user);
   const { think, visuals } = question;
+  const web = question.web && model.provider === "chatgpt"; // za sada samo oni umeju da pretražuju
   const effort = findEffort(model, question.effort);
   let started: Started;
   try {
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, { model, think, effort, visuals }, send).finally(() => {
+      void answer(started, today, { model, think, effort, visuals, web }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -112,12 +114,14 @@ async function answer(
   let text = "";
   let isPartial = false;
   let tokens = 0;
+  let sources: Source[] = [];
   let problem = "Zaustavljeno pre odgovora.";
   try {
     send({ type: "start", chatId, questionId });
     try {
       for await (const part of streamAnswer({ turns, chatId, summary, today, ...options }, controller.signal)) {
-        if (part.type === "thinking") send({ type: "thinking" });
+        if (part.type === "thinking" || part.type === "searching") send({ type: part.type });
+        else if (part.type === "sources") sources = toSources([...sources, ...part.sources]);
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;
         else {
@@ -133,7 +137,7 @@ async function answer(
     }
     runningAnswers.delete(chatId);
 
-    const answerId = await finishAnswer(chatId, questionId, { text: text.trim(), isPartial, tokens });
+    const answerId = await finishAnswer(chatId, questionId, { text: cleanLinks(text.trim()), isPartial, tokens, sources });
     if (!answerId) {
       send({ type: "error", message: text.trim() ? "Ovaj chat više nije dostupan." : problem });
       return;

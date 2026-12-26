@@ -13,7 +13,27 @@ import ui from "../ui.module.css";
 import styles from "./chat.module.css";
 import { Markdown } from "./Markdown";
 
-export const contextPercent = (tokens: number, { contextLimit }: ChatModel) => Math.min(100, Math.round((tokens / contextLimit) * 100));
+const contextPercent = (tokens: number, { contextLimit }: ChatModel) => Math.min(100, Math.round((tokens / contextLimit) * 100));
+
+/** Krug koji pokazuje popunjenost i otvara prozor sa detaljima. */
+export function ContextButton({ tokens, model, onClick }: { tokens: number; model: ChatModel; onClick: () => void }) {
+  const percent = contextPercent(tokens, model);
+  return (
+    <button
+      type="button"
+      className={ui.iconButton}
+      aria-haspopup="dialog"
+      aria-label={`Kontekst, popunjeno ${percent}%`}
+      title={`Kontekst: popunjeno ${percent}%`}
+      onClick={onClick}
+    >
+      <svg className={styles.ring} viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        {percent > 0 && <circle cx="12" cy="12" r="9" pathLength={100} strokeDasharray={`${percent} 100`} />}
+      </svg>
+    </button>
+  );
+}
 
 function describe(tokens: number, { contextLimit }: ChatModel): string {
   if (tokens >= contextLimit) {

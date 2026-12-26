@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
@@ -9,7 +9,6 @@ import { MAX_MESSAGE } from "@/lib/validation";
 import ui from "../ui.module.css";
 import type { Draft } from "./attachments";
 import styles from "./chat.module.css";
-import { contextPercent } from "./ContextSheet";
 
 type Props = {
   ref: React.Ref<HTMLTextAreaElement>;
@@ -28,8 +27,9 @@ type Props = {
   /** Uz pitanje ide i uputstvo za crtanje. */
   visuals: boolean;
   onVisuals: (visuals: boolean) => void;
-  tokens: number;
-  onContext: () => void;
+  /** Uz pitanje ide i dozvola za pretragu interneta. */
+  web: boolean;
+  onWeb: (web: boolean) => void;
   model: ChatModel;
   onModel: () => void;
   isBusy: boolean;
@@ -42,11 +42,10 @@ type Props = {
 };
 
 export function Composer(props: Props) {
-  const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, tokens, onContext } = props;
+  const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb } = props;
   const { effort, onEffort, visuals, onVisuals, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const isEditing = onCancelEdit !== null;
-  const percent = contextPercent(tokens, model);
   const isTooLong = text.trim().length > MAX_MESSAGE;
   const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
   const unseen = isEditing
@@ -202,19 +201,18 @@ export function Composer(props: Props) {
           >
             <ChartColumn size={20} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            className={styles.tool}
-            aria-haspopup="dialog"
-            aria-label={`Kontekst, popunjeno ${percent}%`}
-            title={`Kontekst: popunjeno ${percent}%`}
-            onClick={onContext}
-          >
-            <svg className={styles.ring} viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              {percent > 0 && <circle cx="12" cy="12" r="9" pathLength={100} strokeDasharray={`${percent} 100`} />}
-            </svg>
-          </button>
+          {model.provider === "chatgpt" && (
+            <button
+              type="button"
+              className={styles.tool}
+              aria-pressed={web}
+              aria-label="Pretraga interneta"
+              title={web ? "Rajka sme da pretražuje internet" : "Uključi pretragu interneta"}
+              onClick={() => onWeb(!web)}
+            >
+              <Globe size={20} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className={styles.modelButton}

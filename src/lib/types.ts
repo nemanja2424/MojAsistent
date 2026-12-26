@@ -1,5 +1,6 @@
 import type { Day, Time } from "./day";
 import type { RepeatRule } from "./repeat";
+import type { Source } from "./sources";
 
 export type Area = {
   id: string;
@@ -105,6 +106,8 @@ export type ChatMessage = {
   /** Odgovor je zaustavljen ili prekinut. */
   isPartial: boolean;
   files: ChatFile[];
+  /** Strane sa interneta iz kojih je odgovor. */
+  sources: Source[];
 };
 
 /** Čuva se samo ono što se šalje modelu: umanjena slika ili video, strane PDF-a, ili tekst. */

@@ -9,6 +9,7 @@ import { useAction } from "../AppProvider";
 const MODEL_KEY = "rajka-model";
 const EFFORT_KEY = "rajka-razmisljanje:";
 const VISUALS_KEY = "rajka-prikazi";
+const WEB_KEY = "rajka-internet";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
@@ -62,8 +63,13 @@ export function useChatModel(chat: Chat | null, chatGptModels: ChatModel[]) {
   };
 }
 
-/** Da li Rajka sme da crta. Osnovno je isključeno, jer uputstvo za crtanje troši tokene uz svako pitanje. */
-export function useVisuals(): [boolean, (isOn: boolean) => void] {
-  const [value, store] = useStored(VISUALS_KEY);
+function useStoredFlag(key: string): [boolean, (isOn: boolean) => void] {
+  const [value, store] = useStored(key);
   return [value === "da", (isOn) => store(isOn ? "da" : "ne")];
 }
+
+// Osnovno je isključeno, jer uputstva za crtanje i pretragu troše tokene uz svako pitanje.
+/** Da li Rajka sme da crta. */
+export const useVisuals = () => useStoredFlag(VISUALS_KEY);
+/** Da li Rajka sme da pretražuje internet. */
+export const useWeb = () => useStoredFlag(WEB_KEY);

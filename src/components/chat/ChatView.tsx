@@ -9,6 +9,7 @@ import { MAX_FILES } from "@/lib/chat-files";
 import { findEffort, MAIN_MODEL } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
+import { listSources } from "@/lib/sources";
 import { readAnswer } from "@/lib/speech";
 import type { Chat, ChatMemory, ChatMessage } from "@/lib/types";
 import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
@@ -19,11 +20,12 @@ import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments"
 import { ChatList } from "./ChatList";
 import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
-import { ContextSheet } from "./ContextSheet";
+import { ContextButton, ContextSheet } from "./ContextSheet";
 import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
-import { useChatModel, useVisuals } from "./useChatModel";
+import { Sources } from "./Sources";
+import { useChatModel, useVisuals, useWeb } from "./useChatModel";
 import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
@@ -50,10 +52,13 @@ type Live = {
   /** Raniji odgovor na isto pitanje. */
   replacedId: string | null;
   text: string;
-  isThinking: boolean;
+  /** Šta radi dok ne piše. */
+  status: "thinking" | "searching" | null;
   /** Šta piše dok se čeka prva reč. */
   waiting: string;
 };
+
+const STATUS = { thinking: "Razmišlja…", searching: "Pretražujem internet…" };
 
 /** Posle neuspeha je pitanje ili sačuvano, ili vraćeno u polje. */
 type Problem = { chatId: string | null; message: string; isSaved: boolean };
@@ -145,6 +150,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
   const [preparing, setPreparing] = useState(0);
   const { model, chooseModel, effort, chooseEffort, think, chooseThink } = useChatModel(chat, chatGpt.models);
   const [visuals, setVisuals] = useVisuals();
+  const [web, setWeb] = useWeb();
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
@@ -236,7 +242,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
       question: mode === "retry" ? toQuestion(target!) : ownQuestion,
       replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
-      text: "", isThinking: false, waiting: asked.warning ? `Čekam da se ${asked.label} javi…` : "",
+      text: "", status: null, waiting: asked.warning ? `Čekam da se ${asked.label} javi…` : "",
     });
     toBottom();
 
@@ -250,7 +256,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -271,7 +277,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             // Ako je u međuvremenu otvoren drugi chat, ostaje on.
             const isStillHere = !new URLSearchParams(window.location.search).has("chat");
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
-          } else if (event.type === "thinking") update({ isThinking: true });
+          } else if (event.type === "thinking" || event.type === "searching") update({ status: event.type });
           else if (event.type === "text") {
             answer += event.text;
             hasText = true;
@@ -284,7 +290,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             startTransition(() => router.refresh());
           }
         }
-        if (hasText) update({ text: answer, isThinking: false });
+        if (hasText) update({ text: answer, status: null });
       }
       if (!isFinished) giveUp(null);
     } catch {
@@ -344,6 +350,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
                 : `Rajka, AI · ${isOwner ? `vidi i ${others.join(", ")}` : `deli ${chat.ownerName}`}`}
           </p>
         </div>
+        <ContextButton tokens={memory?.tokens ?? 0} model={model} onClick={() => setIsContextOpen(true)} />
         <Link href="/agent" className={ui.iconButton} aria-label="Novi chat" title="Novi chat" onClick={startNew}>
           <SquarePen size={22} aria-hidden="true" />
         </Link>
@@ -410,9 +417,10 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
               ) : (
                 <article className={styles.answer} aria-label="Rajka">
                   <Answer text={message.content} />
+                  <Sources sources={message.sources} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <div className={styles.actions}>
-                    <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content)} />
+                    <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
                     <button
                       type="button"
                       className={ui.iconButton}
@@ -454,10 +462,11 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             <>
               <Question question={active.question} showAuthor={showAuthors} userId={user.id} />
               <article className={styles.answer} aria-label="Rajka" aria-busy="true">
-                {active.text ? <Answer text={active.text} isLive /> : (
+                {active.text && <Answer text={active.text} isLive />}
+                {(!active.text || active.status === "searching") && (
                   <Writing
                     label={
-                      active.isThinking ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
+                      active.status ? STATUS[active.status] : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
                     }
                   />
                 )}
@@ -509,8 +518,8 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
               setFiles((current) => current.filter(({ key }) => key !== file.key));
             }}
             isPreparing={preparing > 0}
-            tokens={memory?.tokens ?? 0}
-            onContext={() => setIsContextOpen(true)}
+            web={web}
+            onWeb={setWeb}
             model={model}
             onModel={() => setIsModelOpen(true)}
             think={think}

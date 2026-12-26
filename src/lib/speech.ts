@@ -199,6 +199,8 @@ function plainAnswer(markdown: string, isEnglish: boolean): string {
       if (isEnglish) return isVisual ? "The chart is in the message.\n" : "The code is in the message.\n";
       return isVisual ? "Prikaz je u poruci.\n" : "Kod je u poruci.\n";
     })
+    // Oznaka izvora posle tvrdnje: ([nbs.rs](https://...))
+    .replace(/ ?\((?:\[[^\]]+\]\([^)]*\)[,; ]*)+\)/g, "")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "link")
