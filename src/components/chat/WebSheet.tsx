@@ -1,15 +1,19 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { formatCount } from "@/lib/format";
 import { capAfter, type ChatOptions, type RajkaSettings } from "@/lib/rajka-settings";
 import type { SearchUsage } from "@/lib/tavily";
-import { capsFor, describeSpending, leastCredits, WEB_CHOICES } from "@/lib/web-modes";
+import { capsFor, describeSpending, findWebChoice, leastCredits, WEB_CHOICES, type WebChoice } from "@/lib/web-modes";
 import { Sheet } from "../Sheet";
 import styles from "./chat.module.css";
 
-/** Kako NVIDIA modeli koriste internet. ChatGPT modeli imaju svoju pretragu, pa za njih globus samo uključuje i isključuje. Izbor se čuva tek kad se prozor zatvori. */
+/** Stoje odmah na vrhu, a ostale su skupljene. */
+const isMain = ({ id }: Pick<WebChoice, "id">) => id === "off" || id === "agent";
+const OTHERS = WEB_CHOICES.filter((choice) => !isMain(choice));
+
+/** Kako NVIDIA modeli koriste internet. ChatGPT modeli imaju svoju pretragu, pa za njih globus samo uključuje i isključuje. Izbor ne zatvara prozor, da može da se namesti i granica, a čuva se tek kad se prozor zatvori. */
 export function WebSheet({
   web,
   creditCap,
@@ -25,8 +29,9 @@ export function WebSheet({
   onClose: () => void;
 } & Pick<ChatOptions, "web" | "creditCap">) {
   const [{ web: current, creditCap: cap }, setDraft] = useState({ web, creditCap });
-  const finish = (next = { web: current, creditCap: cap }) => {
-    if (next.web !== web || next.creditCap !== creditCap) onChoose(next);
+  const [startsOpen] = useState(!isMain({ id: web }));
+  const finish = () => {
+    if (current !== web || cap !== creditCap) onChoose({ web: current, creditCap: cap });
     onClose();
   };
   // Pitanje koristi samo jedan ključ, pa opcija mora da stane u onaj sa najviše kredita.
@@ -34,29 +39,29 @@ export function WebSheet({
   const left = free && free.reduce((sum, credits) => sum + credits, 0);
   const caps = capsFor(current);
   const most = free ? Math.max(...free) : Infinity;
+  const row = ({ id, name, brief, needs }: WebChoice) => {
+    const isCurrent = id === current;
+    const next = { web: id, creditCap: capAfter(id, { web: current, creditCap: cap }, settings) };
+    const warning = needs > most ? "Nema dovoljno kredita" : leastCredits(id) > cap ? `Diže granicu na ${next.creditCap}` : null;
+    return (
+      <button key={id} type="button" aria-pressed={isCurrent} data-autofocus={id === web || undefined} onClick={() => setDraft(next)}>
+        <strong>{name}</strong>
+        <span data-warning={warning !== null || undefined}>{warning ?? brief}</span>
+        {isCurrent && <Check size={18} aria-hidden="true" />}
+      </button>
+    );
+  };
   return (
-    <Sheet title="Internet" isDirty={false} onClose={() => finish()}>
+    <Sheet title="Internet" isDirty={false} onClose={finish}>
       <div className={styles.models}>
-        {WEB_CHOICES.map(({ id, name, brief, needs }) => {
-          const isCurrent = id === current;
-          const next = { web: id, creditCap: capAfter(id, { web: current, creditCap: cap }, settings) };
-          const isRaised = leastCredits(id) > cap;
-          const warning = needs > most ? "Nema dovoljno kredita" : isRaised ? `Diže granicu na ${next.creditCap}` : null;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={isCurrent}
-              data-autofocus={isCurrent || undefined}
-              // Kad opcija traži veću granicu, meni ostaje otvoren da se vidi koliko sada može da potroši.
-              onClick={() => (isRaised ? setDraft(next) : finish(next))}
-            >
-              <strong>{name}</strong>
-              <span data-warning={warning !== null || undefined}>{warning ?? brief}</span>
-              {isCurrent && <Check size={18} aria-hidden="true" />}
-            </button>
-          );
-        })}
+        {WEB_CHOICES.filter(isMain).map(row)}
+        <details open={startsOpen}>
+          <summary>
+            Druge opcije ({OTHERS.length})
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          {OTHERS.map(row)}
+        </details>
       </div>
       <div className={styles.cap}>
         <label htmlFor="credit-cap">
@@ -74,7 +79,7 @@ export function WebSheet({
           onChange={(event) => setDraft({ web: current, creditCap: caps[Number(event.target.value)] })}
         />
         <p id="credit-spending">
-          {describeSpending(current, cap)}
+          {findWebChoice(current).name}: {describeSpending(current, cap)}
         </p>
       </div>
       <p className={styles.sheetHint}>

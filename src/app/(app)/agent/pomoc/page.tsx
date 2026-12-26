@@ -175,7 +175,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i izveštaji">
           <Rows rows={web} />
           <p className={help.note}>
-            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač ispod opcija određuje najviše kredita po pitanju.
+            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač ispod opcija određuje najviše kredita po pitanju. Izbor se čuva kad ga spustiš.
             {searchUsage &&
               ` Besplatno je ${formatCount(searchUsage.monthLimit)} kredita mesečno za sve naloge, a Rajka staje na ${formatCount(searchUsage.monthStop)}. Potrošnja je u Podešavanjima, pod Rajka.`}{" "}
             Uz GPT modele globus samo uključuje i isključuje pretragu, i ne troši kredite.
