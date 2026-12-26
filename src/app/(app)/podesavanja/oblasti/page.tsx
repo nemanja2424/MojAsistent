@@ -17,7 +17,7 @@ export default async function AreasPage() {
     <>
       <PageHeader title="Oblasti" subtitle="Za grupisanje obaveza i navika" back={{ href: "/podesavanja/nalog", label: "Nalog" }} />
       <p className={settings.note}>
-        Privatnu oblast vidiš samo ti, a zajedničku svi nalozi. Nova obaveza je privatna i u zajedničkoj oblasti, dok je ne podeliš.
+        Privatnu oblast vidiš samo ti, a zajedničku svi nalozi. Obaveza ima svoju privatnost, pa u zajedničkoj oblasti može da bude i privatna.
       </p>
       {active.length > 0 && (
         <ul className={styles.list}>

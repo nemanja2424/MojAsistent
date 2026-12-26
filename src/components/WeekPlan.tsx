@@ -57,7 +57,7 @@ export function WeekPlan({
   suggestions: Suggestion[];
   onSaved: () => void;
 }) {
-  const { dayEndsAt, areas, showToast } = useApp();
+  const { dayEndsAt, areas, newItems, showToast } = useApp();
   const { pending, run } = useAction();
   const { today } = moment;
   const thisWeek = startOfWeek(today);
@@ -93,7 +93,7 @@ export function WeekPlan({
     setChoice(null);
   };
 
-  const { title, details } = readEntry(entry, { ...moment, dayEndsAt, areas, day });
+  const { title, details } = readEntry(entry, { ...moment, dayEndsAt, areas, day, newItems });
   const areaName = (id: string | null) => areas.find((area) => area.id === id)?.name;
 
   const append = (list: Draft[], item: Suggestion): Draft[] => [
@@ -125,7 +125,9 @@ export function WeekPlan({
     setPicked(firstDay);
     setChoice({ base: firstDay, days: draft.days });
     setRepeat(draft.days.length > 1 ? "custom" : null);
-    setEntry(entryFrom(draft, draft.note || null));
+    const saved = entryFrom(draft, draft.note || null);
+    // I kad je oblast uklonjena, da se ne vrati ona iz podešavanja.
+    setEntry({ ...saved, chosen: { ...saved.chosen, areaId: draft.areaId } });
     setEditing(draft.key);
     setError("");
   };

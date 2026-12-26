@@ -14,6 +14,8 @@ type AppData = {
   timezone: string;
   areas: Area[];
   user: { id: string; name: string };
+  /** Sa čim počinje nova obaveza. */
+  newItems: { isPrivate: boolean; areaId: string | null };
   /** Imena ostalih naloga, koji vide zajedničke stavke. */
   others: string[];
 };
@@ -92,7 +94,7 @@ function AutoRefresh({ today, dayEndsAt, timezone }: Pick<AppData, "today" | "da
 const TOAST_DURATION = 7000;
 
 export function AppProvider({ children, ...data }: AppData & { children: React.ReactNode }) {
-  const { today, dayEndsAt, timezone, areas, user, others } = data;
+  const { today, dayEndsAt, timezone, areas, user, newItems, others } = data;
   const [toast, setToast] = useState<(Toast & { id: number }) | null>(null);
   const [undoing, startUndo] = useTransition();
   const lastId = useRef(0);
@@ -112,8 +114,8 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
   }, [toast]);
 
   const value = useMemo(
-    () => ({ today, dayEndsAt, timezone, areas, user, others, showToast, adding, startAdding, stopAdding }),
-    [today, dayEndsAt, timezone, areas, user, others, showToast, adding, startAdding, stopAdding],
+    () => ({ today, dayEndsAt, timezone, areas, user, newItems, others, showToast, adding, startAdding, stopAdding }),
+    [today, dayEndsAt, timezone, areas, user, newItems, others, showToast, adding, startAdding, stopAdding],
   );
 
   const undo = toast?.undo;

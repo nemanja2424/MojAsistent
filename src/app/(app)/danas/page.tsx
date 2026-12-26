@@ -49,7 +49,7 @@ export default async function TodayPage({
       <PageHeader title="Danas" subtitle={formatDay(today)} />
       <ReadAloud parts={readToday(today, current, habits)} />
       {reportSummary && <ReportReminder summary={reportSummary} />}
-      <ScopeFilter path="/" scope={scope} />
+      <ScopeFilter path="/danas" scope={scope} />
       {current.length > 0 && (
         <Section title="Obaveze">
           {current.map((item) => (

@@ -16,7 +16,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Podešavanja" />
       <nav className={settings.group} aria-label="Podešavanja">
-        <SettingsLink href="/podesavanja/nalog" Icon={CircleUserRound} title="Nalog" value={`${user.name} · kraj dana, oblasti, odjava`} />
+        <SettingsLink href="/podesavanja/nalog" Icon={CircleUserRound} title="Nalog" value={`${user.name} · prijava, nove obaveze, odjava`} />
         <SettingsLink href="/podesavanja/rajka" Icon={RajkaIcon} title="Rajka" value="Odgovori, novi chat, glas i potrošnja" />
         {user.isAdmin && (
           <SettingsLink href="/podesavanja/nalozi" Icon={Users} title="Upravljaj nalozima" value={accounts.map(({ name }) => name).join(", ")} />

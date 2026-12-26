@@ -6,6 +6,8 @@ import type { HabitInput, ItemInput } from "./types";
 
 export const MAX_TITLE = 300;
 export const MAX_NAME = 80;
+/** Ime naloga. */
+export const MAX_ACCOUNT_NAME = 40;
 export const MAX_NOTE = 5000;
 export const MAX_SEARCH = 100;
 /** Poruka za Rajku. */

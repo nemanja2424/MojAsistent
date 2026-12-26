@@ -16,7 +16,7 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Nalozi i privatnost
 
-- Nova obaveza ili odluka je privatna, dok se ne izabere drugačije. Bez oznake „Privatno“ obavezu ili odluku vide svi nalozi i svi mogu da je menjaju i završe. Zauvek je briše i privatnom je čini samo onaj ko ju je dodao.
+- Nova obaveza ili odluka je privatna, dok se ne izabere drugačije, a svako u podešavanjima može da postavi da nove odmah budu zajedničke. Bez oznake „Privatno“ obavezu ili odluku vide svi nalozi i svi mogu da je menjaju i završe. Zauvek je briše i privatnom je čini samo onaj ko ju je dodao.
 - Navike i kraj dana su lični.
 - Oblast je zajednička ili privatna. Tuđa privatna oblast se ne vidi ni na zajedničkoj stavci.
 - Danas i Plan imaju filter Sve / Zajedničko / Privatno.
@@ -27,7 +27,7 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 Donja traka: Danas, Plan, Rajka i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** dodaje obavezu na stranama Danas, Plan i Pregled nedelje (samo tekuća), a na strani Navike naviku; drugde ga nema. U mesečnom prikazu se dodaje za izabrani dan. „Još“ otvara mali meni preko dugmeta **+**: Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno, osim kod Rajke, gde su na tom mestu njeni chatovi.
 Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
-### Danas (početni)
+### Danas (početni, dok se u podešavanjima ne izabere Plan ili Rajka)
 - **Obaveze:** prvo one sa vremenom, po redu, pa ostale.
 - **Navike:** one koje su danas na redu. Jedan dodir štiklira, drugi poništava.
 
@@ -116,7 +116,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 ### Podešavanja
 Kratka lista redova, a svaki vodi na svoju stranu sa vezom za povratak:
 
-- **Nalog**: kraj dana, oblasti (na svojoj strani, a oblast se menja u prozoru) i odjava, odvojena na dnu.
+- **Nalog**: ime, lozinka i prijavljeni uređaji; početna strana, kraj dana, privatnost i oblast za nove obaveze, oblasti (na svojoj strani, a oblast se menja u prozoru); odjava, odvojena na dnu. Promena lozinke traži sadašnju i odjavljuje ostale uređaje. Adresa „/“ vodi na početnu stranu, a Danas je na `/danas`.
 - **Rajka** (`/podesavanja/rajka`, otvara se i iz liste chatova): kako odgovara, sa čim počinje nov chat, kad istražuje, glas za čitanje, internet i ChatGPT. Sve se čuva odmah, osim teksta. Naš brojač glasa resetuje i njegovu granicu menja samo Nemanjin nalog, po ID-u; mesečni zbir za Google ne može da se resetuje.
 - **Upravljaj nalozima**: vidi samo Nemanjin nalog.
 

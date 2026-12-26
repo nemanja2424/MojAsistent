@@ -93,6 +93,7 @@ button.row .text > span {
 .row .text + select {
   flex: none;
   width: auto;
+  max-width: 45%;
   background-image: none;
   text-align: center;
   cursor: pointer;
@@ -180,6 +181,11 @@ details[open] > summary.row > svg:last-child {
 
 .add {
   margin: 0.75rem 0 1.5rem;
+}
+
+.signOut {
+  display: grid;
+  margin-top: 1.5rem;
 }
 
 .warning {

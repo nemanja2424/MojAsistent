@@ -38,7 +38,7 @@ function useHasButton(): boolean {
   const pathname = usePathname();
   const week = useSearchParams().get("od");
   if (pathname === "/nedelja") return !isDay(week) || startOfWeek(week) >= startOfWeek(today);
-  return pathname === "/" || pathname === "/plan" || pathname === "/navike";
+  return pathname === "/danas" || pathname === "/plan" || pathname === "/navike";
 }
 
 /** Prozor se otvara i sa drugih mesta, npr. iz meseca za izabrani dan, pa radi i na stranama bez dugmeta. */
@@ -93,7 +93,7 @@ type SheetProps = Props & {
 };
 
 function QuickAddSheet({ openItems, suggestions, isOpen, day, onHide, onClose }: SheetProps) {
-  const { timezone, dayEndsAt, areas, showToast } = useApp();
+  const { timezone, dayEndsAt, areas, newItems, showToast } = useApp();
   const { pending, run } = useAction();
   const [mode, setMode] = useState<(typeof MODES)[number]["value"]>("one");
   const [moment] = useState<Moment>(() => {
@@ -103,7 +103,7 @@ function QuickAddSheet({ openItems, suggestions, isOpen, day, onHide, onClose }:
 
   const one = useEntry();
   const [error, setError] = useState("");
-  const { title, details, repeat } = readEntry(one.state, { ...moment, dayEndsAt, areas, day });
+  const { title, details, repeat } = readEntry(one.state, { ...moment, dayEndsAt, areas, day, newItems });
 
   const firstDay = details.dueDate ? logicalDay(details.dueDate, details.dueTime, dayEndsAt) : moment.today;
 

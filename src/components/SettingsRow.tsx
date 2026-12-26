@@ -19,9 +19,10 @@ export function SettingsLink({ href, Icon, title, value }: { href: string; Icon:
 }
 
 /** Isti red, ali otvara prozor na ovoj strani. */
-export function SettingsButton({ title, value, onClick }: { title: string; value: string; onClick: () => void }) {
+export function SettingsButton({ Icon, title, value, onClick }: { Icon?: AppIcon; title: string; value: string; onClick: () => void }) {
   return (
     <button type="button" className={styles.row} aria-haspopup="dialog" onClick={onClick}>
+      {Icon && <Icon size={22} aria-hidden="true" />}
       <span className={styles.text}>
         <strong>{title}</strong>
         <span>{value}</span>
@@ -32,14 +33,61 @@ export function SettingsButton({ title, value, onClick }: { title: string; value
 }
 
 /** Prekidač sa imenom i kratkim objašnjenjem. Dodir bilo gde u redu ga menja. */
-export function SettingsSwitch({ title, value, isOn, onChange }: { title: string; value: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
+export function SettingsSwitch({
+  Icon,
+  title,
+  value,
+  isOn,
+  onChange,
+}: {
+  Icon?: AppIcon;
+  title: string;
+  value: string;
+  isOn: boolean;
+  onChange: (isOn: boolean) => void;
+}) {
   return (
     <label className={`${styles.row} ${ui.toggle}`}>
+      {Icon && <Icon size={22} aria-hidden="true" />}
       <span className={styles.text}>
         <strong>{title}</strong>
         <span>{value}</span>
       </span>
       <input type="checkbox" role="switch" checked={isOn} onChange={(event) => onChange(event.target.checked)} />
+    </label>
+  );
+}
+
+/** Red sa kratkim izborom. */
+export function SettingsSelect<T extends string>({
+  Icon,
+  title,
+  value,
+  options,
+  selected,
+  onChange,
+}: {
+  Icon: AppIcon;
+  title: string;
+  value: string;
+  options: { value: T; label: string }[];
+  selected: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <label className={styles.row}>
+      <Icon size={22} aria-hidden="true" />
+      <span className={styles.text}>
+        <strong>{title}</strong>
+        <span>{value}</span>
+      </span>
+      <select className={ui.input} value={selected} onChange={(event) => onChange(event.target.value as T)}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }

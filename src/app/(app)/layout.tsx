@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       dayEndsAt={user.dayEndsAt}
       timezone={timezone}
       user={{ id: user.id, name: user.name }}
+      newItems={{ isPrivate: user.newItemsPrivate, areaId: user.defaultAreaId }}
       others={others}
     >
       <div className={styles.shell}>

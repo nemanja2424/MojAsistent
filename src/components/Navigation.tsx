@@ -8,7 +8,7 @@ import { RajkaIcon } from "./RajkaIcon";
 import styles from "./shell.module.css";
 
 const LINKS = [
-  { href: "/", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
+  { href: "/danas", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
   { href: "/plan", label: "Plan", hint: "Sve što dolazi i otvorene odluke", Icon: CalendarDays },
   { href: "/agent", label: "Rajka", hint: "Razgovor sa Rajkom, AI asistentom", Icon: RajkaIcon },
 ];
@@ -31,7 +31,7 @@ export function Navigation() {
   const moreButton = useRef<HTMLButtonElement>(null);
   /** Gde je prst spušten, da se otvoren meni zatvori povlačenjem nadole, i kad pokret krene pored njega. */
   const pressedAt = useRef<number | null>(null);
-  const isCurrent = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const current = (href: string) => (isCurrent(href) ? "page" : undefined);
   const close = () => setOpen(false);
 

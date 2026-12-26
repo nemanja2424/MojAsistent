@@ -34,7 +34,7 @@ export function useEntry() {
 
 export function readEntry(
   { text, chosen, repeat: chosenRepeat }: Pick<EntryState, "text" | "chosen" | "repeat">,
-  context: Omit<QuickEntryContext, "dates" | "times">,
+  { newItems, ...context }: Omit<QuickEntryContext, "dates" | "times"> & { newItems: Pick<ItemDetails, "isPrivate" | "areaId"> },
 ): { title: string; details: ItemDetails; repeat: RepeatChoice | null } {
   const { title, repeat, ...parsed } = parseQuickEntry(text, {
     ...context,
@@ -42,8 +42,9 @@ export function readEntry(
     dates: chosen.dueDate !== null,
     times: chosen.dueTime !== null,
   });
-  // Nova stavka je privatna dok se dodirom ne izabere drugačije.
-  return { title, details: normalizeDetails<ItemDetails>({ isPrivate: true, ...parsed, ...chosen }), repeat: chosenRepeat !== undefined ? chosenRepeat : repeat };
+  // Privatnost i oblast su iz podešavanja naloga, dok tekst ili dodir ne kažu drugačije.
+  const details = { isPrivate: newItems.isPrivate, ...parsed, areaId: parsed.areaId ?? newItems.areaId, ...chosen };
+  return { title, details: normalizeDetails<ItemDetails>(details), repeat: chosenRepeat !== undefined ? chosenRepeat : repeat };
 }
 
 /** Pamti samo polja koja su zaista promenjena; ostala i dalje prate tekst. */

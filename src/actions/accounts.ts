@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createInviteCode, hashInviteCode, INVITE_DAYS } from "@/lib/invite";
 import { requireSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
-import { checkName, isId } from "@/lib/validation";
+import { checkName, isId, MAX_ACCOUNT_NAME } from "@/lib/validation";
 
 const DENIED = "Naloge može da menja samo vlasnik aplikacije.";
 const MISSING = "Ovaj nalog više ne postoji.";
@@ -15,7 +15,7 @@ const UNIQUE_VIOLATION = "23505";
 export async function createAccount(input: string): Promise<ActionResult> {
   const user = await requireSession();
   if (!user.isAdmin) return { error: DENIED };
-  const name = checkName(input, 40);
+  const name = checkName(input, MAX_ACCOUNT_NAME);
   if (name.error !== undefined) return { error: name.error };
   const code = createInviteCode();
   try {

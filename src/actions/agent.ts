@@ -23,7 +23,7 @@ export async function addAgentTodos(taskId: string, chosen: number[]): Promise<A
   const result = await createItems(
     todos
       .filter((_, index) => chosen.includes(index))
-      .map(({ title, date }) => ({ kind: "task" as const, title, note: "", areaId: null, dueDate: date, dueTime: null, endTime: null, isPrivate })),
+      .map(({ title, date }) => ({ kind: "task" as const, title, note: "", areaId: user.defaultAreaId, dueDate: date, dueTime: null, endTime: null, isPrivate })),
   );
   if (result.error) await db().query("UPDATE chat_tasks SET state = jsonb_set(state, '{areTodosAdded}', 'false') WHERE id = $1", [taskId]);
   return result;
