@@ -427,7 +427,6 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
               ) : (
                 <article className={styles.answer} aria-label="Rajka">
                   <Answer text={message.content} />
-                  <Sources sources={message.sources} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <div className={styles.actions}>
                     <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
@@ -458,6 +457,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
                       </button>
                     )}
                     <AnswerMenu message={message} />
+                    <Sources sources={message.sources} />
                   </div>
                 </article>
               )}

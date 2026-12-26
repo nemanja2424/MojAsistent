@@ -1,4 +1,4 @@
-import { MEDIA_LIMITS, type MediaLimits } from "./chat-memory";
+import { MEDIA_LIMITS, type MediaLimits } from "./chat-memory.ts";
 
 export type ChatModel = {
   id: string;
@@ -47,11 +47,39 @@ export const MODELS: ChatModel[] = [
     name: "Qwen4 35B",
     apiName: "qwen/qwen4-35b-a3b",
     about: "Sporiji. Gleda slike i PDF, ali ne i video.",
-    warning: `Moguće je da neće raditi, jer je servis često pretrpan. Ako ne počne da odgovara za ${FIRST_WORD_SECONDS} sekundi, čekanje se prekida.`,
+    warning: `Često je pretrpan. Ako ne krene za ${FIRST_WORD_SECONDS} sekundi, čekanje se prekida.`,
     media: { ...MEDIA_LIMITS, video: 0 },
     contextLimit: 80_000,
   },
 ];
+
+/** Po čemu se razlikuju ChatGPT modeli, po opisima koje daje OpenAI. Nova porodica se prikazuje bez opisa. */
+const FAMILIES: Record<string, string> = {
+  Astra: "Najsposobniji, za složene zadatke.",
+  Sol: "Brz, za svakodnevna pitanja i kod.",
+  Terra: "Štedljiv, posebno dobar sa slikama.",
+  Luna: "Najlakši, za jednostavna pitanja.",
+};
+
+type Family = { name: string; about: string; versions: { version: string; model: ChatModel }[] };
+
+/** „GPT-6.3 Astra“ i „GPT-6 Astra“ su ista porodica. Model čije ime nije takvo ide u `others`. */
+export function groupModels(models: ChatModel[]): { families: Family[]; others: ChatModel[] } {
+  const families = new Map<string, Family>();
+  const others: ChatModel[] = [];
+  for (const model of models) {
+    const [, version, name] = /^GPT-(\d+(?:\.\d+)?) (\S+)$/.exec(model.name) ?? [];
+    if (!name) {
+      others.push(model);
+      continue;
+    }
+    const family = families.get(name) ?? { name, about: FAMILIES[name] ?? "", versions: [] };
+    family.versions.push({ version, model });
+    families.set(name, family);
+  }
+  for (const { versions } of families.values()) versions.sort((a, b) => Number(b.version) - Number(a.version));
+  return { families: [...families.values()], others };
+}
 
 /** Sažima razgovore sa svim ChatGPT modelima. */
 export const GPT_SUMMARIZER = { id: "gpt:gpt-6.1-terra", name: "GPT-6.1 Terra" };
