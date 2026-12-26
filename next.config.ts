@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@napi-rs/canvas", "ffmpeg-static", "unpdf"],
   // Oznaka bi na telefonu prekrila dugme „Danas“. Greške se i dalje prikazuju.
   devIndicators: false,
+  // Koliko sekundi strane spremljene unapred (`preload.ts`) smeju da čekaju. Po prelasku se ionako osveže.
+  experimental: { staleTimes: { static: 3600 } },
 };
 
 export default nextConfig;

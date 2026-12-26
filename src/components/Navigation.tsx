@@ -8,6 +8,7 @@ import { closeTop } from "./closeTop";
 import { EDGE_SWIPE, setEdges } from "./gestures";
 import { isAndroidApp, Shell } from "./nativeApp";
 import { findPage } from "./pageHistory";
+import { preload, useRefreshOnArrival } from "./preload";
 import { RajkaIcon } from "./RajkaIcon";
 import styles from "./shell.module.css";
 import { BACK, FORWARD, useSwipePages } from "./useSwipePages";
@@ -40,13 +41,18 @@ function useSwipeNavigation(pathname: string) {
   const visited = useRef<Record<string, string>>({});
 
   useEffect(() => {
-    if (index === -1) return;
-    const kept = new URLSearchParams(params);
-    // Mesto na koje je dovela pretraga važi samo jednom.
-    kept.delete("poruka");
-    kept.delete("rec");
-    visited.current[SWIPED[index][0]] = kept.size > 0 ? `${pathname}?${kept}` : pathname;
-  }, [index, pathname, params]);
+    if (index !== -1) {
+      const kept = new URLSearchParams(params);
+      // Mesto na koje je dovela pretraga važi samo jednom.
+      kept.delete("poruka");
+      kept.delete("rec");
+      visited.current[SWIPED[index][0]] = kept.size > 0 ? `${pathname}?${kept}` : pathname;
+    }
+    // Dugme u traci vodi na početak strane, a povlačenje tamo gde je ostavljena, pa se spremaju oba.
+    const others = SWIPED.filter((_, place) => place !== index).flatMap(([href]) => [href, visited.current[href] ?? href]);
+    return preload(router, [...new Set(others)]);
+  }, [router, index, pathname, params]);
+  useRefreshOnArrival(pathname, index !== -1);
 
   const go = useCallback(
     (href: string) => {
