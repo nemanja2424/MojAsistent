@@ -152,8 +152,8 @@ export function NameAndPassword() {
   const close = () => setOpen(null);
   return (
     <>
-      <SettingsButton Icon={UserRound} title="Ime" value={user.name} onClick={() => setOpen("name")} />
-      <SettingsButton Icon={KeyRound} title="Lozinka" value="Promeni lozinku" onClick={() => setOpen("password")} />
+      <SettingsButton id="ime" Icon={UserRound} title="Ime" value={user.name} onClick={() => setOpen("name")} />
+      <SettingsButton id="lozinka" Icon={KeyRound} title="Lozinka" value="Promeni lozinku" onClick={() => setOpen("password")} />
       {open === "name" && <NameSheet onClose={close} />}
       {open === "password" && <PasswordSheet onClose={close} />}
     </>
@@ -165,6 +165,7 @@ export function StartPageRow({ saved }: { saved: StartPage }) {
   const [page, setPage] = useOptimistic(saved);
   return (
     <SettingsSelect
+      id="pocetna-strana"
       Icon={House}
       title="Početna strana"
       value="Otvara se kad uđeš u aplikaciju"
@@ -183,6 +184,7 @@ export function NewItemRows() {
   return (
     <>
       <SettingsSwitch
+        id="vidljivost"
         Icon={Lock}
         title="Default vidljivost obaveza"
         value={isPrivate ? "Vidiš ih samo ti, dok ih ne podeliš" : `Odmah ih ${others.length > 1 ? "vide" : "vidi"} i ${others.join(" i ") || "drugi nalog"}`}
@@ -190,6 +192,7 @@ export function NewItemRows() {
         onChange={(next) => run(() => setNewItemsPrivate(next), { optimistic: () => apply({ isPrivate: next }) })}
       />
       <SettingsSelect
+        id="default-oblast"
         Icon={Tag}
         title="Default oblast obaveze"
         value="Kad je ne napišeš u tekstu"

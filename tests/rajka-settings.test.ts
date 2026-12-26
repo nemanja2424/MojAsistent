@@ -15,7 +15,7 @@ test("ono što fali ili više ne postoji ima početnu vrednost", () => {
   assert.deepEqual(readSettings(undefined), DEFAULT_SETTINGS);
   assert.deepEqual(readSettings({ web: "ukinuto", visuals: true, staro: 1 }), { ...DEFAULT_SETTINGS, visuals: true });
   assert.deepEqual(readOptions(null), {});
-  assert.deepEqual(readOptions({ web: "ukinuto", creditCap: 10, visuals: false }), { creditCap: 10, visuals: false });
+  assert.deepEqual(readOptions({ web: "ukinuto", creditCap: 10, visuals: false, guide: "da" }), { creditCap: 10, visuals: false });
 });
 
 test("kad Rajka istražuje ima svoju granicu kredita", () => {

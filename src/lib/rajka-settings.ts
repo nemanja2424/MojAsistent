@@ -2,7 +2,13 @@ import type { ModelChoice } from "./chat-models.ts";
 import { AGENT_CAPS, ALL_CAPS, capsFor, CREDIT_CAPS, leastCredits, MAX_CREDIT_CAP, WEB_CHOICES, type WebMode } from "./web-modes.ts";
 
 /** Šta je u chatu izabrano pored modela. Chat to pamti sa svakim pitanjem. */
-export type ChatOptions = { web: WebMode; creditCap: number; visuals: boolean };
+export type ChatOptions = {
+  web: WebMode;
+  creditCap: number;
+  visuals: boolean;
+  /** Ikonica upitnika: uz pitanje ide i uputstvo o aplikaciji (`app-guide.ts`). */
+  guide: boolean;
+};
 
 export const ANSWER_LENGTHS = [
   { value: "short", label: "Kratko" },
@@ -39,7 +45,7 @@ export const MAX_ABOUT = 1500;
 export const MAX_RULES = 1000;
 
 export const DEFAULT_SETTINGS: RajkaSettings = {
-  model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false,
+  model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false, guide: false,
   about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false, remembers: true,
 };
 
@@ -55,6 +61,7 @@ const READERS: { [Key in keyof RajkaSettings]: (value: unknown) => RajkaSettings
   web: oneOf(WEB_CHOICES.map(({ id }) => id)),
   creditCap: oneOf(CREDIT_CAPS),
   visuals: flag,
+  guide: flag,
   about: text(MAX_ABOUT),
   rules: text(MAX_RULES),
   answerLength: oneOf(ANSWER_LENGTHS.map(({ value }) => value)),
@@ -90,14 +97,14 @@ export function readSettings(data: unknown): RajkaSettings {
 
 /** Sačuvano uz chat. Ono što fali ili više ne postoji određuju podešavanja. */
 export function readOptions(data: unknown): Partial<ChatOptions> {
-  const { web, creditCap, visuals } = (data ?? {}) as Record<string, unknown>;
-  const options = { web: READERS.web(web), creditCap: oneOf(ALL_CAPS)(creditCap), visuals: READERS.visuals(visuals) };
+  const { web, creditCap, visuals, guide } = (data ?? {}) as Record<string, unknown>;
+  const options = { web: READERS.web(web), creditCap: oneOf(ALL_CAPS)(creditCap), visuals: READERS.visuals(visuals), guide: READERS.guide(guide) };
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
 }
 
 /** Sa čim počinje nov chat. */
-export const startOptions = ({ web, visuals, creditCap, taskCredits }: RajkaSettings): ChatOptions => ({
-  web, visuals, creditCap: web === "agent" ? taskCredits : creditCap,
+export const startOptions = ({ web, visuals, guide, creditCap, taskCredits }: RajkaSettings): ChatOptions => ({
+  web, visuals, guide, creditCap: web === "agent" ? taskCredits : creditCap,
 });
 
 /** Granica posle izbora načina: kad Rajka istražuje ima svoju, a nijedna nije manja od onoga što taj način traži. */

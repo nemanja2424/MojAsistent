@@ -30,7 +30,7 @@ export default async function AccountPage() {
       </SettingsGroup>
       <SettingsGroup id="planning-title" title="Planiranje">
         <StartPageRow saved={user.startPage} />
-        <div className={settings.row}>
+        <div id="kraj-dana" className={settings.row}>
           <Moon size={22} aria-hidden="true" />
           <div className={settings.text}>
             <strong id="day-end-title">Kraj dana</strong>

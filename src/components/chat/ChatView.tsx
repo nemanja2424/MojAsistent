@@ -166,7 +166,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(0);
-  const { model, chooseModel, effort, think, visuals, web, creditCap, choose } = useChatChoice(chat, settings, chatGpt.models);
+  const { model, chooseModel, effort, think, visuals, guide, web, creditCap, choose } = useChatChoice(chat, settings, chatGpt.models);
   /** ChatGPT modeli imaju samo svoju pretragu, pa je za njih svaki način isti. */
   const webFor = ({ provider }: ChatModel): WebMode => (provider === "nvidia" || web === "off" ? web : "search");
   const setWeb = (mode: WebMode) => choose({ web: mode, creditCap: capAfter(mode, { web, creditCap }, settings) });
@@ -294,7 +294,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, isIncognito: isNewIncognito, ...(action && { action }) }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, guide, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, isIncognito: isNewIncognito, ...(action && { action }) }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -629,6 +629,8 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             onEffort={() => setIsEffortOpen(true)}
             visuals={visuals}
             onVisuals={(next) => choose({ visuals: next })}
+            guide={guide}
+            onGuide={(next) => choose({ guide: next })}
             isBusy={isBusy}
             onStop={stop}
             onSend={send}

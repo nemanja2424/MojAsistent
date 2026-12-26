@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Brain, ChartColumn, ChevronDown, CircleHelp, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
@@ -29,6 +29,9 @@ type Props = {
   /** Uz pitanje ide i uputstvo za crtanje. */
   visuals: boolean;
   onVisuals: (visuals: boolean) => void;
+  /** Uz pitanje ide i uputstvo o aplikaciji. */
+  guide: boolean;
+  onGuide: (guide: boolean) => void;
   /** Kako Rajka koristi internet uz ovo pitanje. Uz NVIDIA modele se bira u meniju, a uz ChatGPT samo uključuje. */
   web: WebMode;
   onWeb: () => void;
@@ -47,7 +50,7 @@ type Props = {
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
-  const { effort, onEffort, visuals, onVisuals, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
+  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const globe = useHold(onWeb, web !== "off" ? onWebOff : null);
   const isEditing = onCancelEdit !== null;
@@ -220,6 +223,16 @@ export function Composer(props: Props) {
             data-on={web !== "off" || undefined}
           >
             <Globe size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.tool}
+            aria-pressed={guide}
+            aria-label="Pomoć za aplikaciju"
+            title={guide ? "Rajka zna kako radi MojAsistent i daje link do opcije" : "Uključi pomoć za MojAsistent"}
+            onClick={() => onGuide(!guide)}
+          >
+            <CircleHelp size={20} aria-hidden="true" />
           </button>
           <button
             type="button"

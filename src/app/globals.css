@@ -67,6 +67,14 @@ a {
   outline-offset: 2px;
 }
 
+/* Opcija na koju je vodio link, označena par sekundi (ShowOption). */
+[data-shown] {
+  border-radius: var(--radius);
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: var(--selected);
+}
+
 .button {
   min-height: 3rem;
   padding: 0 1.25rem;

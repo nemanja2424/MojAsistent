@@ -955,6 +955,14 @@
 
 /* Na najužim telefonima strelica ustupa mesto imenu modela. */
 @media (max-width: 24rem) {
+  .boxActions {
+    gap: 0;
+  }
+
+  .boxActions .tool {
+    width: 2.5rem;
+  }
+
   .modelButton {
     padding: 0 0.375rem;
   }

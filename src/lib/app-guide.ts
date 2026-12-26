@@ -1,0 +1,132 @@
+import { ANSWER_LENGTHS, type RajkaSettings } from "./rajka-settings.ts";
+import { START_PAGES, type StartPage } from "./start-page.ts";
+
+// Uputstvo o aplikaciji koje Rajka dobija kad je uključena ikonica upitnika. Kad se u aplikaciji nešto promeni, menja se i ovde.
+
+type AppLink = { href: string; about: string; isAdminOnly?: boolean };
+
+/** Deo posle # je `id` reda na toj strani: `ShowOption` ga nađe i označi. */
+export const APP_LINKS: AppLink[] = [
+  { href: "/danas", about: "Danas: today's tasks and habits" },
+  { href: "/plan", about: "Plan, Lista: everything after today, undated tasks, decisions, repeating tasks" },
+  { href: "/plan/mesec", about: "Plan, Mesec: month calendar" },
+  { href: "/navike", about: "Navike: all habits, this week and history" },
+  { href: "/juce", about: "Jučerašnji izveštaj: what was left and done yesterday, and older unfinished tasks" },
+  { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards" },
+  { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week" },
+  { href: "/pretraga", about: "Pretraga: search and filters over all tasks, also closed ones" },
+  { href: "/agent", about: "Novi chat" },
+  { href: "/agent/pomoc", about: "Pomoć: detailed help about Rajka" },
+  { href: "/podesavanja", about: "Podešavanja" },
+  { href: "/podesavanja/nalog", about: "Nalog: account settings and Odjavi se (sign out, at the bottom)" },
+  { href: "/podesavanja/nalog#ime", about: "Ime: change your name" },
+  { href: "/podesavanja/nalog#lozinka", about: "Lozinka: change the password; signs out the other devices" },
+  { href: "/podesavanja/nalog#pocetna-strana", about: "Početna strana: Danas, Plan or Rajka opens first" },
+  { href: "/podesavanja/nalog#kraj-dana", about: "Kraj dana: until when the previous day lasts, 00:00 to 08:00" },
+  { href: "/podesavanja/nalog#vidljivost", about: "Default vidljivost obaveza: whether new tasks start private or shared" },
+  { href: "/podesavanja/nalog#default-oblast", about: "Default oblast obaveze: area for new tasks when none is written" },
+  { href: "/podesavanja/uredjaji", about: "Prijavljeni uređaji: see and sign out devices" },
+  { href: "/podesavanja/oblasti", about: "Oblasti: add, rename, share, archive areas" },
+  { href: "/podesavanja/rajka", about: "Rajka: all settings of the assistant" },
+  { href: "/podesavanja/rajka#sta-zna", about: "Šta zna o meni: text about the user that goes with every question" },
+  { href: "/podesavanja/rajka#pravila", about: "Moja pravila: rules for answers, one per line; the only place to change or delete a rule" },
+  { href: "/podesavanja/rajka#duzina", about: "Dužina odgovora: Kratko, Srednje, Detaljno" },
+  { href: "/podesavanja/rajka#pamcenje", about: "Sama pamti o meni: memory on or off" },
+  { href: "/podesavanja/rajka#zapamceno", about: "Rajka je zapamtila: list of remembered things, edit or delete" },
+  { href: "/podesavanja/rajka#vidi-obaveze", about: "Vidi obaveze i navike: whether Rajka may look at tasks and habits" },
+  { href: "/podesavanja/rajka#novi-model", about: "Model for new chats" },
+  { href: "/podesavanja/rajka#novi-razmisljanje", about: "Razmišljanje for new chats" },
+  { href: "/podesavanja/rajka#novi-internet", about: "Internet for new chats" },
+  { href: "/podesavanja/rajka#novi-grafikoni", about: "Grafikoni i dijagrami for new chats" },
+  { href: "/podesavanja/rajka#novi-pomoc", about: "Pomoć za aplikaciju for new chats (this guide)" },
+  { href: "/podesavanja/rajka#novi-privatnost", about: "Privatan chat for new chats" },
+  { href: "/podesavanja/rajka#istrazivanje-krediti", about: "Najviše kredita po istraživanju: credit limit for Rajka istražuje" },
+  { href: "/podesavanja/rajka#istrazivanje-plan", about: "Prvo mi pokaži plan: whether Rajka istražuje waits for approval" },
+  { href: "/podesavanja/rajka#glas", about: "Glas za čitanje: characters used for reading aloud" },
+  { href: "/podesavanja/rajka#internet", about: "Internet: search credits used" },
+  { href: "/podesavanja/chatgpt", about: "ChatGPT: connect or disconnect the subscription", isAdminOnly: true },
+  { href: "/podesavanja/nalozi", about: "Upravljaj nalozima: add an account, new sign-in code, remove access", isAdminOnly: true },
+];
+
+const HREFS = new Set(APP_LINKS.map(({ href }) => href));
+
+/** Adresa u aplikaciji iz odgovora. Nepoznat deo strane se izostavlja, a za nepoznatu stranu vraća null. */
+export function toAppLink(href: string): string | null {
+  if (HREFS.has(href)) return href;
+  const path = href.split(/[?#]/)[0].replace(/(.)\/$/, "$1");
+  return HREFS.has(path) ? path : null;
+}
+
+const GUIDE = `Screens and navigation
+- Bottom bar: Danas, Plan, Rajka, Još. "Još" opens Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right is search; on Rajka's screen the list of chats is there instead.
+
+Tasks (obaveze) and decisions (odluke)
+- Add: the + button on Danas, Plan and the current Pregled nedelje. Type naturally: "zubar 14.2. u 15h", "sutra pozovi Marka", "odluka: naziv firme". The app shows how it understood date, time and area; tap any of them to change it, then save. "Pon–ned" in the same window plans a whole week.
+- Repeating: write "kirija svakog 15. u mesecu" or "predavanje svakog utorka u 10h do 31.5.", or open a task and choose Ponavljanje. Changes apply to one occurrence; "Sačuvaj za ovaj i naredne" changes the following ones. Stop it with "Prekini ponavljanje" in the task, or "Prekini" under Stalne obaveze at the bottom of Plan.
+- Edit: tap the name. There are Naziv, Datum, Vreme, Oblast, Vrsta (Zadatak or Odluka), Privatno, Beleška, "Odustajem" (stays among closed ones) and "Obriši" (forever, only the one who added it).
+- Finish: tap the circle in the row. Closed ones are at the bottom of Plan and can be opened again with "Vrati u plan".
+- Unfinished past tasks are not on Danas: they are in Jučerašnji izveštaj, with Danas, Sutra, Datum and Odustajem.
+- Several at once: "Izaberi više" in Plan (Lista) or Pregled nedelje, then Završi, Pomeri, Oblast, privacy or delete.
+- Privatno: only the owner sees it. A shared task is seen and can be changed by the other account too. The filter Sve, Zajedničko, Privatno is on Danas and Plan.
+
+Habits (navike)
+- Add: the + button on Navike. Schedules: Svaki dan, Određeni dani, X puta nedeljno. Habits are always personal.
+- Check off on Danas; earlier days of this week on Navike, the previous 7 days in Vremeplov. The pencil on a habit edits it or archives it; archived ones are at the bottom of Navike and can be returned or deleted forever.
+
+Chat with Rajka
+- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), question mark (this guide), model name (choose the model). Every chat remembers its own choice.
+- With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
+- Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
+- Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered.
+- Under an answer: copy, read aloud, answer again, and three dots with Info.
+- Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
+- Rajka can only look at tasks and habits, and only when that is turned on. She cannot add, change or finish them; tapping an underlined task name in her answer opens it.
+
+Other
+- The speaker icon on Danas reads the day aloud.
+- A forgotten password: the owner of the app gives a new code in Upravljaj nalozima.
+- The app does not have: reminders and notifications, offline work, a light theme, calendar sync, a page for notes. Say so plainly when asked.`;
+
+export type AppState = {
+  isAdmin: boolean;
+  dayEndsAt: string;
+  startPage: StartPage;
+  newItemsPrivate: boolean;
+  settings: Pick<RajkaSettings, "seesPlanner" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
+};
+
+const onOff = (isOn: boolean) => (isOn ? "on" : "off");
+
+/** Celo uputstvo, sa linkovima koje ovaj nalog sme da otvori i sa trenutnim izborima. */
+export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, settings }: AppState): string {
+  const links = APP_LINKS.filter(({ isAdminOnly }) => isAdmin || !isAdminOnly);
+  return `Help with the app:
+The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. For any other question ignore the guide and do not mention it.
+- Give the exact link to the option or screen, as a Markdown link with its Serbian name: [Kraj dana](/podesavanja/nalog#kraj-dana). Use only addresses from <links>, copied exactly, never with a domain and never invented.
+- The link opens the screen and marks the option. You cannot change settings yourself, so say in one short sentence what to tap there.
+- Things in this chat (icons, chat name, menus) have no link: say where they are.
+- Name buttons exactly as they are written here, in Serbian. If the guide does not say something, say that you are not sure. Never invent options.
+
+<links>
+${links.map(({ href, about }) => `${href} = ${about}`).join("\n")}
+</links>
+
+<current_settings>
+Kraj dana: ${dayEndsAt}
+Početna strana: ${START_PAGES.find(({ value }) => value === startPage)?.label ?? "Danas"}
+New tasks: ${newItemsPrivate ? "private" : "shared"}
+Vidi obaveze i navike: ${onOff(settings.seesPlanner)}
+Sama pamti o meni: ${onOff(settings.remembers)}
+Dužina odgovora: ${ANSWER_LENGTHS.find(({ value }) => value === settings.answerLength)?.label}
+Prvo mi pokaži plan: ${onOff(settings.showPlan)}
+Najviše kredita po istraživanju: ${settings.taskCredits}
+Is the owner of the app (manages accounts and ChatGPT): ${isAdmin ? "yes" : "no"}
+</current_settings>
+
+<guide>
+${GUIDE}
+</guide>`;
+}
+
+/** Uz izbor pretrage: aplikacija se ne traži na internetu. */
+export const NO_SEARCH_NOTE = "Questions about MojAsistent, the app this chat is in (its screens, buttons and settings), never need the web.";

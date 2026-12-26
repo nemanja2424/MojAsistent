@@ -69,9 +69,9 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
   return (
     <>
       <SettingsGroup id="answers-title" title="Kako odgovara" note="Važi u svim chatovima.">
-        <SettingsButton title={TEXTS.about.title} value={settings.about || TEXTS.about.empty} onClick={() => setOpen("about")} />
-        <SettingsButton title={TEXTS.rules.title} value={settings.rules || TEXTS.rules.empty} onClick={() => setOpen("rules")} />
-        <div className={settingsStyles.block}>
+        <SettingsButton id="sta-zna" title={TEXTS.about.title} value={settings.about || TEXTS.about.empty} onClick={() => setOpen("about")} />
+        <SettingsButton id="pravila" title={TEXTS.rules.title} value={settings.rules || TEXTS.rules.empty} onClick={() => setOpen("rules")} />
+        <div id="duzina" className={settingsStyles.block}>
           <h3>Dužina odgovora</h3>
           <Segmented
             label="Dužina odgovora"
@@ -89,12 +89,13 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
         note="Trajne stvari koje pomeneš u privatnim chatovima. Idu uz svako pitanje, i NVIDIA-i, koja sme da ih koristi za svoje modele."
       >
         <SettingsSwitch
+          id="pamcenje"
           title="Sama pamti o meni"
           value={settings.remembers ? "Ispod odgovora piše šta je zapamtila" : "Ne pamti i ne koristi zapamćeno"}
           isOn={settings.remembers}
           onChange={(remembers) => save({ remembers })}
         />
-        <SettingsButton title="Rajka je zapamtila" value={memories.at(-1)?.content ?? "Još ništa"} onClick={() => setOpen("memories")} />
+        <SettingsButton id="zapamceno" title="Rajka je zapamtila" value={memories.at(-1)?.content ?? "Još ništa"} onClick={() => setOpen("memories")} />
       </SettingsGroup>
 
       <SettingsGroup
@@ -103,6 +104,7 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
         note="Samo gleda, ništa ne menja. Ono što pogleda ide NVIDIA-i, koja sme da ga koristi za svoje modele, a uz GPT modele i OpenAI-ju."
       >
         <SettingsSwitch
+          id="vidi-obaveze"
           title="Vidi obaveze i navike"
           value={settings.seesPlanner ? "Pogleda ih kad joj zatrebaju za odgovor" : "Isključeno"}
           isOn={settings.seesPlanner}
@@ -111,19 +113,21 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
       </SettingsGroup>
 
       <SettingsGroup id="start-title" title="Novi chat počinje sa" note="U samom chatu i dalje sve možeš da promeniš.">
-        <SettingsButton title="Model" value={model.name} onClick={() => setOpen("model")} />
+        <SettingsButton id="novi-model" title="Model" value={model.name} onClick={() => setOpen("model")} />
         {effort ? (
-          <SettingsButton title="Razmišljanje" value={describeEffort(effort).name} onClick={() => setOpen("effort")} />
+          <SettingsButton id="novi-razmisljanje" title="Razmišljanje" value={describeEffort(effort).name} onClick={() => setOpen("effort")} />
         ) : (
-          <SettingsSwitch title="Razmišljanje" value="Sporije, ali tačnije" isOn={settings.think} onChange={(think) => save({ think })} />
+          <SettingsSwitch id="novi-razmisljanje" title="Razmišljanje" value="Sporije, ali tačnije" isOn={settings.think} onChange={(think) => save({ think })} />
         )}
         {isNvidia ? (
-          <SettingsButton title="Internet" value={findWebChoice(web).name} onClick={() => setOpen("web")} />
+          <SettingsButton id="novi-internet" title="Internet" value={findWebChoice(web).name} onClick={() => setOpen("web")} />
         ) : (
-          <SettingsSwitch title="Internet" value="Traži kad joj zatreba" isOn={web !== "off"} onChange={(isOn) => save({ web: isOn ? "search" : "off" })} />
+          <SettingsSwitch id="novi-internet" title="Internet" value="Traži kad joj zatreba" isOn={web !== "off"} onChange={(isOn) => save({ web: isOn ? "search" : "off" })} />
         )}
-        <SettingsSwitch title="Grafikoni i dijagrami" value="Troše više tokena uz svako pitanje" isOn={settings.visuals} onChange={(visuals) => save({ visuals })} />
+        <SettingsSwitch id="novi-grafikoni" title="Grafikoni i dijagrami" value="Troše više tokena uz svako pitanje" isOn={settings.visuals} onChange={(visuals) => save({ visuals })} />
+        <SettingsSwitch id="novi-pomoc" title="Pomoć za aplikaciju" value="Rajka zna gde je koja opcija; troši više tokena" isOn={settings.guide} onChange={(guide) => save({ guide })} />
         <SettingsSwitch
+          id="novi-privatnost"
           title="Privatan chat"
           value={settings.isPrivate ? "Vidiš ga samo ti" : `Vide ga i ${everyone}`}
           isOn={settings.isPrivate}
@@ -134,6 +138,7 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
       <SettingsGroup id="task-title" title="Rajka istražuje" note="Opcija u meniju globusa, za veći posao. Radi uz Nemotron i Qwen.">
         <TaskCredits value={settings.taskCredits} onSave={(taskCredits, onDone) => save({ taskCredits }, onDone)} />
         <SettingsSwitch
+          id="istrazivanje-plan"
           title="Prvo mi pokaži plan"
           value={settings.showPlan ? "Kreće tek kad dodirneš „Kreni“" : "Kreće odmah, bez pitanja"}
           isOn={settings.showPlan}
@@ -170,7 +175,7 @@ function TaskCredits({ value, onSave }: { value: number; onSave: (credits: numbe
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shown = draft ?? value;
   return (
-    <div className={settingsStyles.block}>
+    <div id="istrazivanje-krediti" className={settingsStyles.block}>
       <label htmlFor="task-credits">
         Najviše kredita po istraživanju
         <strong>{formatCount(shown)}</strong>

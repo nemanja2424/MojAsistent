@@ -52,6 +52,8 @@ export type AnswerInfo = Tokens & {
   /** Nivo razmišljanja ChatGPT modela */
   effort: string | null;
   visuals: boolean;
+  /** Stariji odgovori ga nemaju. */
+  guide?: boolean;
   web: WebMode;
   calls: number;
   credits: number;

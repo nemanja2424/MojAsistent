@@ -18,10 +18,10 @@ export function SettingsLink({ href, Icon, title, value }: { href: string; Icon:
   );
 }
 
-/** Isti red, ali otvara prozor na ovoj strani. */
-export function SettingsButton({ Icon, title, value, onClick }: { Icon?: AppIcon; title: string; value: string; onClick: () => void }) {
+/** Isti red, ali otvara prozor na ovoj strani. `id` je za link pravo na opciju (APP_LINKS). */
+export function SettingsButton({ id, Icon, title, value, onClick }: { id?: string; Icon?: AppIcon; title: string; value: string; onClick: () => void }) {
   return (
-    <button type="button" className={styles.row} aria-haspopup="dialog" onClick={onClick}>
+    <button id={id} type="button" className={styles.row} aria-haspopup="dialog" onClick={onClick}>
       {Icon && <Icon size={22} aria-hidden="true" />}
       <span className={styles.text}>
         <strong>{title}</strong>
@@ -34,12 +34,14 @@ export function SettingsButton({ Icon, title, value, onClick }: { Icon?: AppIcon
 
 /** Prekidač sa imenom i kratkim objašnjenjem. Dodir bilo gde u redu ga menja. */
 export function SettingsSwitch({
+  id,
   Icon,
   title,
   value,
   isOn,
   onChange,
 }: {
+  id?: string;
   Icon?: AppIcon;
   title: string;
   value: string;
@@ -47,7 +49,7 @@ export function SettingsSwitch({
   onChange: (isOn: boolean) => void;
 }) {
   return (
-    <label className={`${styles.row} ${ui.toggle}`}>
+    <label id={id} className={`${styles.row} ${ui.toggle}`}>
       {Icon && <Icon size={22} aria-hidden="true" />}
       <span className={styles.text}>
         <strong>{title}</strong>
@@ -60,6 +62,7 @@ export function SettingsSwitch({
 
 /** Red sa kratkim izborom. */
 export function SettingsSelect<T extends string>({
+  id,
   Icon,
   title,
   value,
@@ -67,6 +70,7 @@ export function SettingsSelect<T extends string>({
   selected,
   onChange,
 }: {
+  id?: string;
   Icon: AppIcon;
   title: string;
   value: string;
@@ -75,7 +79,7 @@ export function SettingsSelect<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <label className={styles.row}>
+    <label id={id} className={styles.row}>
       <Icon size={22} aria-hidden="true" />
       <span className={styles.text}>
         <strong>{title}</strong>

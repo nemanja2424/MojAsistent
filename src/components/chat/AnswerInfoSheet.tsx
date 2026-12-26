@@ -75,6 +75,7 @@ function Usage({ info, sources }: { info: AnswerInfo; sources: number }) {
           ["Model", info.model],
           ["Razmišljanje", thinking],
           ["Grafikoni i dijagrami", info.visuals ? "Uključeni" : "Isključeni"],
+          ["Pomoć za aplikaciju", info.guide ? "Uključena" : null],
           ["Internet", web],
         ]}
       />

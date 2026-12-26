@@ -34,6 +34,7 @@ export default async function RajkaSettingsPage({ searchParams }: { searchParams
       <SettingsGroup id="links-title" title="Glas, veze i potrošnja" note="Zajedno za sve naloge.">
         {voiceUsage && (
           <SettingsSection
+            id="glas"
             Icon={Volume2}
             title="Glas za čitanje"
             level={3}
@@ -44,6 +45,7 @@ export default async function RajkaSettingsPage({ searchParams }: { searchParams
         )}
         {searchUsage && (
           <SettingsSection
+            id="internet"
             Icon={Globe}
             title="Internet"
             level={3}

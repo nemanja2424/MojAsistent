@@ -1,5 +1,5 @@
 import {
-  Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
+  Brain, ChartColumn, CircleDashed, CircleHelp, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
   Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -53,7 +53,8 @@ const TOOLS: Row[] = [
   ["Mozak", "Rajka duže razmišlja: sporije, ali tačnije za račun, kod i teža pitanja. Uz GPT modele biraš nivo klizačem.", Brain],
   ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
-  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet i grafikone.", RajkaIcon],
+  ["Upitnik", "Rajka zna kako radi cela aplikacija. Pitaj na primer „Gde menjam kraj dana?“ i dobijaš link koji otvara baš tu opciju. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", CircleHelp],
+  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upitnik.", RajkaIcon],
 ];
 
 const CHOOSING: Row[] = [
@@ -94,7 +95,7 @@ const PREFERENCES: Row[] = [
   ["Šta ne pamti", "Lozinke i brojeve kartica nikad, a zdravlje i novac samo kad kažeš „zapamti“. U inkognito i zajedničkom chatu ne pamti ništa."],
   ["Moja pravila", "Kako da odgovara, na primer „Uvek mi daj i cenu“. Rajka ih upisuje samo kad kažeš „ubuduće“ ili „zapamti kao pravilo“; inače ti ponudi dugme „Neka bude“."],
   ["Dužina odgovora", "Kratko, srednje ili detaljno. U pitanju uvek možeš da tražiš i drugačije."],
-  ["Novi chat počinje sa", "Model, razmišljanje, internet, grafikoni i privatnost. Važi za nove chatove, a stari zadržavaju svoje."],
+  ["Novi chat počinje sa", "Model, razmišljanje, internet, grafikoni, pomoć za aplikaciju i privatnost. Važi za nove chatove, a stari zadržavaju svoje."],
   ["Rajka istražuje", "Najviše kredita po istraživanju i da li prvo pokazuje plan."],
 ];
 
