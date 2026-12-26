@@ -3,6 +3,7 @@ import {
   type Day, type Time,
 } from "./day";
 import { firstOccurrence, toRule, type RepeatChoice, type RepeatKind } from "./repeat";
+import { toLatin } from "./latin";
 import type { Area, ItemKind } from "./types";
 
 export type QuickEntryContext = {
@@ -29,21 +30,7 @@ export type QuickEntry = {
   repeat: RepeatChoice | null;
 };
 
-// Diktiranje na Androidu ume da ispiše ćirilicu.
-const CYRILLIC: Record<string, string> = {
-  а: "a", б: "b", в: "v", г: "g", д: "d", ђ: "đ", е: "e", ж: "ž", з: "z", и: "i", ј: "j", к: "k", л: "l", љ: "lj", м: "m",
-  н: "n", њ: "nj", о: "o", п: "p", р: "r", с: "s", т: "t", ћ: "ć", у: "u", ф: "f", х: "h", ц: "c", ч: "č", џ: "dž", ш: "š",
-};
 const PLAIN: Record<string, string> = { č: "c", ć: "c", š: "s", ž: "z", đ: "d" };
-
-function toLatin(text: string): string {
-  return text.normalize("NFC").replace(/\p{Script=Cyrillic}/gu, (letter) => {
-    const lower = letter.toLowerCase();
-    const latin = CYRILLIC[lower];
-    if (!latin) return letter;
-    return letter === lower ? latin : latin[0].toUpperCase() + latin.slice(1);
-  });
-}
 
 /** Mala slova bez kvačica. Dužina ostaje ista, pa se pronađeno mesto može iseći i iz originala. */
 function toPlain(text: string): string {

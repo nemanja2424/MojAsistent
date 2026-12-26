@@ -5,7 +5,7 @@ import { findEffort, FIRST_WORD_SECONDS, GPT_SUMMARIZER, MAIN_MODEL, type ChatMo
 import { cleanTitle, detectLanguage, type Language } from "./chat-text";
 import { askChatGpt, getChatGptModels, toChatGptError } from "./chatgpt";
 import { formatDay, type Day } from "./day";
-import { RajkaError } from "./rajka-error";
+import { BusyError, RajkaError } from "./rajka-error";
 import { citePages } from "./search-text";
 import { toSources, type Source } from "./sources";
 import { RESEARCH_WAIT } from "./tavily";
@@ -144,7 +144,8 @@ ${summary}`
   }`;
 }
 
-type RequestOptions = { model: ChatModel; think: boolean; maxTokens: number; stream: boolean; signal: AbortSignal };
+/** `schema` je JSON šema kojom servis ograničava oblik odgovora. */
+type RequestOptions = { model: ChatModel; think: boolean; maxTokens: number; stream: boolean; signal: AbortSignal; schema?: object };
 
 async function request(messages: Message[], options: RequestOptions) {
   const key = process.env.NVIDIA_API_KEY;
@@ -161,6 +162,7 @@ async function request(messages: Message[], options: RequestOptions) {
       // Potrošnja stiže uz svaki deo, pa je poznata i kad se odgovor zaustavi.
       ...(options.stream && { stream_options: { include_usage: true, continuous_usage_stats: true } }),
       chat_template_kwargs: { enable_thinking: options.think },
+      ...(options.schema && { response_format: { type: "json_schema", json_schema: { name: "reply", schema: options.schema } } }),
     }),
     signal: options.signal,
   });
@@ -175,10 +177,10 @@ async function request(messages: Message[], options: RequestOptions) {
   if (hasMedia && [400, 415, 422].includes(response.status)) {
     throw new RajkaError("AI servis nije prihvatio prilog. Probaj manji fajl ili drugi oblik.");
   }
-  if (response.status === 429) throw new RajkaError("Previše pitanja odjednom. Sačekaj malo, pa pokušaj ponovo.");
+  if (response.status === 429) throw new BusyError("Previše pitanja odjednom. Sačekaj malo, pa pokušaj ponovo.");
   if (response.status === 401 || response.status === 403) throw new RajkaError("Servis ne prihvata ključ. Proveri NVIDIA_API_KEY.");
   if (response.status === 404) throw new RajkaError(`Model ${options.model.label} trenutno nije dostupan. Izaberi drugi model.`);
-  throw new RajkaError(`Model ${options.model.label} trenutno ne radi. Pokušaj ponovo ili izaberi drugi model.`);
+  throw new BusyError(`Model ${options.model.label} trenutno ne radi. Pokušaj ponovo ili izaberi drugi model.`);
 }
 
 /** Redovi „data: ...“ iz odgovora koji stiže u delovima. */
@@ -271,7 +273,14 @@ export type AnswerSettings = Thinking & {
   /** Najviše Tavily kredita za ovo pitanje. */
   creditCap: number;
 };
-type AnswerOptions = AnswerSettings & { chatId: string; today: Day; log: AnswerLog; signal: AbortSignal };
+type AnswerOptions = AnswerSettings & {
+  chatId: string;
+  today: Day;
+  log: AnswerLog;
+  signal: AbortSignal;
+  /** Ono što je agent već našao. Tada se na internetu više ne traži. */
+  findings?: Findings;
+};
 
 /** Dopuna uz poslednje pitanje, koja se ne čuva u razgovoru. */
 function addNote(turns: Turn[], note: string): Turn[] {
@@ -293,13 +302,28 @@ async function askPlan(turns: Turn[], rules: string, note: string, log: AnswerLo
   return String(data.choices?.[0]?.message?.content ?? "");
 }
 
+type DataOptions = { schema: object; think: boolean; maxTokens: number; signal: AbortSignal; log: AnswerLog };
+
+/** Odgovor glavnog modela kao JSON zadatog oblika. Uz `turns` vidi ceo razgovor i priloge, a `material` ide uz poslednje pitanje. */
+export async function askData(rules: string, material: string, { log, ...options }: DataOptions, turns?: Turn[]): Promise<unknown> {
+  const settings = { ...options, model: MAIN_MODEL, stream: false };
+  const response = turns
+    ? await requestAnswer(rules, addNote(turns, material), settings)
+    : await request([{ role: "system", content: rules }, { role: "user", content: material }], settings);
+  const data = await response.json();
+  if (data.usage) Object.assign(logCall(log), toTokens(data.usage));
+  const text = String(data.choices?.[0]?.message?.content ?? "");
+  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+}
+
 async function* askNvidia(system: string, turns: Turn[], options: AnswerOptions): AsyncGenerator<AnswerPart> {
-  const { model, think, visuals, web, creditCap, today, log, signal } = options;
-  const maxTokens = think ? 12_000 : visuals || web === "research" || web === "deep" ? 6000 : 3000;
+  const { model, think, visuals, web, creditCap, today, log, signal, findings } = options;
+  const maxTokens = think ? 12_000 : visuals || findings || web === "research" || web === "deep" ? 6000 : 3000;
   const { pages, note }: Findings =
-    web === "off"
-      ? { pages: [], note: "" }
-      : yield* findPages({ mode: web, cap: creditCap, log, today, signal, askPlan: (rules, request) => askPlan(turns, rules, request, log, signal) });
+    findings ? findings
+      : web === "off" ? { pages: [], note: "" }
+      // Kad agent zaključi da veliki posao nije potreban, na pitanje odgovara obična pretraga.
+      : yield* findPages({ mode: web === "agent" ? "search" : web, cap: creditCap, log, today, signal, askPlan: (rules, request) => askPlan(turns, rules, request, log, signal) });
   const notes = [note, visuals && turns.at(-1)!.content ? VISUAL_REMINDER : ""].filter(Boolean).join("\n\n");
   const response = await requestAnswer(system, notes ? addNote(turns, notes) : turns, { model, think, maxTokens, stream: true, signal });
 
@@ -436,6 +460,7 @@ export async function* streamAnswer(
     summary: string;
     today: Day;
     log: AnswerLog;
+    findings?: Findings;
   },
   stop: AbortSignal,
 ): AsyncGenerator<AnswerPart> {

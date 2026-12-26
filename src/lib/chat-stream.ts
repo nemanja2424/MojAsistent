@@ -1,9 +1,15 @@
+import type { AgentTask } from "./agent-state";
+
 /** Šta server šalje dok Rajka odgovara, svaki događaj u svom redu. */
 export type ChatEvent =
   | { type: "start"; chatId: string; questionId: string }
   | { type: "thinking" }
   | { type: "searching" }
   | { type: "text"; text: string }
+  /** Agent je završio korak. Stiže ceo pregled posla. */
+  | { type: "task"; task: AgentTask }
+  /** Agent čeka korisnika ili je zaustavljen, pa odgovora još nema. */
+  | { type: "paused" }
   | { type: "done"; answerId: string; isPartial: boolean }
   /** AI je dao ime chatu ili sažeo stariji deo. Stiže posle „done“. */
   | { type: "title" }

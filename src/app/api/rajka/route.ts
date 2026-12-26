@@ -1,3 +1,6 @@
+import { runAgent } from "@/lib/agent";
+import { MAX_ROWS, type AgentAction, type AgentTask } from "@/lib/agent-state";
+import { AGENT_BUSY_SECONDS, deleteTask } from "@/lib/agent-tasks";
 import { newLog, summarizeLog } from "@/lib/answer-info";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { findAvailableModel } from "@/lib/chatgpt";
@@ -12,16 +15,31 @@ import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, typ
 import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
 import { getToday } from "@/lib/settings";
-import { cleanLinks, toSources, type Source } from "@/lib/sources";
+import { AGENT_SOURCES, cleanLinks, toSources, type Source } from "@/lib/sources";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
 import { findCreditCap, findWebChoice, type WebMode } from "@/lib/web-modes";
 
 /** Chat ostaje zauzet malo duže od najdužeg odgovora i ispravke prikaza, za slučaj da se server ugasi usred njega. */
-const busySeconds = (model: ChatModel, web: WebMode) => (answerTimeout(model, web) + FIX_TIMEOUT) / 1000 + 30;
+const busySeconds = (model: ChatModel, web: WebMode) =>
+  web === "agent" ? AGENT_BUSY_SECONDS : (answerTimeout(model, web) + FIX_TIMEOUT) / 1000 + 30;
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-type Asked = Omit<Question, "files" | "choice"> & { modelId: unknown; think: boolean; effort: unknown; visuals: boolean; web: WebMode; creditCap: number };
+type Asked = Omit<Question, "files" | "choice"> & { action: AgentAction | null; modelId: unknown; think: boolean; effort: unknown; visuals: boolean; web: WebMode; creditCap: number };
+
+/** Izbor sa kartice agenta. */
+function readAction(input: unknown): AgentAction | null {
+  if (typeof input !== "object" || input === null) return null;
+  const { type, text, dropped, added } = input as Record<string, unknown>;
+  if (type !== "go" && type !== "replan" && type !== "write") return null;
+  const change = typeof text === "string" ? text.trim().slice(0, 1000) : "";
+  if (type === "replan" && !change) return null;
+  return {
+    type, text: change,
+    dropped: Array.isArray(dropped) ? dropped.filter((id) => Number.isInteger(id)) : [],
+    added: Array.isArray(added) ? added.filter((name) => typeof name === "string" && name.trim()).map((name) => name.trim().slice(0, 200)).slice(0, MAX_ROWS) : [],
+  };
+}
 
 function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   let body: unknown;
@@ -31,7 +49,10 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think, effort, visuals, web, creditCap } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort, visuals, web, creditCap, action: choice } = body as Record<string, unknown>;
+  // Nastavak posla agenta je nov odgovor na isto pitanje.
+  const action = body && "action" in body ? readAction(choice) : null;
+  if ("action" in body && (!action || mode !== "retry")) return null;
   if (mode !== "send" && mode !== "retry" && mode !== "edit") return null;
   if (chatId !== null && !isId(chatId)) return null;
   if (chatId === null && mode !== "send") return null;
@@ -40,8 +61,8 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
   return {
-    chatId, mode, text: question, modelId: model, think: think === true, effort, visuals: visuals === true,
-    web: findWebChoice(web).id, creditCap: findCreditCap(creditCap),
+    chatId, mode, text: question, action, modelId: model, think: think === true, effort, visuals: visuals === true,
+    web: action ? "agent" : findWebChoice(web).id, creditCap: findCreditCap(creditCap),
   };
 }
 
@@ -70,7 +91,10 @@ export async function POST(request: Request) {
   }
 
   const today = await getToday(user);
-  const { think, visuals, web, creditCap } = question;
+  const { think, visuals, creditCap, action } = question;
+  // Agent radi samo sa NVIDIA modelima. Započet posao se nastavlja i kad je u chatu u međuvremenu izabran drugi.
+  const worker = action && model.provider !== "nvidia" ? MAIN_MODEL : model;
+  const web = question.web === "agent" && worker.provider !== "nvidia" ? "search" : question.web;
   const effort = findEffort(model, question.effort);
   let started: Started;
   try {
@@ -79,6 +103,8 @@ export async function POST(request: Request) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });
     throw error;
   }
+  // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi.
+  if (question.mode !== "send" && web !== "agent") await deleteTask(started.questionId);
 
   const encoder = new TextEncoder();
   let isGone = false;
@@ -88,7 +114,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, { model, think, effort, visuals, web, creditCap }, send).finally(() => {
+      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap }, action, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -110,6 +136,7 @@ async function answer(
   started: Started,
   today: Day,
   options: AnswerSettings,
+  action: AgentAction | null,
   send: (event: ChatEvent) => void,
 ) {
   const { chatId, questionId, turns, summary } = started;
@@ -120,15 +147,25 @@ async function answer(
   let tokens = 0;
   let sources: Source[] = [];
   const log = newLog();
+  const agent: { task: AgentTask | null } = { task: null };
   const startedAt = Date.now();
   let firstWordMs: number | null = null;
   let problem = "Zaustavljeno pre odgovora.";
   try {
     send({ type: "start", chatId, questionId });
     try {
-      for await (const part of streamAnswer({ turns, chatId, summary, today, log, ...options }, controller.signal)) {
+      const talk = { turns, chatId, summary, today, log };
+      const onTask = (task: AgentTask) => {
+        agent.task = task;
+        send({ type: "task", task });
+      };
+      const parts =
+        options.web === "agent"
+          ? runAgent({ ...talk, questionId, settings: options, action }, onTask, controller.signal)
+          : streamAnswer({ ...talk, ...options }, controller.signal);
+      for await (const part of parts) {
         if (part.type === "thinking" || part.type === "searching") send({ type: part.type });
-        else if (part.type === "sources") sources = toSources([...sources, ...part.sources]);
+        else if (part.type === "sources") sources = toSources([...sources, ...part.sources], agent.task ? AGENT_SOURCES : undefined);
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;
         else {
@@ -148,9 +185,13 @@ async function answer(
     const { model, think, effort, visuals, web } = options;
     const info = {
       model: model.name, provider: model.provider, think: model.provider === "nvidia" && think, effort, visuals, web,
-      ...summarizeLog(log), firstWordMs, totalMs: Date.now() - startedAt,
+      ...summarizeLog(log), ...(agent.task && { credits: agent.task.state.credits }), firstWordMs, totalMs: Date.now() - startedAt,
     };
     const answerId = await finishAnswer(chatId, questionId, { text: cleanLinks(text.trim()), isPartial, tokens, sources, info });
+    if (!answerId && agent.task && !text.trim()) {
+      send({ type: "paused" });
+      return;
+    }
     if (!answerId) {
       send({ type: "error", message: text.trim() ? "Ovaj chat više nije dostupan." : problem });
       return;

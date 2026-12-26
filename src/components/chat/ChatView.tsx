@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stopAnswer } from "@/actions/chats";
+import type { AgentAction, AgentTask } from "@/lib/agent-state";
 import { MAX_FILES } from "@/lib/chat-files";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
@@ -18,6 +19,7 @@ import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
 import { useAction, useApp } from "../AppProvider";
 import { useReadAloud } from "../ReadAloud";
 import ui from "../ui.module.css";
+import { AgentCard } from "./AgentCard";
 import { AnswerMenu } from "./AnswerMenu";
 import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments";
 import { ChatList } from "./ChatList";
@@ -63,6 +65,8 @@ type Live = {
   searching: string;
   /** Šta piše dok se čeka prva reč. */
   waiting: string;
+  /** Posao agenta, kad on radi. */
+  task: AgentTask | null;
 };
 
 /** Posle neuspeha je pitanje ili sačuvano, ili vraćeno u polje. */
@@ -139,11 +143,13 @@ type Props = {
   /** null u novom chatu */
   memory: ChatMemory | null;
   chatGpt: ChatGptChoice;
+  /** Poslovi agenta u ovom chatu, po pitanjima. */
+  tasks: AgentTask[];
   /** Krediti za internet uz NVIDIA modele, ili null ako nije podešen. */
   searchUsage: SearchUsage | null;
 };
 
-export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Props) {
+export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage }: Props) {
   const { user, others } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
@@ -201,7 +207,9 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
   const lastQuestion = messages.findLast((message) => message.role === "user");
   const isEditing = editing !== null && !isBusy && editing.questionId === lastQuestion?.id;
   const problemHere = problem?.chatId === chatId && !isBusy ? problem : null;
-  const isUnanswered = !isBusy && last?.role === "user";
+  /** Posao na poslednjem pitanju: samo on može da se nastavi. */
+  const lastTask = tasks.find((task) => task.questionId === lastQuestion?.id) ?? null;
+  const isUnanswered = !isBusy && last?.role === "user" && !lastTask;
   const showAuthors = chat?.isPrivate === false || messages.some(({ authorId }) => authorId !== null && authorId !== user.id);
 
   const refreshEvery = isAnsweringElsewhere ? 2000 : chat && !chat.isPrivate && !active ? 8000 : null;
@@ -239,7 +247,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
     if (refusals.length > 0) setProblem({ chatId, message: refusals.join(" "), isSaved: false });
   };
 
-  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = [], asked = model) => {
+  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = [], asked = model, action: AgentAction | null = null) => {
     const run = ++lastRun.current;
     request.current?.abort();
     const controller = new AbortController();
@@ -257,6 +265,8 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
       question: mode === "retry" ? toQuestion(target!) : ownQuestion,
       replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
       text: "", status: null, searching: findWebChoice(webFor(asked)).working, waiting: asked.isUnreliable ? `Čekam da se ${asked.label} javi…` : "",
+      // Posao koji se nastavlja vidi se odmah, a ne tek kad server javi prvi korak.
+      task: action && action.type !== "replan" ? lastTask : null,
     });
     toBottom();
 
@@ -270,7 +280,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web: webFor(asked), creditCap }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web: webFor(asked), creditCap, ...(action && { action }) }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -292,6 +302,11 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
             const isStillHere = !new URLSearchParams(window.location.search).has("chat");
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
           } else if (event.type === "thinking" || event.type === "searching") update({ status: event.type });
+          else if (event.type === "task") update({ task: event.task, status: null });
+          else if (event.type === "paused") {
+            isFinished = true;
+            giveUp(null);
+          }
           else if (event.type === "text") {
             answer += event.text;
             hasText = true;
@@ -325,6 +340,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
     void ask(mode, content, isEditing ? [] : files);
   };
   const retry = () => void ask("retry", "");
+  const continueTask = (action: AgentAction) => void ask("retry", "", [], model, action);
   const retryWithMain = () => {
     chooseModel(MAIN_MODEL);
     void ask("retry", "", [], MAIN_MODEL);
@@ -465,6 +481,17 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
                   </div>
                 </article>
               )}
+              {tasks
+                .filter(({ questionId }) => questionId === message.id)
+                .map((task) => (
+                  <AgentCard
+                    key={`${task.id}-${task.status}`}
+                    task={task}
+                    isRunning={isAnsweringElsewhere && task === lastTask}
+                    onAction={!isBusy && task === lastTask ? continueTask : null}
+                    cap={creditCap}
+                  />
+                ))}
               {memory?.summary && message.id === memory.until && (
                 <button type="button" className={styles.divider} aria-haspopup="dialog" onClick={() => setIsContextOpen(true)}>
                   <span>Rajka stariji deo pamti kao sažetak</span>
@@ -476,7 +503,8 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
           {active && (
             <>
               <Question question={active.question} showAuthor={showAuthors} userId={user.id} />
-              <article className={styles.answer} aria-label="Rajka" aria-busy="true">
+              {active.task && <AgentCard task={active.task} isRunning onAction={null} cap={creditCap} />}
+              <article className={styles.answer} aria-label="Rajka" aria-busy="true" hidden={active.task !== null && !active.text}>
                 {active.text && <Answer text={active.text} isLive />}
                 {(!active.text || active.status === "searching") && (
                   <Writing
@@ -488,22 +516,24 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
               </article>
             </>
           )}
-          {isAnsweringElsewhere && <Writing label="" />}
+          {isAnsweringElsewhere && lastTask?.status !== "running" && <Writing label="" />}
 
           {(isUnanswered || problemHere?.isSaved) && (
             <div className={styles.problem} role="alert">
               <p>{problemHere?.isSaved ? problemHere.message : "Na ovo pitanje nema odgovora."}</p>
-              <div className={styles.problemActions}>
-                <button type="button" className={ui.chip} onClick={retry}>
-                  <RefreshCw size={18} aria-hidden="true" />
-                  Pokušaj ponovo
-                </button>
-                {model.id !== MAIN_MODEL.id && (
-                  <button type="button" className={ui.chip} onClick={retryWithMain}>
-                    Pređi na {MAIN_MODEL.label}
+              {!lastTask && (
+                <div className={styles.problemActions}>
+                  <button type="button" className={ui.chip} onClick={retry}>
+                    <RefreshCw size={18} aria-hidden="true" />
+                    Pokušaj ponovo
                   </button>
-                )}
-              </div>
+                  {model.id !== MAIN_MODEL.id && (
+                    <button type="button" className={ui.chip} onClick={retryWithMain}>
+                      Pređi na {MAIN_MODEL.label}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

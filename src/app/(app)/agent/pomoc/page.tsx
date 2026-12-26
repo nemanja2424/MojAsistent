@@ -1,5 +1,5 @@
 import {
-  Bot, Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, MessageCircle,
+  Bot, Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, ListChecks, MessageCircle,
   Paperclip, Pencil, Plus, RefreshCw, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2, type LucideIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -72,6 +72,15 @@ const UNDER_ANSWER: Row[] = [
   ["Olovka", "Stoji ispod tvog poslednjeg pitanja: ispraviš ga i Rajka odgovara ponovo.", Pencil],
 ];
 
+const AGENT: Row[] = [
+  ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, istraživanje propisa. Izaberi „Agent“ u meniju globusa."],
+  ["Plan", "Prvo ti pokaže šta je razumeo i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni."],
+  ["Pregled spiska", "Kad nađe kandidate, ti izbaciš višak ili dodaš svoje. Tek onda ulazi u svaku stavku posebno."],
+  ["Granica kredita", "Ne prelazi ono što je na klizaču. Kad stigne dotle, napiše šta ima, a dugme „Nastavi“ radi dalje."],
+  ["Trajanje", "Više minuta. Radi i kad zaključaš telefon, a računar na kome je aplikacija mora da bude upaljen."],
+  ["Obaveze", "Napiši „ubaci mi u obaveze“ i na kraju dobijaš predlog. U plan ulazi samo ono što potvrdiš."],
+];
+
 const VISUALS: Row[] = [
   ["Grafikoni", "Stubičasti, horizontalni, linijski, kružni, radarski, levak i toplotna mapa. Svaki može da se vidi i kao tabela."],
   ["Planovi", "Ciljevi, ključni brojevi, tabla sa kolonama, vremenska linija i gantogram."],
@@ -94,7 +103,7 @@ const GESTURES: Row[] = [
 ];
 
 const PRIVACY: Row[] = [
-  ["Ne vidi tvoje obaveze", "Za sada ne zna šta ti je u planu i navikama, niti može nešto da upiše."],
+  ["Ne vidi tvoje obaveze", "Za sada ne zna šta ti je u planu i navikama. Obaveze može samo da predloži, a upisuješ ih ti."],
   ["Ume da pogreši", "Važne brojeve, zdravlje, pravo i novac uvek proveri."],
   ["Nemotron i Qwen", "Razgovor i fajlovi idu NVIDIA-i, koja sme da ih koristi za svoje modele. Ne šalji lozinke ni poverljive podatke."],
   ["GPT modeli", "Razgovor i fajlovi idu OpenAI-ju, preko povezane ChatGPT pretplate."],
@@ -159,6 +168,10 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
               ` Besplatno je ${formatCount(searchUsage.monthLimit)} kredita mesečno za sve naloge, a Rajka staje na ${formatCount(searchUsage.monthStop)}. Potrošnja je u Podešavanjima, pod Rajka.`}{" "}
             Uz GPT modele globus samo uključuje i isključuje pretragu, i ne troši kredite.
           </p>
+        </SettingsSection>
+        <SettingsSection Icon={ListChecks} title="Agent" value="Veći posao u više koraka">
+          <Rows rows={AGENT} />
+          <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
         </SettingsSection>
         <SettingsSection Icon={ChartColumn} title="Grafikoni i dijagrami" value="Šta sve može da nacrta">
           <Rows rows={VISUALS} />

@@ -12,7 +12,7 @@ import { crawlCredits, findWebChoice, leastCredits, mapCredits, pagesWithin, WEB
 /** Pita brz model šta da se donese. `note` ide uz poslednje pitanje. */
 type AskPlan = (rules: string, note: string) => Promise<string>;
 /** `cap` je najviše kredita za ovo pitanje. */
-type Options = { mode: Exclude<WebMode, "off">; cap: number; log: AnswerLog; today: Day; askPlan: AskPlan; signal: AbortSignal };
+type Options = { mode: Exclude<WebMode, "off" | "agent">; cap: number; log: AnswerLog; today: Day; askPlan: AskPlan; signal: AbortSignal };
 type Progress = { type: "searching" } | { type: "thinking" };
 /** `note` ide uz pitanje. Prazna je kad internet nije bio potreban. */
 export type Findings = { pages: Page[]; note: string };
