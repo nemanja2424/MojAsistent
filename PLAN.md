@@ -88,7 +88,8 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Navigacija se skriva samo dok je otvorena tastatura.
 - Agent (`Docs/agent.md`): opcija „Rajka istražuje“ u meniju globusa, samo za Nemotron i Qwen. Sam pravi plan, traži, ulazi u svaku stavku i piše rezultat, u granici kredita sa klizača. Karticu plana svako može da ukine u podešavanjima. Oba Tavily izveštaja ostaju dok se agent ne pokaže boljim.
 - Pomoć (`/agent/pomoc`) otvara se iz liste chatova, sa tri tačke iznad dugmeta „Chat“. Kad Rajka dobije novu mogućnost, dopuni i nju.
-- Kasnije: da Rajka sama upisuje šta zna o korisniku (a pravila samo kad joj se kaže), pa dodavanje i menjanje obaveza i navika (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi).
+- Pamćenje (`src/lib/memory-rules.ts`, tabele `rajka_memories` i `rajka_memory_changes`): uporedo sa odgovorom se u pozadini čita poslednja korisnikova poruka i pamte trajne stvari o njemu, najviše 60. Posle GPT modela to radi GPT-6.1 Terra, posle Nemotrona i Qwena Nemotron; kad Terra ne može, ne prelazi se na Nemotron. Model predlaže, a kod proverava: podatak mora da piše u poruci, pravilo ulazi samo kad je jasno traženo (inače se nudi dugme), osetljivo samo uz „zapamti“, a lozinke i brojevi kartica nikad. Ispod odgovora piše šta je zapamćeno i može da se poništi; poništeno se ne upisuje ponovo. U inkognito i zajedničkom chatu se ne pamti i zapamćeno se ne koristi.
+- Kasnije: dodavanje i menjanje obaveza i navika (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi).
 
 ### Brzi unos (+)
 - Jedno polje. Primeri: `zubar 14.2. u 15h`, `sutra pozovi Marka`, `za 2 dana predaja projekta`, `odluka: pravila giveawaya`.

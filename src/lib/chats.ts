@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, summarizeAt, visibleMedia } from "./chat-memory";
 import type { ChatModel, ModelChoice } from "./chat-models";
 import type { Attachment } from "./chat-upload";
-import { db } from "./db";
+import { db, transaction } from "./db";
 import type { ChatOptions } from "./rajka-settings";
 import { summarize, type Turn, type TurnFile } from "./rajka";
 import type { User } from "./session";
@@ -11,6 +11,7 @@ import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
 import { getHabitNames } from "./habits";
 import { getItemStates } from "./items";
+import { getMemoryChanges } from "./memory";
 import type { PlannerRef, ShownRef } from "./planner-refs";
 import type { Chat, ChatMemory, ChatMessage } from "./types";
 
@@ -46,7 +47,7 @@ export async function getChats(user: User): Promise<Chat[]> {
 }
 
 export async function getMessages(user: User, chatId: string): Promise<ChatMessage[]> {
-  const { rows } = await db().query<ChatMessage>(
+  const messages = db().query<Omit<ChatMessage, "refs" | "memory">>(
     `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.sources, m.info, m.created_at AS "createdAt",
             coalesce((SELECT json_agg(json_build_object('id', f.id::text, 'name', f.name, 'kind', f.kind) ORDER BY f.id)
                       FROM chat_files f WHERE f.message_id = m.id), '[]') AS files
@@ -54,7 +55,8 @@ export async function getMessages(user: User, chatId: string): Promise<ChatMessa
      WHERE m.chat_id = $2 AND ${IS_VISIBLE} ORDER BY m.id`,
     [user.id, chatId],
   );
-  return withRefs(user, rows);
+  const [{ rows }, changes] = await Promise.all([messages, getMemoryChanges(user, chatId)]);
+  return withRefs(user, rows.map((message) => ({ ...message, memory: changes.get(message.id) ?? [] })));
 }
 
 /** Uz svaki odgovor stavlja nađene obaveze i navike kakve su sada, bez obrisanih i tuđih privatnih. */
@@ -96,21 +98,6 @@ export async function getImage(user: User, fileId: string): Promise<Buffer | nul
     [user.id, fileId],
   );
   return rows[0]?.image ?? null;
-}
-
-async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await db().connect();
-  try {
-    await client.query("BEGIN");
-    const result = await work(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
 }
 
 /** Pitanje ne može da se postavi. Poruka je za korisnika. */

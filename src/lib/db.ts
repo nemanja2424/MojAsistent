@@ -1,5 +1,5 @@
 import "server-only";
-import { Pool, types } from "pg";
+import { Pool, types, type PoolClient } from "pg";
 
 // DATE ostaje tekst "YYYY-MM-DD". Pretvaranje u Date bi moglo da pomeri dan zbog vremenske zone.
 types.setTypeParser(types.builtins.DATE, (value) => value);
@@ -18,4 +18,19 @@ function createPool() {
 // Jedan pool i kad razvojni server ponovo učita modul.
 export function db() {
   return (globalForDb.pool ??= createPool());
+}
+
+export async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await db().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }

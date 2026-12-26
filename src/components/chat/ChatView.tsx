@@ -29,6 +29,7 @@ import { Composer } from "./Composer";
 import { ContextButton, ContextSheet } from "./ContextSheet";
 import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
+import { MemoryNotes } from "./MemoryNote";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
 import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
@@ -329,7 +330,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             isFinished = true;
             giveUp({ chatId: savedIn, message: event.message, isSaved: true });
           } else {
-            // „done“, „title“ i „summary“
+            // „done“, „title“, „summary“ i „memory“
             isFinished = true;
             startTransition(() => router.refresh());
           }
@@ -492,6 +493,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <Looked message={message} />
+                  <MemoryNotes changes={message.memory} />
                   <div className={styles.actions}>
                     <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
                     <button

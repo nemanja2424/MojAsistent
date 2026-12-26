@@ -16,6 +16,8 @@ export type ChatEvent =
   /** AI je dao ime chatu ili sažeo stariji deo. Stiže posle „done“. */
   | { type: "title" }
   | { type: "summary" }
+  /** Rajka je nešto zapamtila. I ovo stiže posle „done“. */
+  | { type: "memory" }
   | { type: "error"; message: string };
 
 /** Događaji redom kojim stižu, grupisani po primljenom delu. */

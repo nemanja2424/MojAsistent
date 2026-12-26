@@ -4,6 +4,7 @@ import { useOptimistic, useRef, useState } from "react";
 import { saveRajkaSettings } from "@/actions/settings";
 import { describeEffort, findEffort, findModel, MODELS } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
+import type { Memory } from "@/lib/memory-rules";
 import { ANSWER_LENGTHS, MAX_ABOUT, MAX_RULES, startOptions, type RajkaSettings as Settings } from "@/lib/rajka-settings";
 import type { SearchUsage } from "@/lib/tavily";
 import { AGENT_CAPS, findWebChoice } from "@/lib/web-modes";
@@ -12,6 +13,7 @@ import { EffortSheet } from "./chat/EffortSheet";
 import { ModelSheet, type ChatGptChoice } from "./chat/ModelSheet";
 import { WebSheet } from "./chat/WebSheet";
 import { Segmented } from "./fields";
+import { MemoriesSheet } from "./RajkaMemories";
 import { SettingsButton, SettingsGroup, SettingsSwitch } from "./SettingsRow";
 import settingsStyles from "./settings.module.css";
 import { Sheet } from "./Sheet";
@@ -42,11 +44,11 @@ const LENGTH_NOTES: Record<Settings["answerLength"], string> = {
 };
 
 /** Sve se čuva čim se izabere, osim teksta, koji ima svoje dugme. */
-export function RajkaSettings({ saved, chatGpt, searchUsage }: { saved: Settings; chatGpt: ChatGptChoice; searchUsage: SearchUsage | null }) {
+export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved: Settings; memories: Memory[]; chatGpt: ChatGptChoice; searchUsage: SearchUsage | null }) {
   const { others, showToast } = useApp();
   const { run } = useAction();
   const [settings, apply] = useOptimistic(saved, (current, change: Partial<Settings>) => ({ ...current, ...change }));
-  const [open, setOpen] = useState<TextKey | "model" | "effort" | "web" | null>(null);
+  const [open, setOpen] = useState<TextKey | "memories" | "model" | "effort" | "web" | null>(null);
   const close = () => setOpen(null);
   const save = (change: Partial<Settings>, onDone?: () => void) =>
     run(() => saveRajkaSettings(change), {
@@ -79,6 +81,20 @@ export function RajkaSettings({ saved, chatGpt, searchUsage }: { saved: Settings
           />
           <p>{LENGTH_NOTES[settings.answerLength]}</p>
         </div>
+      </SettingsGroup>
+
+      <SettingsGroup
+        id="memory-title"
+        title="Pamćenje"
+        note="Trajne stvari koje pomeneš u privatnim chatovima. Idu uz svako pitanje, i NVIDIA-i, koja sme da ih koristi za svoje modele."
+      >
+        <SettingsSwitch
+          title="Sama pamti o meni"
+          value={settings.remembers ? "Ispod odgovora piše šta je zapamtila" : "Ne pamti i ne koristi zapamćeno"}
+          isOn={settings.remembers}
+          onChange={(remembers) => save({ remembers })}
+        />
+        <SettingsButton title="Rajka je zapamtila" value={memories.at(-1)?.content ?? "Još ništa"} onClick={() => setOpen("memories")} />
       </SettingsGroup>
 
       <SettingsGroup
@@ -126,6 +142,7 @@ export function RajkaSettings({ saved, chatGpt, searchUsage }: { saved: Settings
       </SettingsGroup>
 
       {(open === "about" || open === "rules") && <TextSheet name={open} saved={settings[open]} onClose={close} />}
+      {open === "memories" && <MemoriesSheet memories={memories} onClose={close} />}
       {open === "model" && <ModelSheet current={model} chatGpt={chatGpt} onChoose={({ id }) => save({ model: id, effort: null })} onClose={close} />}
       {open === "effort" && effort && <EffortSheet model={model} current={effort} onChoose={(next) => save({ effort: next })} onClose={close} />}
       {open === "web" && (

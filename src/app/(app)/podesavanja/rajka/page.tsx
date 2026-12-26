@@ -10,6 +10,7 @@ import { VoiceUsage } from "@/components/VoiceUsage";
 import { getChatGptModels, getChatGptStatus } from "@/lib/chatgpt";
 import { formatCount } from "@/lib/format";
 import { canManageVoice, getVoiceUsage } from "@/lib/google-voice";
+import { getMemories } from "@/lib/memory";
 import { requireSession } from "@/lib/session";
 import { getRajkaSettings } from "@/lib/settings";
 import { getSearchUsage } from "@/lib/tavily";
@@ -19,8 +20,8 @@ export const metadata: Metadata = { title: "Podešavanja Rajke" };
 
 export default async function RajkaSettingsPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   const user = await requireSession();
-  const [{ chat }, saved, chatGpt, { isConnected }, searchUsage, voiceUsage] = await Promise.all([
-    searchParams, getRajkaSettings(user), getChatGptModels(), getChatGptStatus(), getSearchUsage(), getVoiceUsage(),
+  const [{ chat }, saved, chatGpt, { isConnected }, searchUsage, voiceUsage, memories] = await Promise.all([
+    searchParams, getRajkaSettings(user), getChatGptModels(), getChatGptStatus(), getSearchUsage(), getVoiceUsage(), getMemories(user),
   ]);
   // Iz liste chatova se vraća na isti chat, a odavde na podešavanja.
   const back =
@@ -29,7 +30,7 @@ export default async function RajkaSettingsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Rajka" subtitle="Izbori se čuvaju odmah i važe na svim tvojim uređajima" back={back} />
-      <RajkaSettings saved={saved} chatGpt={{ isConnected, models: chatGpt.list, error: chatGpt.error, canManage: user.isAdmin }} searchUsage={searchUsage} />
+      <RajkaSettings saved={saved} memories={memories} chatGpt={{ isConnected, models: chatGpt.list, error: chatGpt.error, canManage: user.isAdmin }} searchUsage={searchUsage} />
       <SettingsGroup id="links-title" title="Glas, veze i potrošnja" note="Zajedno za sve naloge.">
         {voiceUsage && (
           <SettingsSection

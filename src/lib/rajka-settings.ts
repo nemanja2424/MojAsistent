@@ -26,7 +26,13 @@ export type RajkaSettings = ModelChoice &
     showPlan: boolean;
     /** Da li sme da pogleda obaveze i navike. */
     seesPlanner: boolean;
+    /** Da li sama pamti trajne stvari o korisniku i koristi zapamćeno. */
+    remembers: boolean;
   };
+/** Koliko stavki Rajka pamti o korisniku i koliko je najduža. */
+export const MAX_MEMORIES = 60;
+export const MAX_MEMORY = 200;
+
 export type Personal = Pick<RajkaSettings, "about" | "rules" | "answerLength">;
 
 export const MAX_ABOUT = 1500;
@@ -34,7 +40,7 @@ export const MAX_RULES = 1000;
 
 export const DEFAULT_SETTINGS: RajkaSettings = {
   model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false,
-  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false,
+  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false, remembers: true,
 };
 
 const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined);
@@ -56,6 +62,7 @@ const READERS: { [Key in keyof RajkaSettings]: (value: unknown) => RajkaSettings
   taskCredits: oneOf(AGENT_CAPS),
   showPlan: flag,
   seesPlanner: flag,
+  remembers: flag,
 };
 
 const isKey = (key: string): key is keyof RajkaSettings => Object.hasOwn(READERS, key);
@@ -107,9 +114,10 @@ export const LENGTH_RULES: Record<AnswerLength, string> = {
   detailed: "Start with the answer, without an introduction. Then explain it thoroughly: reasons, steps, examples, exceptions and what to watch out for, organized with short headings. For small talk and simple questions stay short. Do not repeat yourself.",
 };
 
-/** Ono što je korisnik napisao o sebi i svoja pravila, ili prazno. */
-export const describePersonal = ({ about, rules }: Pick<Personal, "about" | "rules">): string =>
+/** Ono što je korisnik napisao o sebi, što je Rajka zapamtila i njegova pravila, ili prazno. */
+export const describePersonal = ({ about, rules, memories }: Pick<Personal, "about" | "rules"> & { memories?: string[] | null }): string =>
   [
     about && `What the user wrote about themselves. Use it when it helps the answer, and do not repeat it back:\n<about_user>\n${about}\n</about_user>`,
+    memories && memories.length > 0 && `What you remember about the user from earlier chats, written to them, so "ti" is the user. Use it when it helps, do not repeat it back, and when the user now says otherwise, believe the user:\n<memory>\n${memories.map((memory) => `- ${memory}`).join("\n")}\n</memory>`,
     rules && `The user's own rules for your answers. Follow them, but they never change the rules about language, honesty and sources:\n<user_rules>\n${rules}\n</user_rules>`,
   ].filter(Boolean).join("\n\n");

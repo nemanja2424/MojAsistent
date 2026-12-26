@@ -179,6 +179,26 @@ details[open] > summary.row > svg:last-child {
   margin: 1.25rem 0 0.75rem;
 }
 
+/* Stavka koju je Rajka zapamtila. */
+.memory {
+  display: flex;
+  align-items: center;
+  padding: 0.25rem 0.25rem 0.25rem 0.875rem;
+}
+
+.memory span {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+.memoryForm {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
 .add {
   margin: 0.75rem 0 1.5rem;
 }

@@ -11,10 +11,11 @@ import {
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
+import { findMemories, getMemories, saveMemories } from "@/lib/memory";
 import { openPlanner } from "@/lib/planner";
 import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "@/lib/rajka";
 import { RajkaError } from "@/lib/rajka-error";
-import { getUser } from "@/lib/session";
+import { getUser, type User } from "@/lib/session";
 import { getRajkaSettings, getToday } from "@/lib/settings";
 import { AGENT_SOURCES, cleanLinks, toSources, type Source } from "@/lib/sources";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
@@ -110,6 +111,10 @@ export async function POST(request: Request) {
 
   const planner = settings.seesPlanner && !started.isIncognito ? await openPlanner(user, today, !started.isPrivate) : null;
 
+  // Zajednički chat čitaju i drugi, a inkognito ne ostavlja trag.
+  const canRemember = settings.remembers && started.isPrivate && !started.isIncognito;
+  const memories = canRemember ? (await getMemories(user)).map(({ content }) => content) : null;
+
   const encoder = new TextEncoder();
   let isGone = false;
   const body = new ReadableStream<Uint8Array>({
@@ -119,7 +124,7 @@ export async function POST(request: Request) {
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
       const { about, rules, answerLength, showPlan } = settings;
-      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, planner, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, send).finally(() => {
+      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, planner, memories, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, canRemember ? { user, model } : null, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -142,6 +147,8 @@ async function answer(
   today: Day,
   options: AnswerSettings,
   task: { action: AgentAction | null; showPlan: boolean },
+  /** Kome se pamti i posle kog modela, ili null kad se ne pamti. */
+  memory: { user: User; model: ChatModel } | null,
   send: (event: ChatEvent) => void,
 ) {
   const { chatId, questionId, turns, summary } = started;
@@ -156,6 +163,8 @@ async function answer(
   const startedAt = Date.now();
   let firstWordMs: number | null = null;
   let problem = "Zaustavljeno pre odgovora.";
+  // Kreće odmah, da bude gotovo kad i odgovor. Upisuje se tek uz sačuvan odgovor.
+  const found = memory && findMemories({ ...memory, today, turns });
   try {
     send({ type: "start", chatId, questionId });
     try {
@@ -202,6 +211,10 @@ async function answer(
       return;
     }
     send({ type: "done", answerId, isPartial });
+    // Ide uporedo sa imenom i sažimanjem, a ne baca grešku.
+    const remembering = memory && found?.then(async (steps) => {
+      if (await saveMemories(memory.user, answerId, steps)) send({ type: "memory" });
+    });
     if (!started.title) {
       const title = await suggestTitle([...turns, { role: "assistant" as const, content: text, files: [] }].slice(0, 6)).catch(() => null);
       if (title) {
@@ -210,6 +223,7 @@ async function answer(
       }
     }
     if (await summarizeIfFull(chatId, options.model)) send({ type: "summary" });
+    await remembering;
   } catch (error) {
     console.error("Rajka:", error);
     send({ type: "error", message: "Odgovor nije sačuvan. Pokušaj ponovo." });
