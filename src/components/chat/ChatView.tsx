@@ -13,6 +13,7 @@ import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
 import { listSources } from "@/lib/sources";
 import { capAfter, type RajkaSettings } from "@/lib/rajka-settings";
+import { hasWords } from "@/lib/search-match";
 import type { SearchUsage } from "@/lib/tavily";
 import { findWebChoice, type WebMode } from "@/lib/web-modes";
 import { readAnswer } from "@/lib/speech";
@@ -105,8 +106,26 @@ function useKeyboardFlag() {
   }, []);
 }
 
-/** Drži dno razgovora na ekranu dok odgovor raste, osim ako je strana pomerena naviše. */
-function useStickToBottom(chatId: string | null) {
+const SHOWN_MS = 3000;
+
+/** Dovodi na ekran poruku iz pretrage, i to deo u kome je nađena reč, i kratko ga označi. */
+function showMessage(id: string, word: string): boolean {
+  const message = document.getElementById(`poruka-${id}`);
+  if (!message) return false;
+  const texts = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
+  let part: HTMLElement | null = null;
+  while (word && !part && texts.nextNode()) {
+    if (hasWords(texts.currentNode.textContent ?? "", [word])) part = texts.currentNode.parentElement;
+  }
+  const shown = part ?? message;
+  shown.scrollIntoView({ block: part ? "center" : "start" });
+  shown.dataset.shown = "";
+  setTimeout(() => delete shown.dataset.shown, SHOWN_MS);
+  return true;
+}
+
+/** Drži dno razgovora na ekranu dok odgovor raste, osim ako je strana pomerena naviše ili otvorena na poruci iz pretrage. */
+function useStickToBottom(chatId: string | null, messageId: string | null, word: string) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const isStuck = useRef(true);
@@ -120,10 +139,10 @@ function useStickToBottom(chatId: string | null) {
   }, []);
 
   useLayoutEffect(() => {
-    isStuck.current = true;
+    isStuck.current = !messageId || !showMessage(messageId, word);
     const element = scroller.current!;
-    element.scrollTop = element.scrollHeight;
-  }, [chatId]);
+    if (isStuck.current) element.scrollTop = element.scrollHeight;
+  }, [chatId, messageId, word]);
 
   useEffect(() => {
     const element = scroller.current!;
@@ -161,7 +180,8 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const { user, others, showToast, startAdding } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
-  const chatId = useSearchParams().get("chat");
+  const params = useSearchParams();
+  const chatId = params.get("chat");
   const chat = chats.find(({ id }) => id === chatId) ?? null;
 
   const [live, setLive] = useState<Live | null>(null);
@@ -195,7 +215,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   /** Otvara link iz upravo završenog odgovora, sa stanjem chata koje tada važi. */
   const openLink = useRef<(link: OpenedLink) => void>(() => {});
   const request = useRef<AbortController | null>(null);
-  const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId);
+  const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId, params.get("poruka"), params.get("rec") ?? "");
   const { isReading, start: startReading, stop: stopReading, player } = useReadAloud();
   const [readId, setReadId] = useState<string | null>(null);
   useKeyboardFlag();
@@ -519,7 +539,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             <Fragment key={message.id}>
               {message.role === "user" ? (
                 <>
-                <Question question={toQuestion(message)} showAuthor={showAuthors} userId={user.id}>
+                <Question id={`poruka-${message.id}`} question={toQuestion(message)} showAuthor={showAuthors} userId={user.id}>
                   {message.content && <CopyButton label="Kopiraj poruku" getText={() => message.content} />}
                   {!isBusy && !isEditing && message.id === lastQuestion?.id && message.authorId === user.id && (
                     <button
@@ -541,7 +561,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                 <ChangeNotes changes={message.changes} />
                 </>
               ) : (
-                <article className={styles.answer} aria-label="Rajka">
+                <article id={`poruka-${message.id}`} className={styles.answer} aria-label="Rajka">
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <ChangeNotes changes={message.changes} />
@@ -754,18 +774,21 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
 }
 
 function Question({
+  id,
   question,
   showAuthor,
   userId,
   children,
 }: {
+  /** Za dolazak iz pretrage. */
+  id?: string;
   question: ShownQuestion;
   showAuthor: boolean;
   userId: string;
   children?: React.ReactNode;
 }) {
   return (
-    <article className={styles.question}>
+    <article id={id} className={styles.question}>
       {showAuthor && <p className={styles.author}>{question.authorId === userId ? "Ti" : question.authorName}</p>}
       {question.files.length > 0 && (
         <ul className={styles.files} aria-label="Prilozi">

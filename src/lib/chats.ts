@@ -10,7 +10,7 @@ import type { User } from "./session";
 import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
 import { getHabitNames } from "./habits";
-import { getItemStates } from "./items";
+import { getItemStates, plainSql } from "./items";
 import { getChanges } from "./changes";
 import { getMemoryChanges } from "./memory";
 import type { PlannerRef, ShownRef } from "./planner-refs";
@@ -43,6 +43,38 @@ export async function getChats(user: User): Promise<Chat[]> {
      WHERE ${IS_VISIBLE}
      ORDER BY "isPinned" DESC, c.updated_at DESC LIMIT ${LIST_LIMIT}`,
     [user.id, user.dayEndsAt],
+  );
+  return rows;
+}
+
+const SEARCH_LIMIT = 30;
+
+/** Chat u kome su nađene reči i njegova poslednja takva poruka, ili bez nje kad su reči samo u imenu. */
+export type FoundChat = Pick<Chat, "id" | "title" | "excerpt" | "day"> & {
+  messageId: string | null;
+  /** null: poruku je napisala Rajka */
+  author: string | null;
+  content: string | null;
+};
+
+/** Traži po imenu chata, tekstu poruka i imenima fajlova. Inkognito chatovi se ne pretražuju. */
+export async function findChats(user: User, words: string[]): Promise<FoundChat[]> {
+  const hasAll = (text: string) => `NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS word WHERE strpos(${plainSql(text)}, word) = 0)`;
+  const { rows } = await db().query<FoundChat>(
+    `SELECT c.id, c.title, coalesce((SELECT left(f.content, 80) FROM chat_messages f WHERE f.chat_id = c.id ORDER BY f.id LIMIT 1), '') AS excerpt,
+            ((c.updated_at AT TIME ZONE z.timezone) - $2::time::interval)::date AS day,
+            m.id AS "messageId", m.author, m.content
+     FROM chats c CROSS JOIN settings z
+     LEFT JOIN LATERAL (
+       SELECT t.id, CASE WHEN t.role = 'user' THEN coalesce(a.name, 'Obrisan nalog') END AS author, t.content
+       FROM chat_messages t LEFT JOIN users a ON a.id = t.author_id
+       WHERE t.chat_id = c.id
+         AND ${hasAll("concat_ws(' ', t.content, (SELECT string_agg(f.name, ' ') FROM chat_files f WHERE f.message_id = t.id))")}
+       ORDER BY t.id DESC LIMIT 1
+     ) m ON true
+     WHERE ${IS_VISIBLE} AND NOT c.is_incognito AND (m.id IS NOT NULL OR ${hasAll("c.title")})
+     ORDER BY c.updated_at DESC LIMIT ${SEARCH_LIMIT}`,
+    [user.id, user.dayEndsAt, words],
   );
   return rows;
 }

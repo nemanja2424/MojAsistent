@@ -4,6 +4,7 @@ import { Check, Pencil } from "lucide-react";
 import { useState } from "react";
 import { addDays, formatDay, shortMonth, startOfWeek, type Day } from "@/lib/day";
 import { describeSchedule, formatProgress, HISTORY_WEEKS, historyStart, isPlanned, weekProgress } from "@/lib/habit-schedule";
+import { habitTarget } from "@/lib/speech";
 import type { Habit } from "@/lib/types";
 import { useApp } from "./AppProvider";
 import { useHabitDays } from "./HabitCheck";
@@ -34,7 +35,7 @@ export function HabitCard({ habit: saved }: { habit: Habit }) {
   const total = times(habit.days.length);
 
   return (
-    <li className={styles.card}>
+    <li id={habitTarget(habit.id)} className={styles.card}>
       <div className={styles.cardHeader}>
         <div>
           <h2>{habit.name}</h2>

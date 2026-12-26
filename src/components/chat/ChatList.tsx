@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { chatName, groupChats } from "@/lib/chat-text";
 import { plainText } from "@/lib/quick-entry";
+import { EMPTY_FILTERS, MIN_QUERY, searchHref } from "@/lib/search";
 import type { Chat } from "@/lib/types";
 import { MAX_SEARCH } from "@/lib/validation";
 import { useApp } from "../AppProvider";
@@ -102,6 +103,12 @@ export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: P
         <div className={styles.drawerList}>
           {found.length === 0 && (
             <p className={ui.muted}>{wanted ? "Nema chata sa tim imenom." : "Ovde će stajati tvoji chatovi."}</p>
+          )}
+          {search.trim().length >= MIN_QUERY && (
+            <Link href={searchHref(search.trim(), EMPTY_FILTERS, "rajka")} className={styles.searchInside} onClick={onClose}>
+              <Search size={18} aria-hidden="true" />
+              <span>Traži „{search.trim()}“ i u porukama</span>
+            </Link>
           )}
           {groupChats(found, today).map((group) => (
             <section key={group.title}>

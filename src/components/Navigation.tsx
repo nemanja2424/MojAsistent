@@ -2,7 +2,7 @@
 
 import { CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RajkaIcon } from "./RajkaIcon";
 import styles from "./shell.module.css";
@@ -27,6 +27,7 @@ const SWIPE = 40;
 
 export function Navigation() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   /** Gde je prst spušten, da se otvoren meni zatvori povlačenjem nadole, i kad pokret krene pored njega. */
@@ -45,6 +46,20 @@ export function Navigation() {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
+
+  // Prečica na računaru, sa bilo koje strane.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      const field = document.querySelector<HTMLInputElement>("[data-search]");
+      if (field) field.select();
+      else router.push("/pretraga");
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [router]);
 
   return (
     <>
@@ -91,15 +106,10 @@ export function Navigation() {
           ))}
         </div>
       </nav>
-      {/* Kod Rajke su na tom mestu njeni chatovi. */}
-      {pathname !== "/agent" && (
+      {/* Kod Rajke su na tom mestu njeni chatovi, a na strani pretrage je već polje. */}
+      {pathname !== "/agent" && pathname !== "/pretraga" && (
         <div className={styles.tools}>
-          <Link
-            href="/pretraga"
-            aria-label="Pretraga"
-            title="Pretraži sve obaveze, odluke i beleške"
-            aria-current={current("/pretraga")}
-          >
+          <Link href="/pretraga" aria-label="Pretraži celu aplikaciju" title="Pretraži celu aplikaciju (Ctrl+K)">
             <Search size={24} aria-hidden="true" />
           </Link>
         </div>

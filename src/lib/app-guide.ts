@@ -16,7 +16,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/juce", about: "Jučerašnji izveštaj: what was left and done yesterday, and older unfinished tasks" },
   { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards; ?dan=2026-12-24 opens that day" },
   { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week; ?od=2026-12-14 opens the week of that day" },
-  { href: "/pretraga", about: "Pretraga: search and filters over all tasks, also closed ones; ?q=zubar searches right away" },
+  { href: "/pretraga", about: "Pretraga: searches the whole app (tasks, notes, habits, chats, what Rajka remembers, areas, screens and settings), with filters for tasks; ?q=zubar searches right away" },
   { href: "/agent", about: "Rajka, a new chat" },
   { href: "/agent/pomoc", about: "Pomoć: detailed help about Rajka" },
   { href: "/podesavanja", about: "Podešavanja" },
@@ -114,7 +114,7 @@ export function findLinkToOpen(message: string, answer: string): OpenedLink | nu
 }
 
 const GUIDE = `Screens and navigation
-- Bottom bar: Danas, Plan, Rajka, Još. "Još" opens Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right is search; on Rajka's screen the list of chats is there instead.
+- Bottom bar: Danas, Plan, Rajka, Još. "Još" opens Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of chats is there instead, and its own search also offers "Traži i u porukama".
 
 Tasks (obaveze) and decisions (odluke)
 - Add: the + button on Danas, Plan and the current Pregled nedelje. Type naturally: "zubar 14.2. u 15h", "sutra pozovi Marka", "odluka: naziv firme". The app shows how it understood date, time and area; tap any of them to change it, then save. "Pon–ned" in the same window plans a whole week.

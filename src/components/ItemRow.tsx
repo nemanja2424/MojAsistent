@@ -5,11 +5,14 @@ import { useOptimistic, useState } from "react";
 import { moveItem, setItemDoneOn, setItemStatus } from "@/actions/items";
 import { addDays, calendarDate, formatDay, formatShortDay, type Day } from "@/lib/day";
 import { itemTarget } from "@/lib/speech";
+import { hasWords, snippet } from "@/lib/search-match";
 import type { Item } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import { useBulk } from "./Bulk";
 import { ItemSheet } from "./ItemSheet";
 import { KindIcon } from "./KindIcon";
+import { Marked } from "./Marked";
+import search from "./search.module.css";
 import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
 
@@ -20,6 +23,7 @@ export function ItemRow({
   moreCount,
   isSelectable = false,
   doneOn,
+  words = [],
 }: {
   item: Item;
   showDate?: boolean;
@@ -31,6 +35,8 @@ export function ItemRow({
   isSelectable?: boolean;
   /** Raniji dan za koji se upisuje da je završeno. Bez ovoga je to sada. */
   doneOn?: Day;
+  /** Reči iz pretrage: ističu se, a ako su u belešci, vidi se i taj njen deo. */
+  words?: string[];
 }) {
   const { today, dayEndsAt, user, showToast } = useApp();
   const { pending, run } = useAction();
@@ -76,7 +82,14 @@ export function ItemRow({
   const content = (
     <>
       <span className={styles.rowText}>
-        <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>{title}</span>
+        <span className={status === "open" ? styles.rowTitle : `${styles.rowTitle} ${styles.closed}`}>
+          <Marked text={title} words={words} />
+        </span>
+        {words.some((word) => !hasWords(title, [word]) && hasWords(item.note, [word])) && (
+          <span className={search.excerpt}>
+            <Marked text={snippet(item.note, words)} words={words} />
+          </span>
+        )}
         <span className={styles.meta}>
           <KindIcon kind={item.kind} />
           {/* Prelama se samo između podataka, a ne usred naziva oblasti. */}

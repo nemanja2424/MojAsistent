@@ -1,8 +1,21 @@
-import { addDays, endOfMonth, startOfWeek, type Day } from "./day";
+import { addDays, endOfMonth, startOfWeek, type Day } from "./day.ts";
 import type { ItemKind, ItemStatus } from "./types";
-import { isDay, isId } from "./validation";
+import { isDay, isId } from "./validation.ts";
 
-// Filteri pretrage žive u adresi. Prazna vrednost znači da filter nije uključen.
+// Pretraga i filteri žive u adresi. Prazna vrednost znači da filter nije uključen.
+
+/** Delovi aplikacije u kojima se traži. */
+export const WHERE = [
+  { value: "", label: "Sve" },
+  { value: "obaveze", label: "Obaveze" },
+  { value: "navike", label: "Navike" },
+  { value: "rajka", label: "Rajka" },
+  { value: "strane", label: "Strane" },
+] as const;
+export type Where = (typeof WHERE)[number]["value"];
+
+/** Kraća reč bi našla skoro sve. */
+export const MIN_QUERY = 2;
 
 type Option = { value: string; label: string };
 export type ChoiceName = "status" | "datum" | "vrsta" | "prikaz" | "ponavljanje" | "beleska" | "redosled";
@@ -101,9 +114,35 @@ export function countFilters(filters: SearchFilters): number {
   return [hasDate, status, oblast, vrsta, prikaz, dodao, ponavljanje, beleska].filter(Boolean).length;
 }
 
-export function searchHref(query: string, filters: SearchFilters): string {
+/** Filteri postoje samo za obaveze. */
+export const readWhere = (value: string | string[] | undefined, filters: SearchFilters): Where =>
+  Object.values(filters).some(Boolean) ? "obaveze" : (WHERE.find((option) => option.value === value)?.value ?? "");
+
+/** Uključeni filteri sa nazivom za prikaz, npr. „Završeno“. Period se skida zajedno sa svojim datumima. */
+export function activeFilters(filters: SearchFilters, names: { areas: { id: string; name: string }[]; people: { id: string; name: string }[] }) {
+  const choices = (Object.keys(CHOICES) as ChoiceName[]).map((name) => ({
+    name, label: CHOICES[name].options.find(({ value }) => value === filters[name])?.label,
+  }));
+  const area = filters.oblast === NO_AREA ? "Bez oblasti" : names.areas.find(({ id }) => id === filters.oblast)?.name;
+  const person = names.people.find(({ id }) => id === filters.dodao)?.name;
+  return [...choices, { name: "oblast" as const, label: area }, { name: "dodao" as const, label: person && `Dodao ${person}` }]
+    .flatMap(({ name, label }) => (label ? [{ name, label }] : []));
+}
+
+/** Gotovi filteri na početnom ekranu pretrage. */
+export const SHORTCUTS: { label: string; filters: Partial<SearchFilters> }[] = [
+  { label: "Ostalo od ranije", filters: { status: "otvoreno", datum: "proslo" } },
+  { label: "Ove nedelje", filters: { datum: "nedelja" } },
+  { label: "Bez datuma", filters: { status: "otvoreno", datum: "bez" } },
+  { label: "Odluke", filters: { vrsta: "odluka" } },
+  { label: "Stalne obaveze", filters: { status: "otvoreno", ponavljanje: "stalne" } },
+  { label: "Završeno", filters: { status: "zavrseno" } },
+];
+
+export function searchHref(query: string, filters: SearchFilters = EMPTY_FILTERS, where: Where = ""): string {
   const params = new URLSearchParams();
   if (query) params.set("q", query);
+  if (where) params.set("gde", where);
   for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
   return params.size > 0 ? `/pretraga?${params}` : "/pretraga";
 }

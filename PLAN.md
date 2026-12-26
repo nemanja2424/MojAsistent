@@ -54,8 +54,13 @@ Prethodnih 7 dana, dan po dan: šta nije obeleženo, navike i šta je završeno.
 Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.
 
 ### Pretraga
-Ikonica na vrhu svakog ekrana. Traži po nazivu, belešci i oblasti, i među zatvorenim stavkama, bez obzira na kvačice i pismo.
-Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je dodao, ponavljanje, beleška i redosled. Rade zajedno, i sa tekstom i bez njega.
+- Ikonica na vrhu svakog ekrana osim kod Rajke, a na računaru i Ctrl+K. Jedno polje traži svuda, bez obzira na kvačice i pismo: obaveze i odluke (naziv, beleška i oblast, i zatvorene), navike i arhivirane, imena i poruke chatova (bez inkognito), ono što Rajka pamti, oblasti, i strane, podešavanja i pomoć.
+- Ispod polja se bira deo: Sve, Obaveze, Navike, Rajka, Strane. „Sve“ pokazuje po nekoliko rezultata iz svakog dela, a „Prikaži sve“ ostale. Izabran deo bez reči pokazuje sve iz njega.
+- Nađene reči su zlatne, i u delu beleške ili poruke gde stoje. Dodir otvara baš to: prozor obaveze, karticu navike, poruku u chatu, opciju u podešavanjima ili deo pomoći.
+- Kad u nekom delu nema tačnog pogotka, vide se slični nazivi, za slovnu grešku i drugi padež (`src/lib/search-match.ts`).
+- Pre kucanja stoje poslednje pretrage sa tog uređaja i gotovi filteri. Kad nema ničega, upisano može da se doda kao obaveza.
+- Filteri su samo za obaveze, u prozoru: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je dodao, ponavljanje, beleška i redosled. Rade zajedno, i bez teksta; uključeni stoje ispod polja i skidaju se dodirom.
+- Strane i opcije koje se nalaze pišu u `src/lib/places.ts`. Kad se u aplikaciji nešto doda, dopunjava se i taj spisak.
 
 ### Navike
 - Za svaku naviku: koliko je urađeno ove nedelje („2 od 3“) i kvadratići za poslednjih pola godine: kolona je nedelja, sa mesecima iznad.
@@ -71,7 +76,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Svaka izmena je u tabeli `rajka_changes`, vezana za pitanje, sa onim što je pisalo pre nje. Ispod odgovora stoji red sa „Poništi“; ne poništava se ono što je u međuvremenu menjano, ni trajno obrisano. Potvrdu dodirom čekaju samo trajno brisanje, više obaveza odjednom (i četvrta postojeća obaveza u istom odgovoru) i izmena koju poslednja poruka sama ne traži. Sve ostalo ide odmah, uz sve modele. „Napiši nov odgovor“ ne ponavlja izmenu, a zaustavljen odgovor je ne briše.
 - Obaveze i navike gleda preko tri alata (`src/lib/planner-tools.ts`): spisak obaveza sa filterima i rečima, brojevi po periodu, i navike. Model popuni obrazac, a aplikacija ga proveri i pročita bazu; najviše 50 obaveza odjednom, a brojanje radi baza. Može da traži više puta za jedan odgovor. GPT modeli alate pozivaju sami, a za Nemotron i Qwen Nemotron pre odgovora bira šta treba, što je jedan kratak poziv više uz svako pitanje. Ispod odgovora piše šta je gledano, a u Info je svaki poziv alata: polja kako ih je model popunio, šta je aplikacija izostavila, koliko je nađeno i koliko je trajalo. Kad bira Nemotron, oblast koju korisnik nije pomenuo se ne uzima kao filter, jer je tako umeo da sakrije obaveze. Nazivi pronađenih obaveza i navika u odgovoru, tabeli, Kanban tabli, gantogramu, vremenskoj liniji, ciljevima i matricama se dodiruju i otvaraju isti prozor kao u Planu, preko chata. Prepoznaje ih aplikacija po nazivu (`src/lib/planner-refs.ts`), među svime što je Rajka našla u tom chatu, a model o tome ne zna ništa; skraćen ili prepričan naziv se otvara iz spiska ispod odgovora. Ko pita određuje prijava: tuđe privatno se ne vidi nikad, u zajedničkom chatu ni sopstveno privatno ni navike. U inkognito chatu važi isto kao u privatnom.
 - Odgovara na jeziku poslednje poruke, srpskom ili engleskom. Na srpskom latinicom, na „ti“, kratko; kaže kad nešto ne zna.
-- Gore levo je ime chata, a gore desno „Novi chat“ i lista svih chatova: pretraga po imenu, zakačeni na vrhu, grupe po datumu.
+- Gore levo je ime chata, a gore desno „Novi chat“ i lista svih chatova: pretraga po imenu (i link ka pretrazi poruka), zakačeni na vrhu, grupe po datumu.
 - Ime daje AI kad prepozna temu. Upisano ime AI više ne menja.
 - Odgovor se ispisuje dok nastaje i može da se zaustavi. Čuva se i kad se telefon zaključa ili se otvori druga strana.
 - Zvučnik ispod odgovora čita ga naglas, istim glasom i iz istog brojača kao ekran Danas; engleski odgovor čita engleski glas. Kod se preskače.

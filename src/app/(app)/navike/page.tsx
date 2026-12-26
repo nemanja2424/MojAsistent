@@ -33,7 +33,7 @@ export default async function HabitsPage() {
       )}
       <AddHabit suggestions={STARTERS.filter((name) => !names.has(name.toLowerCase()))} />
       {archived.length > 0 && (
-        <Collapsed title={`Arhivirane navike (${archived.length})`}>
+        <Collapsed id="arhivirane-navike" title={`Arhivirane navike (${archived.length})`}>
           {archived.map((habit) => (
             <ArchivedHabit key={habit.id} {...habit} />
           ))}

@@ -140,8 +140,7 @@
 
 .link[aria-current],
 .link[aria-expanded="true"],
-.menu a[aria-current="page"],
-.tools a[aria-current="page"] {
+.menu a[aria-current="page"] {
   color: var(--primary);
 }
 

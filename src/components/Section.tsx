@@ -34,9 +34,9 @@ export function Section({
 }
 
 /** Zatvorena lista koja se otvara dodirom. */
-export function Collapsed({ title, children }: { title: string; children: React.ReactNode }) {
+export function Collapsed({ id, title, children }: { /** Za link pravo na listu, koji je i otvori. */ id?: string; title: string; children: React.ReactNode }) {
   return (
-    <details className={styles.collapsed}>
+    <details id={id} className={styles.collapsed}>
       <summary>{title}</summary>
       <ul className={styles.list}>{children}</ul>
     </details>

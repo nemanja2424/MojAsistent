@@ -1108,6 +1108,23 @@
   border-radius: var(--radius);
 }
 
+.drawerList .searchInside {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--primary);
+}
+
+.searchInside > svg {
+  flex: none;
+}
+
+.searchInside > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .drawerList a:active {
   opacity: 0.7;
 }

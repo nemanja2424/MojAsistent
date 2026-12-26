@@ -3,6 +3,7 @@ import type { Day } from "./day";
 import { db } from "./db";
 import { plainText } from "./quick-entry";
 import { toConditions, type SearchFilters } from "./search";
+import { isCloseTo } from "./search-match";
 import { MAX_TASKS, type FoundTask, type Lookup, type OverviewRow } from "./planner-tools";
 import { ensureOccurrences } from "./series";
 import type { User } from "./session";
@@ -73,11 +74,12 @@ export async function getSuggestions(user: User): Promise<Suggestion[]> {
   return rows;
 }
 
-// Isto što i `plainText`: mala slova, latinica, bez kvačica.
-const PLAIN_TEXT = `replace(replace(replace(translate(
-  lower(concat_ws(' ', r.title, r.note, r."areaName")),
+/** Isto što i `plainText`: mala slova, latinica, bez kvačica. */
+export const plainSql = (text: string) => `replace(replace(replace(translate(
+  lower(${text}),
   'čćšžđабвгдђежзијклмнопрстћуфхцчш',
   'ccszdabvgddezzijklmnoprstcufhccs'), 'љ', 'lj'), 'њ', 'nj'), 'џ', 'dz')`;
+const PLAIN_TEXT = plainSql(`concat_ws(' ', r.title, r.note, r."areaName")`);
 
 export const SEARCH_LIMIT = 100;
 
@@ -92,19 +94,32 @@ const SEARCH_ORDER: Record<string, string> = {
 };
 const DEFAULT_ORDER = `CASE WHEN n.status = 'open' THEN n."dueDate" END NULLS LAST, coalesce(i.done_at, i.updated_at) DESC`;
 
+export type FoundItem = Item & { more: number };
+
+/** Oznake stavki čiji naziv ili oblast liče na ove reči, kad tačnog pogotka nema. */
+export async function findCloseItems(user: User, words: string[]): Promise<string[]> {
+  const { rows } = await db().query<{ id: string; title: string; area: string | null }>(
+    `SELECT i.id, i.title, a.name AS area FROM items i
+     LEFT JOIN areas a ON a.id = i.area_id AND (a.owner_id IS NULL OR a.owner_id = $1) WHERE ${IS_VISIBLE}`,
+    [user.id],
+  );
+  return rows.filter(({ title, area }) => isCloseTo(`${title} ${area ?? ""}`, words)).map(({ id }) => id);
+}
+
 /**
  * Stavke koje u nazivu, belešci ili oblasti imaju svaku reč iz `query` i prolaze sve filtere: prvo otvorene, pa zatvorene.
- * Od otvorenih termina iste stalne obaveze vraća se samo prvi, a `more` je broj ostalih.
+ * Od otvorenih termina iste stalne obaveze vraća se samo prvi, a `more` je broj ostalih. `ids` sužava na ove stavke.
  */
 export async function searchItems(
   user: User,
   query: string,
   filters: SearchFilters,
   today: Day,
-): Promise<(Item & { more: number })[]> {
+  ids: string[] | null = null,
+): Promise<FoundItem[]> {
   await ensureOccurrences();
   const wanted = toConditions(filters, today);
-  const { rows } = await db().query<Item & { more: number }>(
+  const { rows } = await db().query<FoundItem>(
     `WITH found AS (
        SELECT r.*, CASE WHEN r.status = 'open' AND r.series IS NOT NULL THEN 's' || (r.series->>'id') ELSE r.id::text END AS key
        FROM (${SELECT_ITEM} WHERE ${IS_VISIBLE}) r
@@ -120,6 +135,7 @@ export async function searchItems(
          AND (NOT $12::boolean OR r."dueDate" IS NULL)
          AND ($13::date IS NULL OR ${LOGICAL_DAY} >= $13)
          AND ($14::date IS NULL OR ${LOGICAL_DAY} <= $14)
+         AND ($15::bigint[] IS NULL OR r.id = ANY ($15))
      ), numbered AS (
        SELECT found.*, row_number() OVER (PARTITION BY key ORDER BY "dueDate", id) AS place,
               (count(*) OVER (PARTITION BY key) - 1)::int AS more
@@ -132,7 +148,7 @@ export async function searchItems(
     [
       user.id, plainText(query).split(/\s+/).filter(Boolean), user.dayEndsAt, wanted.status, wanted.kind,
       wanted.areaId, wanted.withoutArea, wanted.isPrivate, wanted.ownerId, wanted.isRepeating, wanted.hasNote,
-      wanted.withoutDate, wanted.from, wanted.to,
+      wanted.withoutDate, wanted.from, wanted.to, ids,
     ],
   );
   return rows;

@@ -41,7 +41,7 @@ const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`;
 
 const CHAT: Row[] = [
   ["Nov chat", "Dugme na vrhu, ili zlatno dugme „Chat“ u listi. Za novu temu otvori nov chat, da se razgovori ne mešaju.", SquarePen],
-  ["Lista chatova", "Tri crte na vrhu. Lupa traži po imenu, a zakačeni chatovi stoje prvi.", List],
+  ["Lista chatova", "Tri crte na vrhu. Lupa traži po imenu, a ispod nudi i pretragu poruka. Zakačeni chatovi stoje prvi.", List],
   ["Ime", "Rajka ga sama upiše. Dodirni ga na vrhu da ga promeniš, zakačiš chat ili ga obrišeš.", Pencil],
   ["Privatnost", "Nov chat vidiš samo ti, osim ako u podešavanjima izabereš drugačije. Kad isključiš „Privatan chat“, drugi nalog vidi ceo razgovor i može da piše u njemu.", Users],
   ["Inkognito chat", "Dugme na ekranu za nov chat. Takav chat nije u listi i briše se kad otvoriš drugi chat, ili posle 3 sata bez poruka. Ako se predomisliš, dodirni „Sačuvaj chat“.", HatGlasses],
@@ -170,13 +170,13 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       </div>
 
       <div className={settings.group}>
-        <SettingsSection Icon={MessageCircle} title="Razgovor" value="Nov chat, lista, ime i privatnost">
+        <SettingsSection Icon={MessageCircle} id="pomoc-razgovor" title="Razgovor" value="Nov chat, lista, ime i privatnost">
           <Rows rows={CHAT} />
         </SettingsSection>
-        <SettingsSection Icon={SlidersHorizontal} title="Dugmad uz polje za pisanje" value="Šta znači koja ikonica">
+        <SettingsSection Icon={SlidersHorizontal} id="pomoc-dugmad" title="Dugmad uz polje za pisanje" value="Šta znači koja ikonica">
           <Rows rows={TOOLS} />
         </SettingsSection>
-        <SettingsSection Icon={RajkaIcon} title="Modeli" value="Šta vide, koliko troše i koji kada izabrati">
+        <SettingsSection Icon={RajkaIcon} id="pomoc-modeli" title="Modeli" value="Šta vide, koliko troše i koji kada izabrati">
           <Rows rows={CHOOSING} />
           <div className={help.models}>
             {[...MODELS, ...newest].map((model) => (
@@ -202,7 +202,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           )}
           {list.length === 0 && <p className={help.note}>GPT modeli se ovde vide kad je ChatGPT povezan u Podešavanjima.</p>}
         </SettingsSection>
-        <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i izveštaji">
+        <SettingsSection Icon={Globe} id="pomoc-internet" title="Internet" value="Pretraga, čitanje linka i izveštaji">
           <Rows rows={web} />
           <p className={help.note}>
             Uz Nemotron i Qwen globus otvara ovaj meni, a klizač ispod opcija određuje najviše kredita po pitanju. Izbor se čuva kad ga spustiš.
@@ -211,28 +211,28 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
             Uz GPT modele globus samo uključuje i isključuje pretragu, i ne troši kredite.
           </p>
         </SettingsSection>
-        <SettingsSection Icon={ListChecks} title="Rajka istražuje" value="Veći posao u više koraka">
+        <SettingsSection Icon={ListChecks} id="pomoc-istrazuje" title="Rajka istražuje" value="Veći posao u više koraka">
           <Rows rows={AGENT} />
           <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
         </SettingsSection>
-        <SettingsSection Icon={CalendarPlus} title="Izmena obaveza i navika" value="Dodaje, menja, otkazuje i briše">
+        <SettingsSection Icon={CalendarPlus} id="pomoc-izmene" title="Izmena obaveza i navika" value="Dodaje, menja, otkazuje i briše">
           <Rows rows={CHANGES} />
           <p className={help.note}>Prvo uključi „Sme da menja obaveze i navike“ u podešavanjima Rajke.</p>
         </SettingsSection>
-        <SettingsSection Icon={AppWindow} title="Upravljanje aplikacijom" value="Otvara prozore i opcije umesto tebe">
+        <SettingsSection Icon={AppWindow} id="pomoc-upravljanje" title="Upravljanje aplikacijom" value="Otvara prozore i opcije umesto tebe">
           <Rows rows={CONTROL} />
         </SettingsSection>
-        <SettingsSection Icon={ChartColumn} title="Grafikoni i dijagrami" value="Šta sve može da nacrta">
+        <SettingsSection Icon={ChartColumn} id="pomoc-grafikoni" title="Grafikoni i dijagrami" value="Šta sve može da nacrta">
           <Rows rows={VISUALS} />
           <p className={help.note}>Primer: uključi ikonicu grafikona i napiši „Nacrtaj SWOT analizu za otvaranje kafića“.</p>
         </SettingsSection>
-        <SettingsSection Icon={Paperclip} title="Fajlovi" value={`Do ${MAX_FILES} uz jedno pitanje`}>
+        <SettingsSection Icon={Paperclip} id="pomoc-fajlovi" title="Fajlovi" value={`Do ${MAX_FILES} uz jedno pitanje`}>
           <Rows rows={FILES} />
         </SettingsSection>
-        <SettingsSection Icon={Copy} title="Ispod odgovora" value="Kopiranje, čitanje naglas, Info i izvori">
+        <SettingsSection Icon={Copy} id="pomoc-odgovor" title="Ispod odgovora" value="Kopiranje, čitanje naglas, Info i izvori">
           <Rows rows={UNDER_ANSWER} />
         </SettingsSection>
-        <SettingsSection Icon={CircleDashed} title="Pamćenje" value="Krug na vrhu chata">
+        <SettingsSection Icon={CircleDashed} id="pomoc-krug" title="Pamćenje" value="Krug na vrhu chata">
           <Rows
             rows={[
               ["Šta pokazuje krug", "Koliko razgovora Rajka trenutno drži pred sobom."],
@@ -242,13 +242,13 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
             ]}
           />
         </SettingsSection>
-        <SettingsSection Icon={Settings} title="Podešavanja" value="Šta zna o tebi, kako odgovara i novi chat">
+        <SettingsSection Icon={Settings} id="pomoc-podesavanja" title="Podešavanja" value="Šta zna o tebi, kako odgovara i novi chat">
           <Rows rows={PREFERENCES} />
         </SettingsSection>
-        <SettingsSection Icon={Hand} title="Pokreti prstom" value="Brže otvaranje i zatvaranje">
+        <SettingsSection Icon={Hand} id="pomoc-pokreti" title="Pokreti prstom" value="Brže otvaranje i zatvaranje">
           <Rows rows={GESTURES} />
         </SettingsSection>
-        <SettingsSection Icon={ShieldCheck} title="Privatnost i granice" value="Kome idu podaci i šta Rajka ne može">
+        <SettingsSection Icon={ShieldCheck} id="pomoc-privatnost" title="Privatnost i granice" value="Kome idu podaci i šta Rajka ne može">
           <Rows rows={PRIVACY} />
         </SettingsSection>
       </div>
