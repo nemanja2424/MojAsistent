@@ -43,7 +43,9 @@ function useHasButton(): boolean {
 
 /** Prozor se otvara i sa drugih mesta, npr. iz meseca za izabrani dan, pa radi i na stranama bez dugmeta. */
 export function QuickAdd(props: Props) {
-  const { adding, startAdding, stopAdding } = useApp();
+  const { adding, startAdding, stopAdding, showToast } = useApp();
+  /** Nedovršen unos čeka dok se ne sačuva ili ne odbaci. Pamti i dan za koji je započet. */
+  const [draft, setDraft] = useState<{ day: Day | null } | null>(null);
   const isHabits = usePathname() === "/navike";
   const hasButton = useHasButton();
   return (
@@ -61,12 +63,36 @@ export function QuickAdd(props: Props) {
         </button>
       )}
       {adding && isHabits && <HabitSheet onClose={stopAdding} />}
-      {adding && !isHabits && <QuickAddSheet {...props} day={adding.day ?? undefined} onClose={stopAdding} />}
+      {(draft || (adding && !isHabits)) && (
+        <QuickAddSheet
+          {...props}
+          isOpen={adding !== null && !isHabits}
+          day={adding?.day ?? draft?.day ?? undefined}
+          onHide={() => {
+            setDraft({ day: adding?.day ?? draft?.day ?? null });
+            stopAdding();
+            showToast({ message: "Nije sačuvano, ali te upisano čeka kad ponovo otvoriš Dodaj." });
+          }}
+          onClose={() => {
+            setDraft(null);
+            stopAdding();
+          }}
+        />
+      )}
     </>
   );
 }
 
-function QuickAddSheet({ openItems, suggestions, day, onClose }: Props & { day?: Day; onClose: () => void }) {
+type SheetProps = Props & {
+  isOpen: boolean;
+  day?: Day;
+  /** Zatvoreno sa nečim upisanim. */
+  onHide: () => void;
+  /** Sačuvano, odbačeno ili prazno. */
+  onClose: () => void;
+};
+
+function QuickAddSheet({ openItems, suggestions, isOpen, day, onHide, onClose }: SheetProps) {
   const { timezone, dayEndsAt, areas, showToast } = useApp();
   const { pending, run } = useAction();
   const [mode, setMode] = useState<(typeof MODES)[number]["value"]>("one");
@@ -123,7 +149,7 @@ function QuickAddSheet({ openItems, suggestions, day, onClose }: Props & { day?:
   };
 
   return (
-    <Sheet title="Dodaj" isDirty={hasOne || hasPlan} onClose={onClose}>
+    <Sheet title="Dodaj" isOpen={isOpen} isDirty={hasOne || hasPlan} onDiscard={onClose} onClose={hasOne || hasPlan ? onHide : onClose}>
       <Segmented label="Šta dodaješ" options={[...MODES]} value={mode} onChange={setMode} />
 
       {/* Oba dela ostaju učitana, pa se prelaskom sa jednog na drugi ništa ne gubi. */}
@@ -181,7 +207,7 @@ function QuickAddSheet({ openItems, suggestions, day, onClose }: Props & { day?:
           onPick={(item) => {
             const { text, chosen, note } = entryFrom(item, one.state.note);
             // Već izabran datum ostaje.
-            one.setState({ text, note, chosen: { ...chosen, ...(details.dueDate && { dueDate: details.dueDate }) } });
+            one.setState({ text, note, chosen: { ...chosen, isPrivate: details.isPrivate, ...(details.dueDate && { dueDate: details.dueDate }) } });
             setError("");
           }}
         />

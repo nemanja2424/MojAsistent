@@ -16,9 +16,9 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Nalozi i privatnost
 
-- Bez oznake „Privatno“ obavezu ili odluku vide svi nalozi i svi mogu da je menjaju i završe. Zauvek je briše i privatnom je čini samo onaj ko ju je dodao.
+- Nova obaveza ili odluka je privatna, dok se ne izabere drugačije. Bez oznake „Privatno“ obavezu ili odluku vide svi nalozi i svi mogu da je menjaju i završe. Zauvek je briše i privatnom je čini samo onaj ko ju je dodao.
 - Navike i kraj dana su lični.
-- Oblast je zajednička ili privatna. Nova stavka u privatnoj oblasti je privatna, dok se ne izabere drugačije. Tuđa privatna oblast se ne vidi ni na zajedničkoj stavci.
+- Oblast je zajednička ili privatna. Tuđa privatna oblast se ne vidi ni na zajedničkoj stavci.
 - Danas i Plan imaju filter Sve / Zajedničko / Privatno.
 - Nalog dodaje vlasnik (Nemanja), a lozinku bira onaj ko dobije jednokratni kod.
 

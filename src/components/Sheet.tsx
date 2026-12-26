@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import styles from "./ui.module.css";
 import { useSwipeClose } from "./useSwipeClose";
 
@@ -9,12 +9,18 @@ import { useSwipeClose } from "./useSwipeClose";
 export function Sheet({
   title,
   isDirty,
+  isOpen = true,
+  onDiscard,
   onClose,
   children,
 }: {
   title: string;
-  /** Kad ima nesačuvanih izmena, prozor se zatvara samo dugmetom, a ne dodirom pored njega ni povlačenjem. */
+  /** Kad ima nesačuvanih izmena, dodir pored prozora ga ne zatvara, a povlačenje prvo pita. */
   isDirty: boolean;
+  /** Zatvoren prozor koji ostaje na strani čuva ono što je u njemu upisano. */
+  isOpen?: boolean;
+  /** Kad postoji, upisano ostaje i posle zatvaranja, a odbacuje se samo na X. */
+  onDiscard?: () => void;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -22,14 +28,22 @@ export function Sheet({
   const titleId = useId();
   /** Povlačenje klizača koje se završi pored prozora ne sme da ga zatvori. */
   const isPressedOutside = useRef(false);
-  useSwipeClose(ref, "down", !isDirty);
+  const isBlocked = isDirty && !onDiscard;
+  const [isAsking, setIsAsking] = useState(false);
+  if (isAsking && !isBlocked) setIsAsking(false);
+  const ask = useCallback(() => {
+    setIsAsking(true);
+    ref.current?.scrollTo({ top: 0 });
+  }, []);
+  useSwipeClose(ref, "down", isBlocked ? ask : null);
 
   useLayoutEffect(() => {
+    if (!isOpen) return;
     const dialog = ref.current!;
     dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => dialog.close();
-  }, []);
+  }, [isOpen]);
 
   return (
     <dialog
@@ -44,7 +58,7 @@ export function Sheet({
         isPressedOutside.current = event.target === ref.current;
       }}
       onClick={(event) => {
-        if (event.target === ref.current && isPressedOutside.current && !isDirty) ref.current?.close();
+        if (event.target === ref.current && isPressedOutside.current && !isBlocked) ref.current?.close();
       }}
     >
       <div className={styles.sheetBody}>
@@ -55,11 +69,24 @@ export function Sheet({
             className={styles.iconButton}
             aria-label="Zatvori"
             title={isDirty ? "Zatvori bez čuvanja" : "Zatvori"}
-            onClick={() => ref.current?.close()}
+            onClick={() => (onDiscard ? onDiscard() : ref.current?.close())}
           >
             <X size={24} aria-hidden="true" />
           </button>
         </header>
+        {isAsking && (
+          <div className={styles.unsaved} role="alert">
+            <p>Izmene nisu sačuvane.</p>
+            <div className={styles.buttonRow}>
+              <button type="button" className="button secondary" onClick={() => ref.current?.close()}>
+                Odbaci
+              </button>
+              <button type="button" className="button" onClick={() => setIsAsking(false)}>
+                Nastavi izmenu
+              </button>
+            </div>
+          </div>
+        )}
         {children}
       </div>
     </dialog>

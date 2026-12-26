@@ -11,12 +11,12 @@ const DURATION = 200;
  * Prozor se zatvara povlačenjem prstom, i kad pokret krene pored njega.
  * - „down“: prozor koji izlazi odozdo. Za zaglavlje uvek, a za sadržaj kad je skrolovan na vrh.
  * - „right“: prozor koji izlazi sa desne strane.
- * Dok je `isOn` netačno, povlačenje ne radi ništa.
+ * Kad postoji `onBlocked`, prozor se posle povlačenja vrati na mesto, a ono pita šta sa nesačuvanim.
  */
-export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, direction: "down" | "right", isOn = true) {
+export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, direction: "down" | "right", onBlocked: (() => void) | null = null) {
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog || !isOn) return;
+    if (!dialog) return;
     const isDown = direction === "down";
     const axis = isDown ? "translateY" : "translateX";
     let start: { x: number; y: number } | null = null;
@@ -35,14 +35,17 @@ export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, directio
 
     const onStart = (event: TouchEvent) => {
       start = null;
-      if (isDragging || isClosing || event.touches.length !== 1) return;
+      if (!dialog.open || isDragging || isClosing || event.touches.length !== 1) return;
       // Na širokom ekranu prozor stoji na sredini, pa nema gde da se spusti.
       if (isDown && window.matchMedia("(min-width: 48rem)").matches) return;
       const target = event.target as Element;
+      // Pokret pripada prozoru koji je na vrhu, i kad je drugi otvoren ispod njega.
+      const touched = target.closest("dialog") ?? [...document.querySelectorAll("dialog[open]")].at(-1);
+      if (touched !== dialog) return;
+      const isBeside = target === dialog || !dialog.contains(target);
       // Klizač i polje za tekst imaju svoje pokrete.
       if (target.closest(isDown ? 'input[type="range"], textarea' : "input, textarea")) return;
-      // Kad pokret krene pored prozora, meta je sam dialog.
-      if (isDown && dialog.scrollTop > 0 && target !== dialog && !target.closest("[data-sheet-header]")) return;
+      if (isDown && dialog.scrollTop > 0 && !isBeside && !target.closest("[data-sheet-header]")) return;
       const { clientX, clientY } = event.touches[0];
       start = { x: clientX, y: clientY };
       last = { position: isDown ? clientY : clientX, time: event.timeStamp };
@@ -77,7 +80,9 @@ export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, directio
       isDragging = false;
       // Prst koji je pre puštanja zastao više nije brz.
       const isFast = speed > CLOSE_SPEED && event.timeStamp - last.time < 100;
-      isClosing = event.type === "touchend" && (distance > CLOSE_DISTANCE || (isFast && distance > START * 4));
+      const isFar = event.type === "touchend" && (distance > CLOSE_DISTANCE || (isFast && distance > START * 4));
+      isClosing = isFar && !onBlocked;
+      if (isFar) onBlocked?.();
       const animation = slide(distance, isClosing ? "100%" : "0");
       dialog.style.transform = "";
       await animation.finished.catch(() => {});
@@ -86,16 +91,17 @@ export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, directio
       animation.cancel();
     };
 
-    dialog.addEventListener("touchstart", onStart, { passive: true });
-    dialog.addEventListener("touchmove", onMove, { passive: false }); // inače pregledač skroluje umesto povlačenja
-    dialog.addEventListener("touchend", finish);
-    dialog.addEventListener("touchcancel", finish);
+    // Prati se ceo ekran, a ne samo prozor: pokret iznad niskog prozora pregledač ume da uzme za skrolovanje strane iza njega.
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchmove", onMove, { passive: false }); // inače pregledač skroluje umesto povlačenja
+    document.addEventListener("touchend", finish);
+    document.addEventListener("touchcancel", finish);
     return () => {
-      dialog.removeEventListener("touchstart", onStart);
-      dialog.removeEventListener("touchmove", onMove);
-      dialog.removeEventListener("touchend", finish);
-      dialog.removeEventListener("touchcancel", finish);
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", finish);
+      document.removeEventListener("touchcancel", finish);
       dialog.style.transform = "";
     };
-  }, [ref, direction, isOn]);
+  }, [ref, direction, onBlocked]);
 }

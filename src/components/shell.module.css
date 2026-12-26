@@ -49,6 +49,7 @@
 
 .nav[data-open] {
   z-index: 13; /* otvoren meni ide preko dugmeta + i obaveštenja */
+  touch-action: none; /* povlačenje zatvara meni, a ne pomera stranu ispod */
 }
 
 .backdrop {

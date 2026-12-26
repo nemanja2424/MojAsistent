@@ -42,10 +42,8 @@ export function readEntry(
     dates: chosen.dueDate !== null,
     times: chosen.dueTime !== null,
   });
-  const areaId = chosen.areaId !== undefined ? chosen.areaId : parsed.areaId;
-  // Stavka u privatnoj oblasti je privatna, osim ako je drugačije izabrano dodirom.
-  const isPrivate = context.areas.find((area) => area.id === areaId)?.isPrivate ?? false;
-  return { title, details: normalizeDetails<ItemDetails>({ isPrivate, ...parsed, ...chosen }), repeat: chosenRepeat !== undefined ? chosenRepeat : repeat };
+  // Nova stavka je privatna dok se dodirom ne izabere drugačije.
+  return { title, details: normalizeDetails<ItemDetails>({ isPrivate: true, ...parsed, ...chosen }), repeat: chosenRepeat !== undefined ? chosenRepeat : repeat };
 }
 
 /** Pamti samo polja koja su zaista promenjena; ostala i dalje prate tekst. */

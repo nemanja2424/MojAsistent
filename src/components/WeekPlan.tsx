@@ -264,7 +264,7 @@ export function WeekPlan({
             text={entry.text}
             hint={targets.length > 1 ? "Dodaj za izabrane datume" : "Dodaj u izabrani dan"}
             onPick={(item) => {
-              setDrafts(append(drafts, item));
+              setDrafts(append(drafts, { ...item, isPrivate: details.isPrivate }));
               clearEntry();
             }}
           />

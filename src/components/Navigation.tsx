@@ -22,10 +22,15 @@ const MORE = [
   { href: "/podesavanja", label: "Podešavanja", hint: "Kraj dana, oblasti, odjava", Icon: Settings },
 ];
 
+/** Koliko prst treba da pređe nadole da zatvori meni. */
+const SWIPE = 40;
+
 export function Navigation() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
+  /** Gde je prst spušten, da se otvoren meni zatvori povlačenjem nadole, i kad pokret krene pored njega. */
+  const pressedAt = useRef<number | null>(null);
   const isCurrent = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
   const current = (href: string) => (isCurrent(href) ? "page" : undefined);
   const close = () => setOpen(false);
@@ -43,7 +48,19 @@ export function Navigation() {
 
   return (
     <>
-      <nav className={styles.nav} aria-label="Glavna navigacija" data-open={open || undefined}>
+      <nav
+        className={styles.nav}
+        aria-label="Glavna navigacija"
+        data-open={open || undefined}
+        onPointerDown={(event) => {
+          pressedAt.current = open && event.pointerType === "touch" ? event.clientY : null;
+        }}
+        onPointerMove={(event) => {
+          if (pressedAt.current === null || event.clientY - pressedAt.current < SWIPE) return;
+          pressedAt.current = null;
+          close();
+        }}
+      >
         {/* Hvata dodir sa strane, pa on samo zatvara meni, a ne pritiska ono ispod. */}
         {open && <div className={styles.backdrop} onClick={close} />}
         {LINKS.map(({ href, label, hint, Icon }) => (
