@@ -36,6 +36,8 @@ export type AgentState = {
   kind: "list" | "report";
   /** Koliko stavki se traži; 0 za izveštaj. */
   target: number;
+  /** Broj je samo cilj, a ne granica: dok ima dobrih stavki i kredita, nastavlja se i preko njega. */
+  canExceed: boolean;
   columns: string[];
   plan: string[];
   doneWhen: string;
@@ -74,7 +76,7 @@ export type AgentTask = {
 /** Šta je korisnik izabrao na kartici: „go“ nastavlja, „replan“ menja plan, a „write“ piše odgovor od nađenog. */
 export type AgentAction = { type: "go" | "replan" | "write"; text: string; dropped: number[]; added: string[] };
 
-/** Stavka koja se uklapa, ali je preko traženog broja. Ulazi umesto one koja otpadne. */
+/** Stavka koja se uklapa, ali u nju agent još nije ušao. Dolazi na red kad druga otpadne, ili kad ima kredita. */
 export const SPARE = "preko traženog broja";
 
 export const MAX_ROWS = 40;
@@ -82,7 +84,7 @@ export const MAX_COLUMNS = 8;
 const MAX_NOTES = 120;
 const MAX_VALUE = 300;
 
-export const newState = (plan: Pick<AgentState, "goal" | "kind" | "target" | "columns" | "plan" | "doneWhen" | "wantsTodos">): AgentState => ({
+export const newState = (plan: Pick<AgentState, "goal" | "kind" | "target" | "canExceed" | "columns" | "plan" | "doneWhen" | "wantsTodos">): AgentState => ({
   ...plan,
   rows: [], notes: [], pages: [], queries: [], steps: [], credits: 0, limit: 0, isReviewed: false, todos: [], areTodosAdded: false, problem: "",
 });
@@ -148,10 +150,22 @@ export function isSupported(value: string, text: string): boolean {
 // --- tabela ---
 
 export const activeRows = ({ rows }: AgentState) => rows.filter(({ isDropped }) => !isDropped);
+export const spareRows = ({ rows }: Pick<AgentState, "rows">) => rows.filter(({ isDropped, reason }) => isDropped && reason === SPARE);
 export const gapsOf = ({ columns }: Pick<AgentState, "columns">, { values }: AgentRow) => columns.filter((_, index) => !values[index]);
 /** Stavke za koje vredi još posebno tražiti. Sajt se otvara i kad ništa ne fali, jer je tačniji od tuđeg spiska. */
 export const unfinishedRows = (state: AgentState) =>
   activeRows(state).filter((row) => (row.tries < 2 && gapsOf(state, row).length > 0) || (row.tries === 0 && row.site !== ""));
+
+/** Ima šta da se traži, a agent još nije ulazio. */
+export const isUntouched = (state: Pick<AgentState, "columns">, row: AgentRow) => row.tries === 0 && (row.site !== "" || gapsOf(state, row).length > 0);
+
+/** Pušta na red onoliko novih stavki koliko može da se obradi, redom kojim stoje. Ostale čekaju kao rezerva. */
+export function admitRows(state: AgentState, affordable: number) {
+  const waiting = state.rows.filter((row) => isUntouched(state, row) && (!row.isDropped || row.reason === SPARE));
+  const done = activeRows(state).length - waiting.filter(({ isDropped }) => !isDropped).length;
+  const room = Math.max(affordable, state.target - done);
+  waiting.forEach((row, index) => Object.assign(row, index < room ? { isDropped: false, reason: "" } : { isDropped: true, reason: SPARE }));
+}
 
 /** Isti je po imenu, ili po sajtu kad se i imena delom poklapaju: jedan sajt može da ima mnogo proizvoda. */
 function findRow({ rows }: AgentState, name: string, site: string): AgentRow | undefined {
@@ -163,8 +177,8 @@ function findRow({ rows }: AgentState, name: string, site: string): AgentRow | u
   );
 }
 
-export function addRow(state: AgentState, name: string): AgentRow | null {
-  if (state.rows.length >= MAX_ROWS || findRow(state, name, "")) return null;
+export function addRow(state: AgentState, name: string, most = MAX_ROWS): AgentRow | null {
+  if (state.rows.length >= most || findRow(state, name, "")) return null;
   const id = Math.max(0, ...state.rows.map((row) => row.id)) + 1;
   const row = { id, name, site: "", values: state.columns.map(() => ""), sources: [], isDropped: false, reason: "", tries: 0 };
   state.rows.push(row);
@@ -238,6 +252,16 @@ export function toTable(state: AgentState): string {
       ]),
     ),
   ].join("\n");
+}
+
+/** Ispod tabele: šta nije ušlo u nju i zašto. */
+export function toLeftOut(state: AgentState): string {
+  const spares = state.canExceed ? spareRows(state) : [];
+  const dropped = state.rows.filter(({ isDropped, reason }) => isDropped && reason && reason !== SPARE);
+  return [
+    spares.length > 0 && `**Još kandidata, u njih nisam ulazila (${spares.length}):** ${spares.map(({ name }) => cell(name)).join(", ")}.`,
+    dropped.length > 0 && `**Izbacila sam (${dropped.length}):** ${dropped.map(({ name, reason }) => `${cell(name)} (${cell(reason).replace(/[.;]+$/, "")})`).join("; ")}.`,
+  ].filter(Boolean).join("\n\n");
 }
 
 /** Strane na koje se tabela poziva. */

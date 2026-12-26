@@ -46,7 +46,7 @@ export const leastCredits = (mode: WebMode): number =>
 export function describeSpending(mode: WebMode, cap: number): string {
   if (mode === "off") return "Internet je isključen, pa se ne troši ništa.";
   if (leastCredits(mode) > cap) return `Ova opcija ne radi uz tu granicu: potrebno je ${leastCredits(mode)}.`;
-  if (mode === "agent") return `Troši najviše ${cap} po pitanju. Kad stigne do granice, piše šta je našao, a ti biraš da li nastavlja.`;
+  if (mode === "agent") return `Troši najviše ${cap} po pitanju. Kad stigne do granice, piše šta je našla, a ti biraš da li nastavlja.`;
   if (mode === "research" || mode === "deep") return `Troši od ${LEAST_RESEARCH[mode]} do ${WEB_CREDITS[mode]} po pitanju.`;
   const pages =
     mode === "map" ? pagesWithin(cap, WEB_LIMITS.mapPages, mapCredits)
@@ -88,9 +88,9 @@ export const WEB_CHOICES: WebChoice[] = [
   },
   {
     id: "agent",
-    name: "Agent",
-    about: "Za veći posao: sam pravi plan, traži, ulazi u svaki sajt i dopunjava šta fali. Traje više minuta.",
-    working: "Agent razmatra zadatak…",
+    name: "Rajka radi sama",
+    about: "Za veći posao: sama pravi plan, traži, ulazi u svaki sajt i dopunjava šta fali. Traje više minuta.",
+    working: "Rajka razmišlja o zadatku…",
     needs: LEAST_AGENT,
   },
   {

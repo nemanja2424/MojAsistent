@@ -73,9 +73,10 @@ const UNDER_ANSWER: Row[] = [
 ];
 
 const AGENT: Row[] = [
-  ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, istraživanje propisa. Izaberi „Agent“ u meniju globusa."],
-  ["Plan", "Prvo ti pokaže šta je razumeo i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni."],
+  ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, istraživanje propisa. Izaberi „Rajka radi sama“ u meniju globusa."],
+  ["Plan", "Prvo ti pokaže šta je razumela i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni."],
   ["Pregled spiska", "Kad nađe kandidate, ti izbaciš višak ili dodaš svoje. Tek onda ulazi u svaku stavku posebno."],
+  ["Broj stavki", "Broj je cilj: ako ima još dobrih i ostane kredita, nastavlja i preko njega. Za tačnu granicu napiši „najviše 15“ ili „tačno 15“."],
   ["Granica kredita", "Ne prelazi ono što je na klizaču. Kad stigne dotle, napiše šta ima, a dugme „Nastavi“ radi dalje."],
   ["Trajanje", "Više minuta. Radi i kad zaključaš telefon, a računar na kome je aplikacija mora da bude upaljen."],
   ["Obaveze", "Napiši „ubaci mi u obaveze“ i na kraju dobijaš predlog. U plan ulazi samo ono što potvrdiš."],
@@ -169,7 +170,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
             Uz GPT modele globus samo uključuje i isključuje pretragu, i ne troši kredite.
           </p>
         </SettingsSection>
-        <SettingsSection Icon={ListChecks} title="Agent" value="Veći posao u više koraka">
+        <SettingsSection Icon={ListChecks} title="Rajka radi sama" value="Veći posao u više koraka">
           <Rows rows={AGENT} />
           <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
         </SettingsSection>

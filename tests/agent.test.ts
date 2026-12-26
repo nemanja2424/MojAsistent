@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { columnKeys, readShape } from "../src/lib/agent-prompts.ts";
 import {
-  activeRows, addNote, addPage, addRow, cleanSite, gapsOf, isSameSearch, isSupported, mergeRows, nameKey, newState, tableSources, toTable, toTask,
-  unfinishedRows, type AgentState,
+  activeRows, addNote, addPage, addRow, admitRows, cleanSite, gapsOf, isSameSearch, isSupported, mergeRows, nameKey, newState, SPARE, spareRows, tableSources,
+  toLeftOut, toTable, toTask, unfinishedRows, type AgentState,
 } from "../src/lib/agent-state.ts";
 import { calculate } from "../src/lib/calculate.ts";
 import { readHtml } from "../src/lib/html-text.ts";
 
 const start = (columns = ["Telefon", "Grad"]): AgentState =>
-  newState({ goal: "Nađi firme", kind: "list", target: 2, columns, plan: [], doneWhen: "", wantsTodos: false });
+  newState({ goal: "Nađi firme", kind: "list", target: 2, canExceed: true, columns, plan: [], doneWhen: "", wantsTodos: false });
 
 test("ista firma se ne upisuje dvaput, a dopunjava se", () => {
   const state = start();
@@ -67,6 +67,31 @@ test("tabela sadrži samo izabrane redove, sa izvorom i bez pokvarenih kolona", 
     "| # | Naziv | Telefon | Grad | Izvor |\n| --- | --- | --- | --- | --- |\n| 1 | Hrast / Sin | 018/555-0101 | nije nađeno | [imenik.example](https://imenik.example/a%281%29) |",
   );
   assert.deepEqual(tableSources(state), [{ url: "https://imenik.example/a(1)", title: "Imenik" }]);
+});
+
+test("preko cilja se ide dokle ima kredita, redom, a ostale čekaju", () => {
+  const state = start();
+  for (const name of ["Prva", "Druga", "Treća", "Četvrta", "Peta"]) addRow(state, name);
+  const names = () => activeRows(state).map(({ name }) => name);
+  admitRows(state, 3);
+  assert.deepEqual(names(), ["Prva", "Druga", "Treća"]);
+  // Prva i druga su obrađene, a treća je otpala.
+  for (const row of state.rows.slice(0, 3)) row.tries = 1;
+  Object.assign(state.rows[2], { isDropped: true, reason: "zatvorena" });
+  admitRows(state, 0);
+  assert.deepEqual(names(), ["Prva", "Druga"]);
+  assert.equal(toLeftOut(state), "**Još kandidata, u njih nisam ulazila (2):** Četvrta, Peta.\n\n**Izbacila sam (1):** Treća (zatvorena).");
+  admitRows(state, 1);
+  assert.deepEqual(names(), ["Prva", "Druga", "Četvrta"]);
+  assert.deepEqual(spareRows(state).map(({ reason }) => reason), [SPARE]);
+});
+
+test("cilj se popunjava i bez kredita, a ono što je korisnik skinuo se ne vraća", () => {
+  const state = start();
+  for (const name of ["Prva", "Druga", "Treća"]) addRow(state, name);
+  Object.assign(state.rows[0], { isDropped: true, reason: "" });
+  admitRows(state, 0);
+  assert.deepEqual(activeRows(state).map(({ name }) => name), ["Druga", "Treća"]);
 });
 
 test("u chat ne idu beleške i strane, a stanje ostaje celo", () => {

@@ -2,8 +2,8 @@ import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as z from "zod";
 import {
-  activeRows, addNote, addPage, addRow, cleanValue, fillRow, gapsOf, isSameSearch, isSupported, MAX_COLUMNS, mergeRows, newState, SPARE, tableSources,
-  toTable, toTask, unfinishedRows, type AgentAction, type AgentRow, type AgentState, type AgentStatus, type AgentStep, type AgentTask,
+  activeRows, addNote, addPage, addRow, admitRows, cleanValue, fillRow, gapsOf, isSameSearch, isSupported, isUntouched, MAX_COLUMNS, MAX_ROWS, mergeRows, newState, SPARE,
+  spareRows, tableSources, toLeftOut, toTable, toTask, unfinishedRows, type AgentAction, type AgentRow, type AgentState, type AgentStatus, type AgentStep, type AgentTask,
 } from "./agent-state";
 import {
   CHECK_RULES, CHECK_SHAPE, CHOICE_SHAPE, choiceRules, columnKeys, describePrevious, describeState, LIST_NOTE, MAX_TODOS, PLAN_NOTE, PLAN_SHAPE,
@@ -43,6 +43,8 @@ const MAX_IDLE = 3;
 const COLLECT_SHARE = 0.4;
 /** Kandidata se skuplja više nego što se traži, jer deo uvek otpadne. */
 const COLLECT_EXTRA = 1.5;
+/** Kredita po stavki, kad se računa u koliko njih može da se uđe. Često je dovoljno i manje, pa se ostatak troši na sledeće. */
+const ROW_COST = 2;
 /** Strana iz pretrage je ovde odsečena, pa cela verovatno ima još. */
 const CUT_TEXT = 3400;
 const PLAN_TURNS = 9;
@@ -252,9 +254,11 @@ class Agent {
   async search(step: Step): Promise<boolean> {
     const done = [...this.state.queries];
     const searches: Search[] = [];
+    // Dok se spisak širi, mora da ostane kredita i za ulazak u nove stavke.
+    const most = this.isExpanding ? Math.max(1, Math.floor(this.left / (2 * ROW_COST))) : this.left;
     for (const { q, region, time } of step.queries) {
       const query = cleanValue(q).slice(0, 200);
-      if (!query || done.some((earlier) => isSameSearch(earlier, query)) || searches.length >= Math.min(5, this.left)) continue;
+      if (!query || done.some((earlier) => isSameSearch(earlier, query)) || searches.length >= Math.min(5, most)) continue;
       done.push(query);
       searches.push({ query, isLocal: region === "rs", time });
     }
@@ -367,7 +371,9 @@ class Agent {
   }
 
   async fillRows(): Promise<boolean> {
-    const rows = unfinishedRows(this.state);
+    // Prvo u one u koje još nije ušao, a tek onda drugi pokušaj za ono što je ostalo prazno.
+    const fresh = activeRows(this.state).filter((row) => isUntouched(this.state, row));
+    const rows = fresh.length > 0 ? fresh : unfinishedRows(this.state);
     if (rows.length === 0) return false;
     const shown = await this.begin("fill", `Ulazim u svaku stavku i tražim šta fali`);
     const searches = new Map<number, Search>();
@@ -403,13 +409,13 @@ class Agent {
 
   // --- odabir, račun i provera ---
 
-  /** Izbacuje ono što se ne uklapa i višak preko traženog broja. Korisnik posle toga može sve da vrati. */
+  /** Izbacuje ono što se ne uklapa i ređa ostale od najbolje. Višak ide u rezervu samo kad je broj granica. Korisnik posle toga može sve da vrati. */
   async chooseRows() {
     const shown = await this.begin("choose", "Biram šta ostaje na spisku");
     const rows = activeRows(this.state);
     const material = rows.map((row) => `${row.id}. ${row.name}${row.site && ` (${row.site})`} | ${row.values.filter(Boolean).join("; ") || "no details yet"}`).join("\n");
     try {
-      const { drop } = await this.ask(CHOICE_SHAPE, choiceRules(this.state), `${material}\n\nWhich of these rows do not belong?`);
+      const { best, drop } = await this.ask(CHOICE_SHAPE, choiceRules(this.state), `${material}\n\nWhich of these rows do not belong?`);
       const chosen = drop.flatMap(({ id, kind, reason }) => {
         const row = rows.find((candidate) => candidate.id === id);
         return row && kind !== "missing_details" && kind !== "unsure" ? [{ row, reason }] : [];
@@ -417,15 +423,14 @@ class Agent {
       // U probi je umeo da izbaci ceo spisak. Takvom odabiru se ne veruje, a svaka stavka se ionako proverava kasnije.
       const isTrusted = rows.length - new Set(chosen.map(({ row }) => row)).size >= Math.min(this.state.target, rows.length) / 2;
       if (isTrusted) for (const { row, reason } of chosen) Object.assign(row, { isDropped: true, reason: cleanValue(reason).slice(0, 120) || "ne uklapa se" });
+      const place = (row: AgentRow) => (best.includes(row.id) ? best.indexOf(row.id) : best.length) + (row.isDropped ? MAX_ROWS * 2 : 0);
+      this.state.rows.sort((a, b) => place(a) - place(b) || gapsOf(this.state, a).length - gapsOf(this.state, b).length);
     } catch (error) {
       // Bez odabira spisak i dalje može da pregleda korisnik.
       this.signal.throwIfAborted();
       console.error("Agent, odabir:", error);
     }
-    const kept = activeRows(this.state);
-    // Prednost imaju stavke o kojima se već nešto zna.
-    const byDetails = kept.toSorted((a, b) => gapsOf(this.state, a).length - gapsOf(this.state, b).length);
-    for (const row of byDetails.slice(this.state.target)) Object.assign(row, { isDropped: true, reason: SPARE });
+    if (!this.state.canExceed) for (const row of activeRows(this.state).slice(this.state.target)) Object.assign(row, { isDropped: true, reason: SPARE });
     await this.end(shown, `ostaje ${activeRows(this.state).length} od ${rows.length}`);
   }
 
@@ -451,20 +456,40 @@ class Agent {
     }
   }
 
-  /** Umesto stavki koje su otpale ulaze rezervne. */
+  /** Umesto stavki koje su otpale ulaze rezervne, a kad broj nije granica, i sve ostale dok ima kredita. */
   private addSpares() {
-    const spares = this.state.rows.filter(({ isDropped, reason }) => isDropped && reason === SPARE);
+    if (this.state.canExceed) return admitRows(this.state, Math.floor(this.left / ROW_COST));
     const missing = this.state.target - activeRows(this.state).length;
-    for (const row of spares.slice(0, Math.max(0, missing))) Object.assign(row, { isDropped: false, reason: "" });
+    for (const row of spareRows(this.state).slice(0, Math.max(0, missing))) Object.assign(row, { isDropped: false, reason: "" });
+  }
+
+  /** Spisak je pregledan i obrađen, a sme da raste. */
+  private get isExpanding() {
+    return this.state.kind === "list" && this.state.isReviewed && this.state.canExceed;
+  }
+
+  /** Koliko kandidata vredi skupiti pre odabira. */
+  private get wantedRows() {
+    const { target, canExceed, limit } = this.state;
+    const affordable = canExceed ? ((limit - this.spentBefore) * (1 - COLLECT_SHARE)) / ROW_COST : 0;
+    return Math.min(MAX_ROWS, Math.max(target, affordable) * COLLECT_EXTRA);
+  }
+
+  private get isFull() {
+    const { state } = this;
+    if (state.kind !== "list") return false;
+    if (!state.isReviewed) return activeRows(state).length >= this.wantedRows;
+    if (!state.canExceed || activeRows(state).length < state.target) return activeRows(state).length >= state.target;
+    // Pretraga ima smisla samo ako posle nje može da se uđe bar u jednu novu stavku.
+    return state.rows.length >= MAX_ROWS || spareRows(state).length > 0 || this.left < 1 + ROW_COST;
   }
 
   private get tools(): Tool[] {
     // Kad je spisak pun, podatke o stavkama nalazi fill_rows, pa opšta pretraga samo troši kredite.
-    const isFull = this.state.kind === "list" && activeRows(this.state).length >= this.state.target * (this.state.isReviewed ? 1 : COLLECT_EXTRA);
     const isCollecting = this.state.kind === "list" && !this.state.isReviewed;
     const isListPaid = isCollecting && this.state.rows.length > 0 && this.spent - this.spentBefore >= (this.state.limit - this.spentBefore) * COLLECT_SHARE;
     return [
-      ...(this.left >= 1 && !isListPaid && !isFull ? (["search"] as const) : []),
+      ...(this.left >= 1 && !isListPaid && !this.isFull ? (["search"] as const) : []),
       ...(this.waitingPages.length > 0 ? (["read"] as const) : []),
       ...(unfinishedRows(this.state).length > 0 ? (["fill_rows"] as const) : []),
     ];
@@ -478,7 +503,7 @@ class Agent {
   /** Dosta je kandidata, ili skupljanje više ne donosi nove. */
   private hasEnoughRows(idle: number) {
     const rows = activeRows(this.state).length;
-    return rows > 0 && (rows >= this.state.target * COLLECT_EXTRA || idle > 0 || !this.tools.includes("search"));
+    return rows > 0 && (rows >= this.wantedRows || idle > 0 || !this.tools.includes("search"));
   }
 
   /**
@@ -493,21 +518,22 @@ class Agent {
     for (let turn = 0; turn < MAX_STEPS; turn++) {
       if (state.kind === "list") {
         if (state.isReviewed) this.addSpares();
-        const unfinished = unfinishedRows(state);
-        if (!state.isReviewed && unfinished.length > 0 && this.hasEnoughRows(idle)) {
+        if (!state.isReviewed && unfinishedRows(state).length > 0 && this.hasEnoughRows(idle)) {
           await this.chooseRows();
           if (CONFIRM_LIST) return true;
           state.isReviewed = true;
           continue;
         }
-        if (state.isReviewed && unfinished.some(({ tries }) => tries === 0)) {
+        if (state.isReviewed && activeRows(state).some((row) => isUntouched(state, row))) {
           await this.fillRows();
           continue;
         }
       }
       const { tools } = this;
       if (tools.length === 0 || idle >= MAX_IDLE) break;
-      const offered: Tool[] = [...tools, "calculate", "finish"];
+      // Dok spisak sme da raste i pretrage donose nove stavke, model ne odlučuje da je dosta.
+      const mustGoOn = this.isExpanding && tools.includes("search") && idle === 0;
+      const offered: Tool[] = [...tools, "calculate", ...(mustGoOn ? [] : (["finish"] as const))];
       const step = await this.ask(stepShape(offered), stepRules(this.input.today, offered), describeState(state, this.left, hint), { think: true });
       if (step.tool === "finish") {
         // Čitanje je uglavnom besplatno, pa se izdvojene strane otvore i kad je model već zadovoljan.
@@ -518,8 +544,9 @@ class Agent {
         if (!hint) break;
         continue;
       }
+      const known = state.rows.length;
       const isUseful =
-        step.tool === "search" ? await this.search(step)
+        step.tool === "search" ? (await this.search(step)) && (!this.isExpanding || state.rows.length > known)
         : step.tool === "read" ? await this.read(step)
         : step.tool === "calculate" ? await this.calculate(step)
         : await this.fillRows();
@@ -538,7 +565,7 @@ class Agent {
     const notes = state.notes.map(({ text, source }) => `- ${text}${source === null ? "" : ` [S${source + 1}]`}`).join("\n");
     const dropped = state.rows.filter((row) => row.isDropped && row.reason && row.reason !== SPARE).map(({ name, reason }) => `${name}: ${reason}`);
     const material = [
-      `Goal: ${state.goal}`, table && `Table:\n${table}`, `Notes:\n${notes || "none"}`, dropped.length > 0 && `Left out: ${dropped.join("; ")}`,
+      `Goal: ${state.goal}`, table && `Table:\n${table}`, `Notes:\n${notes || "none"}`, !table && dropped.length > 0 && `Left out: ${dropped.join("; ")}`,
       this.left < 1 && "The work stopped at the credit limit that the user set.",
     ].filter(Boolean).join("\n\n");
     const findings = {
@@ -567,7 +594,7 @@ class Agent {
       }
     }
     if (table) {
-      yield { type: "text", text: `\n\n${table}` };
+      yield { type: "text", text: `\n\n${[table, toLeftOut(state)].filter(Boolean).join("\n\n")}` };
       yield { type: "sources", sources: tableSources(state) };
     }
     if (tokens > 0) yield { type: "usage", tokens: tokens + estimateTokens(table.length) };
@@ -592,7 +619,7 @@ function toState(plan: Plan, previous: AgentState | null): AgentState {
   const columns = isList ? [...new Set([...(base?.columns ?? []), ...withoutEmpty(plan.columns)])].slice(0, MAX_COLUMNS) : [];
   const state = newState({
     goal: cleanValue(plan.goal), kind: plan.kind, columns,
-    target: isList ? Math.min(30, Math.max(1, plan.target)) : 0,
+    target: isList ? Math.min(30, Math.max(1, plan.target)) : 0, canExceed: isList && plan.more_is_better,
     plan: withoutEmpty(plan.steps).slice(0, 6), doneWhen: cleanValue(plan.done_when), wantsTodos: plan.wants_tasks,
   });
   if (base) {
@@ -616,10 +643,13 @@ function applyAction(state: AgentState, status: AgentStatus, { dropped, added }:
       if (isDropped && !row.isDropped) row.reason = "";
       row.isDropped = isDropped;
     }
-    for (const name of added) addRow(state, cleanValue(name));
-    state.target = Math.max(1, activeRows(state).length);
+    // Ono što je korisnik dodao sam dolazi prvo na red.
+    const own = added.flatMap((name) => addRow(state, cleanValue(name), Infinity) ?? []);
+    state.rows = [...own, ...state.rows.filter((row) => !own.includes(row))];
+    const kept = Math.max(1, activeRows(state).length);
+    state.target = state.canExceed ? Math.min(state.target, kept) : kept;
     state.isReviewed = true;
-  } else if (unfinishedRows(state).length === 0) {
+  } else if (unfinishedRows(state).length === 0 && !(state.canExceed && spareRows(state).length > 0)) {
     // „Nastavi“ znači da i ono što dvaput nije nađeno vredi probati još jednom.
     for (const row of activeRows(state)) row.tries = Math.min(row.tries, 1);
   }
@@ -647,9 +677,9 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
       const rules = planRules(today, previous ? describePrevious(previous) : "") + (summary && `\n\nNotes about the earlier part of the conversation:\n${summary}`);
       const old = saved?.state;
       const note = old && action
-        ? replanNote(JSON.stringify({ goal: old.goal, kind: old.kind, target: old.target, columns: old.columns, steps: old.plan, done_when: old.doneWhen }), action.text)
+        ? replanNote(JSON.stringify({ goal: old.goal, kind: old.kind, target: old.target, more_is_better: old.canExceed, columns: old.columns, steps: old.plan, done_when: old.doneWhen }), action.text)
         : PLAN_NOTE;
-      const planner = new Agent(input, newState({ goal: "", kind: "report", target: 0, columns: [], plan: [], doneWhen: "", wantsTodos: false }), signal, onTask);
+      const planner = new Agent(input, newState({ goal: "", kind: "report", target: 0, canExceed: false, columns: [], plan: [], doneWhen: "", wantsTodos: false }), signal, onTask);
       const plan = await planner.ask(PLAN_SHAPE, rules, note, { think: true, turns: turns.slice(-PLAN_TURNS) });
       const isQuestion = plan.mode === "ask" && plan.question.trim() !== "";
       if (!action && (isQuestion || plan.mode === "answer")) {
@@ -674,7 +704,8 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
     if (state.wantsTodos) await agent.suggestTodos();
     if (agent.isMonthSpent) state.problem = "Nema više Tavily kredita za ovaj mesec.";
     const isUnfinished = state.kind === "report" || unfinishedRows(state).length > 0 || activeRows(state).length < state.target;
-    await agent.save(agent.left < 1 && isUnfinished ? "limited" : "done");
+    const isWaiting = action?.type !== "write" && state.canExceed && spareRows(state).length > 0;
+    await agent.save((agent.left < 1 && isUnfinished) || isWaiting ? "limited" : "done");
   } catch (error) {
     if (!agent) throw error;
     if (!stop.aborted) console.error("Agent:", error);

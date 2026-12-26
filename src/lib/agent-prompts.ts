@@ -16,6 +16,7 @@ export const PLAN_SHAPE = z.object({
   goal: z.string(),
   kind: z.enum(["list", "report"]),
   target: z.int(),
+  more_is_better: z.boolean(),
   columns: z.array(z.string()),
   steps: z.array(z.string()),
   done_when: z.string(),
@@ -35,6 +36,7 @@ Reply with JSON:
 - goal: the whole task in one or two sentences, with every condition from the conversation. It must make sense without the conversation.
 - kind: "list" when the result is a set of similar things with details (firms, products, places, people, tools to compare). "report" for everything else, such as explanations, rules, procedures and news.
 - target: how many things the user wants. If not said: 15 for a list of firms or people, 5 for a comparison. 0 for a report.
+- more_is_better: true for a list where the user gains from every further good thing: buyers, firms to contact, suppliers, partners, places to offer something to. Then target is only a goal and the agent may go over it, even when the user wrote a number or "do 15". False when the user wrote "tačno 15" or "najviše 15" (exactly, at most), for a comparison, for a choice of the best few, and for a report.
 - columns: for a list, 3 to 6 details to find about each thing, most useful first, each 1 to 3 words, without its name, website or source. Include every detail the user asked for; "Telefon" and "Mejl" when the user will want to get in touch; and if the things must meet a condition, a column that shows it (for buyers of web shops: "Web shop" and "Zašto dobar kupac"). One column holds one detail: never "Kontakt" for several. Empty for a report.
 - steps: 3 to 5 steps of this work, each at most 10 words.
 - done_when: one sentence on when the work is finished.
@@ -98,7 +100,7 @@ export function describeState(state: AgentState, left: number, hint = ""): strin
     `Goal: ${state.goal}`,
     `Finished when: ${state.doneWhen}`,
     `Plan:\n${list(state.plan)}`,
-    state.kind === "list" && `Table: ${rows.length} of ${state.target} wanted rows. Columns: ${state.columns.join(", ")}\n${table.join("\n") || "empty"}`,
+    state.kind === "list" && `Table: ${rows.length} rows, ${state.canExceed ? `at least ${state.target} wanted, and more good ones are welcome while there are credits` : `${state.target} wanted`}. Columns: ${state.columns.join(", ")}\n${table.join("\n") || "empty"}`,
     `Notes:\n${list(state.notes.slice(-40).map(({ text, source }) => `${text}${source === null ? "" : ` [S${source + 1}]`}`))}`,
     `Pages worth reading:\n${list(waiting.map(({ url, title }) => `${url} (${title})`))}`,
     `Searches done:\n${list(state.queries.slice(-40))}`,
@@ -176,10 +178,12 @@ For every row write one search of 3 to 8 words: its name, its city if known, and
 
 /** „missing_details“ i „unsure“ postoje da model ima gde da ih kaže. Zbog njih se ništa ne izbacuje. */
 export const CHOICE_SHAPE = z.object({
+  best: z.array(z.int()),
   drop: z.array(z.object({ id: z.int(), kind: z.enum(["breaks_goal", "duplicate", "not_single_thing", "missing_details", "unsure"]), reason: z.string() })),
 });
 export const choiceRules = (state: AgentState) => `You clean the table of a research agent before the expensive part of the work.
 Goal: ${state.goal}
+List in "best" the numbers of all rows that belong, from the best for the goal to the weakest. Judge by the known details; when two are equal, put the one with a website or a contact first.
 List in "drop" the rows that do not belong: things that clearly do not meet the goal, duplicates of another row, and rows that are not single things (articles, directories, categories). Missing details, such as no phone or website yet, are NOT a reason to drop a row: they will be looked up later.
 - kind: "breaks_goal" only when a known detail contradicts a condition of the goal; "duplicate"; "not_single_thing"; "missing_details" when something is only not known yet; "unsure" for the rest.
 - reason: at most 8 words.
@@ -194,7 +198,7 @@ Reply with JSON.`;
 
 // --- rezultat ---
 
-export const LIST_NOTE = `[The research for the message above is finished. The app adds the whole table under your text, so do NOT write a table and do not repeat rows. Write only, at most 120 words:
+export const LIST_NOTE = `[The research for the message above is finished. The app adds the whole table under your text, and the list of what was left out, so do NOT write a table, do not repeat rows and do not write about things that are not in the table. Write only, at most 120 words:
 1. one sentence on what was found;
 2. up to three best choices from the table and why, each in one short line. Never choose a row with a detail that speaks against the goal: a firm that already has a web shop is not a good buyer of one;
 3. what could not be found or is not certain, if anything.

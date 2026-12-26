@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { addAgentTodos } from "@/actions/agent";
-import type { AgentAction, AgentRow, AgentStep, AgentTask } from "@/lib/agent-state";
+import { SPARE, type AgentAction, type AgentRow, type AgentStep, type AgentTask } from "@/lib/agent-state";
 import { formatCount } from "@/lib/format";
 import { siteName } from "@/lib/sources";
 import { useAction } from "../AppProvider";
@@ -85,7 +85,7 @@ function PlanView({ task: { state }, cap, onAction }: { task: AgentTask; cap: nu
         </div>
       )}
       <p className={styles.muted}>
-        {state.kind === "list" && `Traženi broj stavki: ${state.target}. `}
+        {state.kind === "list" && (state.canExceed ? `Cilj: bar ${state.target}, a više ako ima dobrih i ostane kredita. ` : `Traženi broj stavki: ${state.target}. `)}
         Najviše {formatCount(cap)} kredita. Granicu menjaš u meniju globusa.
       </p>
       {isEditing ? (
@@ -150,7 +150,11 @@ function ReviewView({ task: { state }, onAction }: { task: AgentTask; onAction: 
     });
   return (
     <>
-      <p>Našla sam ove stavke. Ostavi one koje vrede, pa u svaku ulazim posebno.</p>
+      <p>
+        {state.canExceed
+          ? "Poređane su od najbolje. Skini one koje ne vrede, a u ostale ulazim redom dok ima kredita."
+          : "Našla sam ove stavke. Ostavi one koje vrede, pa u svaku ulazim posebno."}
+      </p>
       <ul className={styles.checks}>
         {state.rows.map((row) => (
           <li key={row.id}>
@@ -159,7 +163,7 @@ function ReviewView({ task: { state }, onAction }: { task: AgentTask; onAction: 
               <span>
                 <strong>{row.name}</strong>
                 {about(row) && <span>{about(row)}</span>}
-                {row.reason && <span className={styles.reason}>Predlažem da se izbaci: {row.reason}</span>}
+                {row.reason && <span className={styles.reason}>{row.reason === SPARE ? "Rezerva, preko traženog broja" : `Predlažem da se izbaci: ${row.reason}`}</span>}
               </span>
             </label>
           </li>
@@ -253,7 +257,7 @@ function Todos({ task: { id, state } }: { task: AgentTask }) {
 }
 
 const TITLES: Record<AgentTask["status"], string> = {
-  plan: "Plan", running: "Agent radi", review: "Pregledaj spisak", limited: "Stigla sam do granice", done: "Kako je rađeno", stopped: "Zaustavljeno", failed: "Posao je prekinut",
+  plan: "Plan", running: "Rajka radi", review: "Pregledaj spisak", limited: "Stigla sam do granice", done: "Kako je rađeno", stopped: "Zaustavljeno", failed: "Posao je prekinut",
 };
 
 /** Posao agenta ispod pitanja: plan, tok uživo, pregled spiska i nastavak. */
@@ -275,7 +279,7 @@ export function AgentCard({ task, isRunning, onAction, cap }: Props) {
             <summary>
               <Bot size={18} aria-hidden="true" />
               <span>
-                Agent · koraka: {state.steps.length} · kredita: {formatCount(state.credits)}
+                Rajka · koraka: {state.steps.length} · kredita: {formatCount(state.credits)}
               </span>
               <ChevronDown size={18} aria-hidden="true" />
             </summary>
@@ -290,7 +294,7 @@ export function AgentCard({ task, isRunning, onAction, cap }: Props) {
   }
 
   return (
-    <section className={styles.card} aria-label="Agent">
+    <section className={styles.card} aria-label="Posao koji Rajka radi">
       <header>
         <Bot size={20} aria-hidden="true" />
         <h3>{TITLES[status]}</h3>
