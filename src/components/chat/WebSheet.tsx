@@ -25,11 +25,13 @@ export function WebSheet({
   onCap: (cap: number) => void;
   onClose: () => void;
 }) {
-  const left = usage && Math.max(0, usage.monthStop - usage.month);
+  // Pitanje koristi samo jedan ključ, pa opcija mora da stane u onaj sa najviše kredita.
+  const free = usage && usage.keys.map(({ used, stop, problem }) => (problem ? 0 : Math.max(0, stop - used)));
+  const left = free && free.reduce((sum, credits) => sum + credits, 0);
   const choices = WEB_CHOICES.map((choice) => ({
     ...choice,
     warning:
-      left !== null && choice.needs > left
+      free !== null && choice.needs > Math.max(...free)
         ? `Nema dovoljno kredita: potrebno je ${choice.needs}.`
         : leastCredits(choice.id) > cap
           ? `Ne radi uz izabranu granicu: potrebno je ${leastCredits(choice.id)} kredita.`
@@ -39,7 +41,7 @@ export function WebSheet({
     <Sheet title="Internet" isDirty={false} onClose={onClose}>
       <p className={styles.sheetHint}>
         {left === null
-          ? "Internet nije podešen. Nedostaje TAVILY_API_KEY."
+          ? "Internet nije podešen. Nedostaje TAVILY_API_KEY_ime."
           : `Za ovaj mesec je ostalo ${formatCount(left)} od ${formatCount(usage!.monthStop)} kredita. Pitanje koje ne traži internet ne troši ništa. Internet se gasi i kad zadržiš globus.`}
       </p>
       <div className={styles.cap}>

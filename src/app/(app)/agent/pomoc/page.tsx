@@ -14,7 +14,7 @@ import { getChatGptModels } from "@/lib/chatgpt";
 import { formatCount } from "@/lib/format";
 import { describeModel } from "@/lib/model-notes";
 import { requireSession } from "@/lib/session";
-import { FREE_MONTHLY, STOP_MONTHLY } from "@/lib/tavily";
+import { getSearchUsage } from "@/lib/tavily";
 import { isId } from "@/lib/validation";
 import { WEB_CHOICES } from "@/lib/web-modes";
 
@@ -103,7 +103,7 @@ const PRIVACY: Row[] = [
 
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   await requireSession();
-  const [{ chat }, { list }] = await Promise.all([searchParams, getChatGptModels()]);
+  const [{ chat }, { list }, searchUsage] = await Promise.all([searchParams, getChatGptModels(), getSearchUsage()]);
   const { newest, older } = splitModels(list);
   const web: Row[] = WEB_CHOICES.filter(({ id }) => id !== "off").map(({ name, about, warning }) => [name, warning ? `${about} ${warning}` : about]);
 
@@ -154,9 +154,10 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i istraživanje">
           <Rows rows={web} />
           <p className={help.note}>
-            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač na vrhu određuje najviše kredita po pitanju. Besplatno je{" "}
-            {formatCount(FREE_MONTHLY)} kredita mesečno za sve naloge, a Rajka staje na {formatCount(STOP_MONTHLY)}. Uz GPT modele globus
-            samo uključuje i isključuje pretragu, i ne troši kredite.
+            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač na vrhu određuje najviše kredita po pitanju.
+            {searchUsage &&
+              ` Besplatno je ${formatCount(searchUsage.monthLimit)} kredita mesečno za sve naloge, a Rajka staje na ${formatCount(searchUsage.monthStop)}. Potrošnja je u Podešavanjima, pod Rajka.`}{" "}
+            Uz GPT modele globus samo uključuje i isključuje pretragu, i ne troši kredite.
           </p>
         </SettingsSection>
         <SettingsSection Icon={ChartColumn} title="Grafikoni i dijagrami" value="Šta sve može da nacrta">

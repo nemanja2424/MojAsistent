@@ -16,7 +16,7 @@ export function Meter({ title, value, max, unit, stop }: { title: string; value:
           <div style={{ width: `${percent}%` }} />
         </div>
         {stop !== undefined && (
-          <div className={styles.stop} style={{ marginInlineStart: `${(stop / max) * 100}%` }}>
+          <div className={`${styles.stop} ${stop / max > 0.8 ? styles.nearEnd : ""}`} style={{ marginInlineStart: `${(stop / max) * 100}%` }}>
             <small>Staje na {formatCount(stop)}</small>
           </div>
         )}

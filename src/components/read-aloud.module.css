@@ -173,6 +173,43 @@
   font-size: 0.8125rem;
 }
 
+/* Pri kraju trake natpis ide levo od crte, da ne izađe iz okvira. */
+.nearEnd small {
+  transform: translateX(-100%);
+}
+
+/* Dodir bilo gde na potrošnji otvara prozor, a dugme pokazuje da to može. */
+.opener {
+  position: relative;
+  display: grid;
+  gap: 0.625rem;
+}
+
+.opener button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.opener button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.opener:active {
+  opacity: 0.7;
+}
+
 /* Red koji se upravo čita. */
 :global([data-reading]) {
   background: var(--selected);
