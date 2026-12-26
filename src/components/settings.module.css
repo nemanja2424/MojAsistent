@@ -136,6 +136,33 @@ details[open] > summary.row > svg:last-child {
   margin-top: 0.75rem;
 }
 
+/* Strana sa jednim podešavanjem. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panel :is(ul, ol) {
+  display: grid;
+  gap: 0.375rem;
+  padding-left: 1.25rem;
+}
+
+.panel li::marker {
+  color: var(--primary);
+}
+
+.panel form {
+  display: grid;
+  gap: 0.75rem;
+}
+
 .logout {
   margin-top: 2rem;
 }

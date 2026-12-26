@@ -2,19 +2,20 @@ import "server-only";
 import { MAX_SUMMARY, mediaKey, shorten, visibleMedia, type MediaLimits } from "./chat-memory";
 import { FIRST_WORD_SECONDS, MAIN_MODEL, type ChatModel } from "./chat-models";
 import { cleanTitle, detectLanguage, type Language } from "./chat-text";
+import { askChatGpt, toChatGptError } from "./chatgpt";
 import { formatDay, type Day } from "./day";
+import { RajkaError } from "./rajka-error";
 
-// Rajka radi preko servisa koji prima isti oblik zahteva kao OpenAI. Adresa se menja u .env.local, a modeli su u chat-models.ts.
+// NVIDIA modeli idu preko servisa koji prima isti oblik zahteva kao OpenAI, a ChatGPT modeli preko chatgpt.ts. Adresa se menja u .env.local, a modeli su u chat-models.ts.
 const API_URL = process.env.AI_URL || "https://integrate.api.nvidia.com/v1";
 
 /** Koliko se čeka na sledeći deo započetog odgovora, i koliko odgovor sme ukupno da traje. */
 const SILENCE_TIMEOUT = 60_000;
+/** ChatGPT dok razmišlja ne šalje ništa. */
+const CHATGPT_SILENCE_TIMEOUT = 180_000;
 /** Slike i video se duže šalju i obrađuju, pa za njih ne važi FIRST_WORD_SECONDS. */
 const MEDIA_TIMEOUT = 120_000;
 export const ANSWER_TIMEOUT = 210_000;
-
-/** Servis nije odgovorio kako treba. Poruka je za korisnika. */
-export class RajkaError extends Error {}
 
 /**
  * Servis nije primio slike ili video:
@@ -186,11 +187,7 @@ function reduceLimits(limits: MediaLimits, sentImages: number, error: MediaError
  */
 async function requestAnswer(system: string, turns: Turn[], options: RequestOptions) {
   const { model } = options;
-  const newFiles = turns.at(-1)!.files;
-  if (model.media.video === 0 && newFiles.some(({ kind }) => kind === "video")) {
-    throw new RajkaError(`Model ${model.label} ne gleda video. Izaberi drugi model.`);
-  }
-  const needsMedia = newFiles.some(({ kind }) => kind === "image" || kind === "video");
+  const needsMedia = turns.at(-1)!.files.some(({ kind }) => kind === "image" || kind === "video");
   let limits = mediaLimits.get(model.id) ?? model.media;
   while (true) {
     try {
@@ -215,40 +212,92 @@ async function requestAnswer(system: string, turns: Turn[], options: RequestOpti
   }
 }
 
+type AnswerOptions = Pick<RequestOptions, "model" | "think" | "signal">;
+
+async function* askNvidia(system: string, turns: Turn[], { model, think, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
+  const response = await requestAnswer(system, turns, { model, think, maxTokens: think ? 12_000 : 3000, stream: true, signal });
+  for await (const event of readEvents(response.body!)) {
+    if (event === "[DONE]") return;
+    const data = JSON.parse(event);
+    if (data.error) throw new Error(JSON.stringify(data.error).slice(0, 500));
+    if (data.usage) yield { type: "usage", tokens: contextTokens(data.usage) };
+    const choice = data.choices?.[0];
+    if (choice?.delta?.reasoning_content || choice?.delta?.reasoning) yield { type: "thinking" };
+    if (choice?.delta?.content) yield { type: "text", text: choice.delta.content };
+    if (choice?.finish_reason === "length") yield { type: "cut" };
+  }
+}
+
+type ChatGptUsage = { input_tokens: number; output_tokens: number; output_tokens_details?: { reasoning_tokens?: number } | null };
+
+/** Isti razgovor u obliku koji prima OpenAI-jev „responses“. Video ovde nikad ne stiže, jer ga ovi modeli ne gledaju. */
+const toInput = (messages: Message[]) =>
+  messages.map(({ role, content }) => ({
+    role,
+    content:
+      typeof content === "string"
+        ? content
+        : content.flatMap<object>((part) => {
+            if (part.type === "text") return [{ type: "input_text", text: part.text }];
+            return part.type === "image_url" ? [{ type: "input_image", image_url: part.image_url.url, detail: "auto" }] : [];
+          }),
+  }));
+
+async function* askGpt(system: string, turns: Turn[], { model, think, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
+  const effort = think ? model.efforts?.think : model.efforts?.quick;
+  const body = { instructions: system, input: toInput(toMessages(turns, model.media)), ...(effort && { reasoning: { effort } }) };
+  const response = await askChatGpt(model, body, signal);
+  for await (const event of readEvents(response.body!)) {
+    if (event === "[DONE]") break;
+    const data = JSON.parse(event);
+    if (data.type === "response.output_text.delta" || data.type === "response.refusal.delta") yield { type: "text", text: data.delta };
+    else if (data.type === "response.output_item.added" && data.item?.type === "reasoning") yield { type: "thinking" };
+    else if (data.type === "response.failed" || data.type === "error") {
+      const problem = data.response?.error ?? data.error ?? data;
+      console.error(`ChatGPT (${model.label}): ${JSON.stringify(problem).slice(0, 500)}`);
+      throw toChatGptError(model, 0, problem.code ?? "");
+    } else if (data.type === "response.completed" || data.type === "response.incomplete") {
+      const usage: ChatGptUsage | undefined = data.response?.usage;
+      if (usage) {
+        const reasoning = usage.output_tokens_details?.reasoning_tokens ?? 0;
+        yield { type: "usage", tokens: usage.input_tokens + usage.output_tokens - reasoning };
+      }
+      if (data.type === "response.incomplete") yield { type: "cut" };
+      return;
+    }
+  }
+  throw new Error("Odgovor je prekinut pre kraja.");
+}
+
 /** Odgovor deo po deo. „cut“ znači da je dostignuta najveća dužina. */
 export async function* streamAnswer(
   { turns, summary, today, model, think }: { turns: Turn[]; summary: string; today: Day; model: ChatModel; think: boolean },
   stop: AbortSignal,
 ): AsyncGenerator<AnswerPart> {
   const silence = new AbortController();
+  const newFiles = turns.at(-1)!.files;
+  for (const [kind, name] of [["image", "slike"], ["video", "video"]] as const) {
+    if (model.media[kind] === 0 && newFiles.some((file) => file.kind === kind)) {
+      throw new RajkaError(`Model ${model.label} ne gleda ${name}. Izaberi drugi model.`);
+    }
+  }
   // Raniji video se šalje ponovo uz svako pitanje, a ranije slike su male.
   const hasMedia =
-    turns.at(-1)!.files.some(({ kind }) => kind !== "text") ||
+    newFiles.some(({ kind }) => kind !== "text") ||
     (model.media.video > 0 && turns.some(({ files }) => files.some(({ kind }) => kind === "video")));
   let hasStarted = false;
   let timer = setTimeout(() => silence.abort(), hasMedia ? MEDIA_TIMEOUT : FIRST_WORD_SECONDS * 1000);
   const signal = AbortSignal.any([stop, silence.signal, AbortSignal.timeout(ANSWER_TIMEOUT)]);
   try {
-    const response = await requestAnswer(instructions(turns, summary, today), turns, {
-      model, think, maxTokens: think ? 12_000 : 3000, stream: true, signal,
-    });
-    for await (const event of readEvents(response.body!)) {
-      if (event === "[DONE]") return;
-      const data = JSON.parse(event);
-      if (data.error) throw new Error(JSON.stringify(data.error).slice(0, 500));
-      if (data.usage) yield { type: "usage", tokens: contextTokens(data.usage) };
-      const choice = data.choices?.[0];
-      const isThinking = Boolean(choice?.delta?.reasoning_content || choice?.delta?.reasoning);
-      const text = choice?.delta?.content;
+    const ask = model.provider === "chatgpt" ? askGpt : askNvidia;
+    for await (const part of ask(instructions(turns, summary, today), turns, { model, think, signal })) {
       // Servis se javi i pre prve reči, praznim delom. Odgovor počinje tek razmišljanjem ili tekstom.
-      hasStarted ||= isThinking || Boolean(text);
+      hasStarted ||= part.type === "thinking" || part.type === "text";
       if (hasStarted) {
         clearTimeout(timer);
-        timer = setTimeout(() => silence.abort(), SILENCE_TIMEOUT);
+        timer = setTimeout(() => silence.abort(), model.provider === "chatgpt" ? CHATGPT_SILENCE_TIMEOUT : SILENCE_TIMEOUT);
       }
-      if (isThinking) yield { type: "thinking" };
-      if (text) yield { type: "text", text };
-      if (choice?.finish_reason === "length") yield { type: "cut" };
+      yield part;
     }
   } catch (error) {
     if (error instanceof RajkaError || stop.aborted) throw error;

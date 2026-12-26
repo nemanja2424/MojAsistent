@@ -43,12 +43,14 @@ export function Composer(props: Props) {
   const percent = contextPercent(tokens);
   const isTooLong = text.trim().length > MAX_MESSAGE;
   const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
-  const hasUnseenVideo = !isEditing && model.media.video === 0 && files.some(({ kind }) => kind === "video");
-  const canSend = !isBusy && !isPreparing && !isTooLong && !hasUnseenVideo && hasContent;
+  const unseen = isEditing
+    ? undefined
+    : files.find(({ kind }) => (kind === "image" || kind === "video") && model.media[kind] === 0);
+  const canSend = !isBusy && !isPreparing && !isTooLong && !unseen && hasContent;
   const problem = isTooLong
     ? `Poruka ima ${formatCount(text.trim().length)} znakova, a može najviše ${formatCount(MAX_MESSAGE)}.`
-    : hasUnseenVideo
-      ? `${model.label} ne gleda video. Izaberi drugi model ili ukloni video.`
+    : unseen
+      ? `${model.label} ne gleda ${unseen.kind === "video" ? "video" : "slike"}. Izaberi drugi model ili ukloni prilog.`
       : error;
   const send = () => {
     if (canSend) onSend(text.trim());
@@ -184,7 +186,7 @@ export function Composer(props: Props) {
             title={`Model: ${model.name}`}
             onClick={onModel}
           >
-            {model.label}
+            <span>{model.label}</span>
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           <span className={styles.gap} />

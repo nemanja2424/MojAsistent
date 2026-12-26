@@ -1,7 +1,8 @@
-import { LogOut, Moon, Tag, Users, Volume2 } from "lucide-react";
+import { Bot, LogOut, Moon, Tag, Users, Volume2 } from "lucide-react";
 import type { Metadata } from "next";
 import { logout } from "@/app/prijava/actions";
 import { Accounts } from "@/components/Accounts";
+import { ChatGptLink } from "@/components/ChatGptLink";
 import { PageHeader } from "@/components/PageHeader";
 import { Collapsed } from "@/components/Section";
 import settings from "@/components/settings.module.css";
@@ -9,6 +10,7 @@ import { AddArea, ArchivedAreaRow, AreaRow, DayEndForm } from "@/components/Sett
 import { SettingsSection } from "@/components/SettingsSection";
 import styles from "@/components/ui.module.css";
 import { VoiceUsage } from "@/components/VoiceUsage";
+import { getChatGptStatus } from "@/lib/chatgpt";
 import { formatCount } from "@/lib/format";
 import { canManageVoice, getVoiceUsage } from "@/lib/google-voice";
 import { requireSession } from "@/lib/session";
@@ -19,8 +21,8 @@ export const metadata: Metadata = { title: "Podešavanja" };
 
 export default async function SettingsPage() {
   const user = await requireSession();
-  const [areas, accounts, voiceUsage] = await Promise.all([
-    getAreas(user), user.isAdmin ? getAccounts() : [], getVoiceUsage(),
+  const [areas, accounts, voiceUsage, chatGpt] = await Promise.all([
+    getAreas(user), user.isAdmin ? getAccounts() : [], getVoiceUsage(), getChatGptStatus(),
   ]);
   const active = areas.filter((area) => !area.archived);
   const archived = areas.filter((area) => area.archived);
@@ -54,6 +56,10 @@ export default async function SettingsPage() {
               ))}
             </Collapsed>
           )}
+        </SettingsSection>
+        <SettingsSection Icon={Bot} title="Rajka" value={chatGpt.isConnected ? "ChatGPT je povezan" : "ChatGPT nije povezan"}>
+          <p>{chatGpt.isConnected ? "ChatGPT modeli su u izboru modela u chatu." : "Uz ChatGPT pretplatu dobijaš još modela u chatu."}</p>
+          {user.isAdmin ? <ChatGptLink isConnected={chatGpt.isConnected} /> : <p>Vezom upravlja vlasnik aplikacije.</p>}
         </SettingsSection>
         {voiceUsage && (
           <SettingsSection

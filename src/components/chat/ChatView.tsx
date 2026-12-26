@@ -20,7 +20,7 @@ import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
 import { ContextSheet } from "./ContextSheet";
 import { CopyButton, Markdown } from "./Markdown";
-import { ModelSheet, useChatModel } from "./ModelSheet";
+import { ModelSheet, useChatModel, type ChatGptChoice } from "./ModelSheet";
 import styles from "./chat.module.css";
 
 const SUGGESTIONS = [
@@ -124,9 +124,10 @@ type Props = {
   messages: ChatMessage[];
   /** null u novom chatu */
   memory: ChatMemory | null;
+  chatGpt: ChatGptChoice;
 };
 
-export function ChatView({ chats, messages, memory }: Props) {
+export function ChatView({ chats, messages, memory, chatGpt }: Props) {
   const { user, others } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
@@ -139,7 +140,7 @@ export function ChatView({ chats, messages, memory }: Props) {
   const [files, setFiles] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(0);
   const [think, setThink] = useState(false);
-  const [model, chooseModel] = useChatModel();
+  const [model, chooseModel] = useChatModel(chatGpt.models);
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
@@ -537,7 +538,9 @@ export function ChatView({ chats, messages, memory }: Props) {
       {isContextOpen && (
         <ContextSheet chatId={chatId} memory={memory} canEdit={isOwner} onClose={() => setIsContextOpen(false)} />
       )}
-      {isModelOpen && <ModelSheet current={model} onChoose={chooseModel} onClose={() => setIsModelOpen(false)} />}
+      {isModelOpen && (
+        <ModelSheet current={model} chatGpt={chatGpt} onChoose={chooseModel} onClose={() => setIsModelOpen(false)} />
+      )}
       {options && (
         <ChatSheet
           key={options.id}

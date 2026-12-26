@@ -1,4 +1,5 @@
-import { findModel, type ChatModel } from "@/lib/chat-models";
+import { findModel, MODELS, type ChatModel } from "@/lib/chat-models";
+import { getChatGptModels } from "@/lib/chatgpt";
 import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
 import {
@@ -6,7 +7,8 @@ import {
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
-import { ANSWER_TIMEOUT, RajkaError, streamAnswer, suggestTitle } from "@/lib/rajka";
+import { ANSWER_TIMEOUT, streamAnswer, suggestTitle } from "@/lib/rajka";
+import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
@@ -16,7 +18,7 @@ const BUSY_SECONDS = ANSWER_TIMEOUT / 1000 + 30;
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { model: ChatModel; think: boolean }) | null {
+function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { modelId: unknown; think: boolean }) | null {
   let body: unknown;
   try {
     body = JSON.parse(String(input));
@@ -32,7 +34,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
   if (question.length > MAX_MESSAGE) return null;
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
-  return { chatId, mode, text: question, model: findModel(model), think: think === true };
+  return { chatId, mode, text: question, modelId: model, think: think === true };
 }
 
 /** Prima pitanje i fajlove (FormData: `question` je JSON, a `files` prilozi) i šalje odgovor dok nastaje, red po red u JSON-u (`ChatEvent`). */
@@ -44,6 +46,14 @@ export async function POST(request: Request) {
   const uploads = form?.getAll("files").filter((file) => file instanceof File) ?? [];
   const question = readQuestion(form?.get("question"), uploads.length > 0);
   if (!question) return new Response(`Poruka može imati najviše ${MAX_MESSAGE} znakova.`, { status: 400 });
+
+  const isGpt = typeof question.modelId === "string" && question.modelId.startsWith("gpt:");
+  const models = isGpt ? (await getChatGptModels()).list : MODELS;
+  const model = findModel(question.modelId, models);
+  // Tiha zamena bi odgovor dala od modela koji nije izabran.
+  if (question.modelId !== undefined && model.id !== question.modelId) {
+    return new Response("Izabrani model više nije dostupan. Izaberi drugi, pa pošalji ponovo.", { status: 409 });
+  }
 
   let files: Attachment[];
   try {
@@ -70,7 +80,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, question, send).finally(() => {
+      void answer(started, today, { model, think: question.think }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
