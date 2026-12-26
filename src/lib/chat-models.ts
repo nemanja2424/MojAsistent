@@ -13,8 +13,8 @@ export type ChatModel = {
   /** Napomena kad model nije pouzdan. */
   warning: string | null;
   media: MediaLimits;
-  /** Koliko ChatGPT model razmišlja kad je to isključeno i kad je uključeno. */
-  efforts?: { quick?: string; think?: string };
+  /** Nivoi razmišljanja ChatGPT modela, kako ih daje OpenAI. NVIDIA modeli imaju samo uključeno i isključeno. */
+  reasoning?: { levels: string[]; initial: string };
 };
 
 /** Toliko sekundi model ima da počne da odgovara. */
@@ -45,6 +45,23 @@ export const MODELS: ChatModel[] = [
     media: { ...MEDIA_LIMITS, video: 0 },
   },
 ];
+
+const EFFORTS: Record<string, { name: string; about: string }> = {
+  none: { name: "Isključeno", about: "Odgovara odmah." },
+  minimal: { name: "Minimalno", about: "Skoro bez razmišljanja." },
+  low: { name: "Nisko", about: "Najbrže, za obična pitanja." },
+  medium: { name: "Srednje", about: "Odnos brzine i dubine." },
+  high: { name: "Visoko", about: "Za složena pitanja." },
+  xhigh: { name: "Veoma visoko", about: "Za vrlo složena pitanja." },
+  max: { name: "Najviše", about: "Za najteže probleme. Najsporije." },
+};
+
+/** Nov nivo koji OpenAI doda prikazuje se pod svojim imenom. */
+export const describeEffort = (effort: string) => EFFORTS[effort] ?? { name: effort, about: "" };
+
+/** Izabrani nivo ako ga model ima, inače njegov početni. */
+export const findEffort = ({ reasoning }: ChatModel, effort: unknown): string | null =>
+  reasoning?.levels.find((level) => level === effort) ?? reasoning?.initial ?? null;
 
 /** Nepoznat ili izbačen model zamenjuje glavni. */
 export const findModel = (id: unknown, models: ChatModel[]): ChatModel => models.find((model) => model.id === id) ?? MAIN_MODEL;

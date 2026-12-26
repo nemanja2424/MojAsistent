@@ -31,9 +31,9 @@ type Models = { list: ChatModel[]; error: string; until: number };
 
 // globalThis, da prijavu u toku ne izgubi osvežavanje koda u razvoju.
 const globalForChatGpt = globalThis as unknown as {
-  chatGpt?: { signIns: Map<string, SignIn>; refreshing: Promise<string> | null; models: Models | null };
+  chatGpt?: { signIns: Map<string, SignIn>; refreshing: Promise<string> | null; catalog: Models | null };
 };
-const memory = (globalForChatGpt.chatGpt ??= { signIns: new Map(), refreshing: null, models: null });
+const memory = (globalForChatGpt.chatGpt ??= { signIns: new Map(), refreshing: null, catalog: null });
 
 async function read(): Promise<Saved> {
   try {
@@ -177,14 +177,14 @@ export async function finishSignIn(query: URLSearchParams): Promise<string> {
     registration: { clientId, subject: identity.sub, email: identity.email ?? "" },
     tokens: toTokens(response, response.id_token!),
   });
-  memory.models = null;
+  memory.catalog = null;
   return origin;
 }
 
 export async function disconnectChatGpt() {
   const saved = await read();
   await save({ ...saved, tokens: null });
-  memory.models = null;
+  memory.catalog = null;
   if (!saved.tokens || !saved.registration) return;
   await fetch(`${ISSUER}/api/accounts/oauth/revoke`, {
     method: "POST",
@@ -249,44 +249,51 @@ type CatalogModel = {
   slug: string;
   display_name: string;
   visibility: string;
+  default_reasoning_level?: string;
   supported_reasoning_levels?: { effort: string }[];
   input_modalities?: string[];
 };
 
-function toChatModel({ slug, display_name, supported_reasoning_levels = [], input_modalities }: CatalogModel): ChatModel {
-  const levels = supported_reasoning_levels.map(({ effort }) => effort);
-  const pick = (...wanted: string[]) => wanted.find((effort) => levels.includes(effort));
+/** Nivoi koji pokreću više agenata ili dug samostalan rad u Codex-u, pa u chatu nemaju smisla. */
+const AGENT_EFFORTS = ["ultra", "persistent"];
+
+function toChatModel(model: CatalogModel): ChatModel {
+  const { slug, display_name, default_reasoning_level = "", supported_reasoning_levels = [], input_modalities } = model;
+  const levels = supported_reasoning_levels.map(({ effort }) => effort).filter((effort) => !AGENT_EFFORTS.includes(effort));
+  const name = display_name.replace(/^(GPT-[\d.]+)-/, "$1 ");
   const seesImages = input_modalities?.includes("image") ?? true;
   return {
     id: `gpt:${slug}`,
     provider: "chatgpt",
-    label: display_name,
-    name: display_name,
+    label: name,
+    name,
     apiName: slug,
     about: seesImages ? "Gleda slike i PDF, ali ne i video." : "Čita samo tekst.",
     warning: null,
     media: { image: seesImages ? MEDIA_LIMITS.image : 0, video: 0 },
-    efforts: { quick: pick("none", "minimal", "low") ?? levels[0], think: pick("high", "medium") ?? levels.at(-1) },
+    ...(levels.length > 0 && {
+      reasoning: { levels, initial: levels.includes(default_reasoning_level) ? default_reasoning_level : levels[0] },
+    }),
   };
 }
 
 /** Modeli iz povezane pretplate. Pamte se pola sata, a posle greške minut. */
 export async function getChatGptModels(): Promise<{ list: ChatModel[]; error: string }> {
   if (!(await getChatGptStatus()).isConnected) return { list: [], error: "" };
-  if (memory.models && memory.models.until > Date.now()) return memory.models;
+  if (memory.catalog && memory.catalog.until > Date.now()) return memory.catalog;
   try {
     const response = await send("/models", { signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);
     const { models } = (await response.json()) as { models: CatalogModel[] };
     const list = models.filter(({ visibility }) => visibility === "list").map(toChatModel);
-    memory.models = { list, error: "", until: Date.now() + 30 * 60_000 };
+    memory.catalog = { list, error: "", until: Date.now() + 30 * 60_000 };
   } catch (error) {
     console.error("ChatGPT modeli:", error);
     const message = error instanceof RajkaError ? error.message : "ChatGPT modeli trenutno ne mogu da se učitaju.";
-    const list = memory.models?.list ?? [];
-    memory.models = { list, error: list.length > 0 ? "" : message, until: Date.now() + 60_000 };
+    const list = memory.catalog?.list ?? [];
+    memory.catalog = { list, error: list.length > 0 ? "" : message, until: Date.now() + 60_000 };
   }
-  return memory.models;
+  return memory.catalog;
 }
 
 /** Greška iz odgovora ili iz događaja, na našem jeziku. */

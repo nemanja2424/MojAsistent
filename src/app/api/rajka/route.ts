@@ -1,4 +1,4 @@
-import { findModel, MODELS, type ChatModel } from "@/lib/chat-models";
+import { findEffort, findModel, MODELS, type ChatModel } from "@/lib/chat-models";
 import { getChatGptModels } from "@/lib/chatgpt";
 import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
@@ -7,18 +7,18 @@ import {
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
-import { ANSWER_TIMEOUT, streamAnswer, suggestTitle } from "@/lib/rajka";
+import { answerTimeout, streamAnswer, suggestTitle, type Thinking } from "@/lib/rajka";
 import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
 
 /** Chat ostaje zauzet malo duže od najdužeg odgovora, za slučaj da se server ugasi usred njega. */
-const BUSY_SECONDS = ANSWER_TIMEOUT / 1000 + 30;
+const busySeconds = (model: ChatModel) => answerTimeout(model) / 1000 + 30;
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { modelId: unknown; think: boolean }) | null {
+function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { modelId: unknown; think: boolean; effort: unknown }) | null {
   let body: unknown;
   try {
     body = JSON.parse(String(input));
@@ -26,7 +26,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort } = body as Record<string, unknown>;
   if (mode !== "send" && mode !== "retry" && mode !== "edit") return null;
   if (chatId !== null && !isId(chatId)) return null;
   if (chatId === null && mode !== "send") return null;
@@ -34,7 +34,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
   if (question.length > MAX_MESSAGE) return null;
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
-  return { chatId, mode, text: question, modelId: model, think: think === true };
+  return { chatId, mode, text: question, modelId: model, think: think === true, effort };
 }
 
 /** Prima pitanje i fajlove (FormData: `question` je JSON, a `files` prilozi) i šalje odgovor dok nastaje, red po red u JSON-u (`ChatEvent`). */
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   const today = await getToday(user);
   let started: Started;
   try {
-    started = await startAnswer(user, { ...question, files }, BUSY_SECONDS);
+    started = await startAnswer(user, { ...question, files }, busySeconds(model));
   } catch (error) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });
     throw error;
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, { model, think: question.think }, send).finally(() => {
+      void answer(started, today, { model, think: question.think, effort: findEffort(model, question.effort) }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
 async function answer(
   started: Started,
   today: Day,
-  { model, think }: { model: ChatModel; think: boolean },
+  options: Thinking & { model: ChatModel },
   send: (event: ChatEvent) => void,
 ) {
   const { chatId, questionId, turns, summary } = started;
@@ -114,7 +114,7 @@ async function answer(
   try {
     send({ type: "start", chatId, questionId });
     try {
-      for await (const part of streamAnswer({ turns, summary, today, model, think }, controller.signal)) {
+      for await (const part of streamAnswer({ turns, summary, today, ...options }, controller.signal)) {
         if (part.type === "thinking") send({ type: "thinking" });
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;

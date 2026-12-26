@@ -634,6 +634,29 @@
   cursor: default;
 }
 
+/* Crtica za svaki nivo razmišljanja koji model ima, a zlatne su do izabranog. */
+.effort {
+  display: grid;
+  justify-items: center;
+  gap: 0.1875rem;
+}
+
+.effort > span {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.effort i {
+  width: 0.25rem;
+  height: 0.1875rem;
+  border-radius: 1px;
+  background: var(--border-soft);
+}
+
+.effort i[data-on] {
+  background: var(--primary);
+}
+
 .modelButton {
   flex: 0 1 auto; /* na uskom ekranu se skraćuje ime, a ne dugmad */
   min-width: 0;
@@ -852,18 +875,24 @@
   margin-bottom: 0.75rem;
 }
 
-.models {
+.sheetHint {
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.choices {
   display: grid;
   gap: 0.75rem;
   padding: 0;
   list-style: none;
 }
 
-.models + * {
+.choices + * {
   margin-top: 0.75rem;
 }
 
-.models button {
+.choices button {
   display: grid;
   gap: 0.25rem;
   width: 100%;
@@ -878,16 +907,16 @@
   cursor: pointer;
 }
 
-.models button[aria-pressed="true"] {
+.choices button[aria-pressed="true"] {
   border-color: var(--primary);
   background: var(--selected);
 }
 
-.models button:active {
+.choices button:active {
   opacity: 0.7;
 }
 
-.modelName {
+.choiceName {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -897,13 +926,13 @@
   font-size: 1rem;
 }
 
-.modelName svg,
-.modelWarning svg {
+.choiceName svg,
+.choiceWarning svg {
   flex: none;
   color: var(--primary);
 }
 
-.modelWarning {
+.choiceWarning {
   display: flex;
   gap: 0.5rem;
   margin-top: 0.25rem;
@@ -911,7 +940,7 @@
   font-size: 0.875rem;
 }
 
-.modelWarning svg {
+.choiceWarning svg {
   margin-top: 0.125rem;
 }
 
@@ -957,7 +986,7 @@
 
 @media (hover: hover) {
   .empty li button:hover,
-  .models button:hover,
+  .choices button:hover,
   .down:hover {
     border-color: var(--primary);
   }

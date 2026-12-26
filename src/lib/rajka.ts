@@ -11,11 +11,11 @@ const API_URL = process.env.AI_URL || "https://integrate.api.nvidia.com/v1";
 
 /** Koliko se čeka na sledeći deo započetog odgovora, i koliko odgovor sme ukupno da traje. */
 const SILENCE_TIMEOUT = 60_000;
-/** ChatGPT dok razmišlja ne šalje ništa. */
-const CHATGPT_SILENCE_TIMEOUT = 180_000;
+/** ChatGPT dok razmišlja ne šalje ništa, a na visokom nivou to traje i više minuta. */
+const CHATGPT_SILENCE_TIMEOUT = 420_000;
 /** Slike i video se duže šalju i obrađuju, pa za njih ne važi FIRST_WORD_SECONDS. */
 const MEDIA_TIMEOUT = 120_000;
-export const ANSWER_TIMEOUT = 210_000;
+export const answerTimeout = ({ provider }: ChatModel) => (provider === "chatgpt" ? 600_000 : 210_000);
 
 /**
  * Servis nije primio slike ili video:
@@ -212,7 +212,9 @@ async function requestAnswer(system: string, turns: Turn[], options: RequestOpti
   }
 }
 
-type AnswerOptions = Pick<RequestOptions, "model" | "think" | "signal">;
+/** `think` važi za NVIDIA modele, a `effort` za ChatGPT. */
+export type Thinking = { think: boolean; effort: string | null };
+type AnswerOptions = Thinking & { model: ChatModel; signal: AbortSignal };
 
 async function* askNvidia(system: string, turns: Turn[], { model, think, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
   const response = await requestAnswer(system, turns, { model, think, maxTokens: think ? 12_000 : 3000, stream: true, signal });
@@ -243,8 +245,7 @@ const toInput = (messages: Message[]) =>
           }),
   }));
 
-async function* askGpt(system: string, turns: Turn[], { model, think, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
-  const effort = think ? model.efforts?.think : model.efforts?.quick;
+async function* askGpt(system: string, turns: Turn[], { model, effort, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
   const body = { instructions: system, input: toInput(toMessages(turns, model.media)), ...(effort && { reasoning: { effort } }) };
   const response = await askChatGpt(model, body, signal);
   for await (const event of readEvents(response.body!)) {
@@ -271,7 +272,7 @@ async function* askGpt(system: string, turns: Turn[], { model, think, signal }: 
 
 /** Odgovor deo po deo. „cut“ znači da je dostignuta najveća dužina. */
 export async function* streamAnswer(
-  { turns, summary, today, model, think }: { turns: Turn[]; summary: string; today: Day; model: ChatModel; think: boolean },
+  { turns, summary, today, model, think, effort }: Thinking & { turns: Turn[]; summary: string; today: Day; model: ChatModel },
   stop: AbortSignal,
 ): AsyncGenerator<AnswerPart> {
   const silence = new AbortController();
@@ -287,10 +288,10 @@ export async function* streamAnswer(
     (model.media.video > 0 && turns.some(({ files }) => files.some(({ kind }) => kind === "video")));
   let hasStarted = false;
   let timer = setTimeout(() => silence.abort(), hasMedia ? MEDIA_TIMEOUT : FIRST_WORD_SECONDS * 1000);
-  const signal = AbortSignal.any([stop, silence.signal, AbortSignal.timeout(ANSWER_TIMEOUT)]);
+  const signal = AbortSignal.any([stop, silence.signal, AbortSignal.timeout(answerTimeout(model))]);
   try {
     const ask = model.provider === "chatgpt" ? askGpt : askNvidia;
-    for await (const part of ask(instructions(turns, summary, today), turns, { model, think, signal })) {
+    for await (const part of ask(instructions(turns, summary, today), turns, { model, think, effort, signal })) {
       // Servis se javi i pre prve reči, praznim delom. Odgovor počinje tek razmišljanjem ili tekstom.
       hasStarted ||= part.type === "thinking" || part.type === "text";
       if (hasStarted) {

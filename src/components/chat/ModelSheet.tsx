@@ -1,14 +1,15 @@
 "use client";
 
-import { Check, TriangleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { findModel, MODELS, type ChatModel } from "@/lib/chat-models";
+import { findEffort, findModel, MODELS, type ChatModel } from "@/lib/chat-models";
 import { ChatGptLink } from "../ChatGptLink";
 import { Sheet } from "../Sheet";
 import ui from "../ui.module.css";
 import styles from "./chat.module.css";
+import { ChoiceList } from "./ChoiceList";
 
 const MODEL_KEY = "rajka-model";
+const EFFORT_KEY = "rajka-razmisljanje:";
 
 export type ChatGptChoice = { isConnected: boolean; models: ChatModel[]; error: string; canManage: boolean };
 
@@ -17,14 +18,22 @@ const subscribe = (onChange: () => void) => {
   return () => window.removeEventListener("storage", onChange);
 };
 
-/** Izabrani model se pamti na uređaju. */
-export function useChatModel(chatGptModels: ChatModel[]): [ChatModel, (model: ChatModel) => void] {
-  const id = useSyncExternalStore(subscribe, () => localStorage.getItem(MODEL_KEY), () => null);
-  const choose = (model: ChatModel) => {
-    localStorage.setItem(MODEL_KEY, model.id);
+/** Izbor koji se pamti na uređaju. */
+function useStored(key: string): [string | null, (value: string) => void] {
+  const value = useSyncExternalStore(subscribe, () => localStorage.getItem(key), () => null);
+  const store = (next: string) => {
+    localStorage.setItem(key, next);
     window.dispatchEvent(new Event("storage")); // pregledač ga sam šalje samo drugim karticama
   };
-  return [findModel(id, [...MODELS, ...chatGptModels]), choose];
+  return [value, store];
+}
+
+/** Izabrani model i nivo razmišljanja, koji se pamti za svaki model posebno. */
+export function useChatModel(chatGptModels: ChatModel[]) {
+  const [id, storeModel] = useStored(MODEL_KEY);
+  const model = findModel(id, [...MODELS, ...chatGptModels]);
+  const [effort, chooseEffort] = useStored(EFFORT_KEY + model.id);
+  return { model, chooseModel: (next: ChatModel) => storeModel(next.id), effort: findEffort(model, effort), chooseEffort };
 }
 
 export function ModelSheet({
@@ -39,36 +48,14 @@ export function ModelSheet({
   onClose: () => void;
 }) {
   const list = (models: ChatModel[]) => (
-    <ul className={styles.models}>
-      {models.map((model) => {
-        const isCurrent = model.id === current.id;
-        return (
-          <li key={model.id}>
-            <button
-              type="button"
-              aria-pressed={isCurrent}
-              data-autofocus={isCurrent || undefined}
-              onClick={() => {
-                onChoose(model);
-                onClose();
-              }}
-            >
-              <span className={styles.modelName}>
-                <strong>{model.name}</strong>
-                {isCurrent && <Check size={20} aria-hidden="true" />}
-              </span>
-              <span>{model.about}</span>
-              {model.warning && (
-                <span className={styles.modelWarning}>
-                  <TriangleAlert size={16} aria-hidden="true" />
-                  <span>{model.warning}</span>
-                </span>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <ChoiceList
+      choices={models}
+      currentId={current.id}
+      onChoose={(model) => {
+        onChoose(model);
+        onClose();
+      }}
+    />
   );
 
   return (

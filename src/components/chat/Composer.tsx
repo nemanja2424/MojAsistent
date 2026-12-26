@@ -3,7 +3,7 @@
 import { ArrowUp, Brain, ChevronDown, FileText, Film, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
-import type { ChatModel } from "@/lib/chat-models";
+import { describeEffort, type ChatModel } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
 import { MAX_MESSAGE } from "@/lib/validation";
 import ui from "../ui.module.css";
@@ -22,6 +22,9 @@ type Props = {
   isPreparing: boolean;
   think: boolean;
   onThink: (think: boolean) => void;
+  /** Nivo razmišljanja ChatGPT modela. */
+  effort: string | null;
+  onEffort: () => void;
   tokens: number;
   onContext: () => void;
   model: ChatModel;
@@ -37,7 +40,7 @@ type Props = {
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, tokens, onContext } = props;
-  const { model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
+  const { effort, onEffort, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const isEditing = onCancelEdit !== null;
   const percent = contextPercent(tokens);
@@ -155,16 +158,37 @@ export function Composer(props: Props) {
           >
             <Plus size={22} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            className={styles.tool}
-            aria-pressed={think}
-            aria-label="Razmisli duže"
-            title="Razmisli duže: sporije, ali tačnije kod računanja, koda i težih pitanja"
-            onClick={() => onThink(!think)}
-          >
-            <Brain size={20} aria-hidden="true" />
-          </button>
+          {model.provider === "nvidia" && (
+            <button
+              type="button"
+              className={styles.tool}
+              aria-pressed={think}
+              aria-label="Razmisli duže"
+              title="Razmisli duže: sporije, ali tačnije kod računanja, koda i težih pitanja"
+              onClick={() => onThink(!think)}
+            >
+              <Brain size={20} aria-hidden="true" />
+            </button>
+          )}
+          {model.reasoning && effort && (
+            <button
+              type="button"
+              className={styles.tool}
+              aria-haspopup="dialog"
+              aria-label={`Razmišljanje: ${describeEffort(effort).name}`}
+              title={`Razmišljanje: ${describeEffort(effort).name}`}
+              onClick={onEffort}
+            >
+              <span className={styles.effort} aria-hidden="true">
+                <Brain size={20} />
+                <span>
+                  {model.reasoning.levels.map((level, index, levels) => (
+                    <i key={level} data-on={index <= levels.indexOf(effort) || undefined} />
+                  ))}
+                </span>
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className={styles.tool}

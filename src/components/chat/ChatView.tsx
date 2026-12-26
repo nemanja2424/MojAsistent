@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stopAnswer } from "@/actions/chats";
 import { MAX_FILES } from "@/lib/chat-files";
-import { MAIN_MODEL } from "@/lib/chat-models";
+import { findEffort, MAIN_MODEL } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
 import { readAnswer } from "@/lib/speech";
@@ -19,6 +19,7 @@ import { ChatList } from "./ChatList";
 import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
 import { ContextSheet } from "./ContextSheet";
+import { EffortSheet } from "./EffortSheet";
 import { CopyButton, Markdown } from "./Markdown";
 import { ModelSheet, useChatModel, type ChatGptChoice } from "./ModelSheet";
 import styles from "./chat.module.css";
@@ -140,7 +141,8 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
   const [files, setFiles] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(0);
   const [think, setThink] = useState(false);
-  const [model, chooseModel] = useChatModel(chatGpt.models);
+  const { model, chooseModel, effort, chooseEffort } = useChatModel(chatGpt.models);
+  const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
@@ -245,7 +247,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort) }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -509,6 +511,8 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             onModel={() => setIsModelOpen(true)}
             think={think}
             onThink={setThink}
+            effort={effort}
+            onEffort={() => setIsEffortOpen(true)}
             isBusy={isBusy}
             onStop={stop}
             onSend={send}
@@ -537,6 +541,9 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       )}
       {isContextOpen && (
         <ContextSheet chatId={chatId} memory={memory} canEdit={isOwner} onClose={() => setIsContextOpen(false)} />
+      )}
+      {isEffortOpen && effort && (
+        <EffortSheet model={model} current={effort} onChoose={chooseEffort} onClose={() => setIsEffortOpen(false)} />
       )}
       {isModelOpen && (
         <ModelSheet current={model} chatGpt={chatGpt} onChoose={chooseModel} onClose={() => setIsModelOpen(false)} />
