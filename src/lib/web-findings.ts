@@ -1,5 +1,6 @@
 import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { AnswerLog } from "./answer-info";
 import type { Day } from "./day";
 import { RajkaError } from "./rajka-error";
 import { describePages, isNone, parseLinks, parseSearches, type Page } from "./search-text";
@@ -11,7 +12,7 @@ import { crawlCredits, mapCredits, pagesWithin, WEB_CREDITS, WEB_LIMITS, type We
 /** Pita brz model šta da se donese. `note` ide uz poslednje pitanje. */
 type AskPlan = (rules: string, note: string) => Promise<string>;
 /** `cap` je najviše kredita za ovo pitanje. */
-type Options = { mode: Exclude<WebMode, "off">; cap: number; today: Day; askPlan: AskPlan; signal: AbortSignal };
+type Options = { mode: Exclude<WebMode, "off">; cap: number; log: AnswerLog; today: Day; askPlan: AskPlan; signal: AbortSignal };
 type Progress = { type: "searching" } | { type: "thinking" };
 /** `note` ide uz pitanje. Prazna je kad internet nije bio potreban. */
 export type Findings = { pages: Page[]; note: string };
@@ -80,7 +81,7 @@ async function* wait<T>(work: Promise<T>): AsyncGenerator<Progress, T> {
 }
 
 /** Traži jednom, a ako odgovora nema među nađenim, još jednom drugim rečima. */
-async function* search({ mode, cap, today, askPlan, signal }: Options): AsyncGenerator<Progress, Findings> {
+async function* search({ mode, cap, log, today, askPlan, signal }: Options): AsyncGenerator<Progress, Findings> {
   const depth = mode === "advanced" ? "advanced" : "search";
   const pages = new Map<string, Page>();
   let left = Math.min(WEB_LIMITS.searches, Math.floor(cap / WEB_CREDITS[depth]));
@@ -100,7 +101,8 @@ async function* search({ mode, cap, today, askPlan, signal }: Options): AsyncGen
       break;
     }
     if (searches.length === 0) break;
-    const outcomes = yield* wait(Promise.allSettled(searches.map((item) => searchWeb(item, depth, signal))));
+    log.lookups.push(...searches.map(({ query }) => query));
+    const outcomes = yield* wait(Promise.allSettled(searches.map((item) => searchWeb(item, depth, log, signal))));
     signal.throwIfAborted();
     for (const outcome of outcomes) {
       if (outcome.status === "fulfilled") {
@@ -120,7 +122,7 @@ async function* search({ mode, cap, today, askPlan, signal }: Options): AsyncGen
 }
 
 /** Čita linkove ili sajt, ili naručuje istraživanje. */
-async function* open(mode: Exclude<Options["mode"], "search" | "advanced">, { cap, today, askPlan, signal }: Options): AsyncGenerator<Progress, Findings> {
+async function* open(mode: Exclude<Options["mode"], "search" | "advanced">, { cap, log, today, askPlan, signal }: Options): AsyncGenerator<Progress, Findings> {
   const isResearch = mode === "research" || mode === "deep";
   try {
     const plan = await askPlan(`${PLAN_START(today)} ${RULES[isResearch ? "research" : mode]}`, PLAN_NOTE);
@@ -133,12 +135,14 @@ async function* open(mode: Exclude<Options["mode"], "search" | "advanced">, { ca
       : cap >= WEB_CREDITS[mode] ? 1 : 0;
     if (limit === 0) throw new CapError(`the limit of ${cap} credits per question, which the user chose in the globe menu, is too low for this option`);
 
+    const task = plan.replace(/\s+/g, " ").trim().slice(0, 1500);
+    const wanted = plan.split("|").slice(1).join(" ").replace(/\s+/g, " ").trim().slice(0, 400);
+    log.lookups.push(...(isResearch ? [task] : links), ...(mode === "crawl" ? [wanted] : []));
     const start = async (): Promise<Research> => {
-      if (isResearch) return research(plan.replace(/\s+/g, " ").trim().slice(0, 1500), mode, signal);
-      if (mode === "extract") return { report: "", pages: await readLinks(links, signal) };
-      if (mode === "map") return { report: "", pages: await mapSite(links[0], limit, signal) };
-      const wanted = plan.split("|").slice(1).join(" ").replace(/\s+/g, " ").trim().slice(0, 400);
-      return { report: "", pages: await crawlSite(links[0], wanted || "Main information about this website", limit, signal) };
+      if (isResearch) return research(task, mode, log, signal);
+      if (mode === "extract") return { report: "", pages: await readLinks(links, log, signal) };
+      if (mode === "map") return { report: "", pages: await mapSite(links[0], limit, log, signal) };
+      return { report: "", pages: await crawlSite(links[0], wanted || "Main information about this website", limit, log, signal) };
     };
     const { report, pages } = yield* wait(start());
     yield { type: "thinking" };

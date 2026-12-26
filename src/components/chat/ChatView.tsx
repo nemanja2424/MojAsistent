@@ -18,6 +18,7 @@ import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
 import { useAction, useApp } from "../AppProvider";
 import { useReadAloud } from "../ReadAloud";
 import ui from "../ui.module.css";
+import { AnswerMenu } from "./AnswerMenu";
 import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments";
 import { ChatList } from "./ChatList";
 import { ChatSheet } from "./ChatSheet";
@@ -456,6 +457,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
                         <RefreshCw size={18} aria-hidden="true" />
                       </button>
                     )}
+                    <AnswerMenu message={message} />
                   </div>
                 </article>
               )}
@@ -529,6 +531,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
             isPreparing={preparing > 0}
             web={webFor(model)}
             onWeb={() => (model.provider === "nvidia" ? setIsWebOpen(true) : setGptWeb(!gptWeb))}
+            onWebOff={() => (model.provider === "nvidia" ? setWebMode("off") : setGptWeb(false))}
             model={model}
             onModel={() => setIsModelOpen(true)}
             think={think}

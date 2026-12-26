@@ -1,3 +1,4 @@
+import { newLog, summarizeLog } from "@/lib/answer-info";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { findAvailableModel } from "@/lib/chatgpt";
 import type { ChatEvent } from "@/lib/chat-stream";
@@ -118,29 +119,38 @@ async function answer(
   let isPartial = false;
   let tokens = 0;
   let sources: Source[] = [];
+  const log = newLog();
+  const startedAt = Date.now();
+  let firstWordMs: number | null = null;
   let problem = "Zaustavljeno pre odgovora.";
   try {
     send({ type: "start", chatId, questionId });
     try {
-      for await (const part of streamAnswer({ turns, chatId, summary, today, ...options }, controller.signal)) {
+      for await (const part of streamAnswer({ turns, chatId, summary, today, log, ...options }, controller.signal)) {
         if (part.type === "thinking" || part.type === "searching") send({ type: part.type });
         else if (part.type === "sources") sources = toSources([...sources, ...part.sources]);
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;
         else {
+          firstWordMs ??= Date.now() - startedAt;
           text += part.text;
           send({ type: "text", text: part.text });
         }
       }
       if (!text.trim()) problem = "Rajka nije napisala odgovor. Pokušaj ponovo.";
-      else if (options.visuals && !isPartial) text = await fixVisuals(text, options.model, controller.signal);
+      else if (options.visuals && !isPartial) text = await fixVisuals(text, options.model, log, controller.signal);
     } catch (error) {
       isPartial = true;
       if (!controller.signal.aborted) problem = error instanceof RajkaError ? error.message : "Nešto nije u redu. Pokušaj ponovo.";
     }
     runningAnswers.delete(chatId);
 
-    const answerId = await finishAnswer(chatId, questionId, { text: cleanLinks(text.trim()), isPartial, tokens, sources });
+    const { model, think, effort, visuals, web } = options;
+    const info = {
+      model: model.name, provider: model.provider, think: model.provider === "nvidia" && think, effort, visuals, web,
+      ...summarizeLog(log), firstWordMs, totalMs: Date.now() - startedAt,
+    };
+    const answerId = await finishAnswer(chatId, questionId, { text: cleanLinks(text.trim()), isPartial, tokens, sources, info });
     if (!answerId) {
       send({ type: "error", message: text.trim() ? "Ovaj chat više nije dostupan." : problem });
       return;

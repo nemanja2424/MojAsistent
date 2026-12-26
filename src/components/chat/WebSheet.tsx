@@ -40,7 +40,7 @@ export function WebSheet({
       <p className={styles.sheetHint}>
         {left === null
           ? "Internet nije podešen. Nedostaje TAVILY_API_KEY."
-          : `Za ovaj mesec je ostalo ${formatCount(left)} od ${formatCount(usage!.monthStop)} kredita. Pitanje koje ne traži internet ne troši ništa.`}
+          : `Za ovaj mesec je ostalo ${formatCount(left)} od ${formatCount(usage!.monthStop)} kredita. Pitanje koje ne traži internet ne troši ništa. Internet se gasi i kad zadržiš globus.`}
       </p>
       <div className={styles.cap}>
         <label htmlFor="credit-cap">

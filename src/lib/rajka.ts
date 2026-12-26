@@ -1,4 +1,5 @@
 import "server-only";
+import { logCall, type AnswerLog, type Tokens } from "./answer-info";
 import { estimateTokens, MAX_SUMMARY, mediaKey, shorten, summaryWords, visibleMedia, type MediaLimits } from "./chat-memory";
 import { findEffort, FIRST_WORD_SECONDS, GPT_SUMMARIZER, MAIN_MODEL, type ChatModel } from "./chat-models";
 import { cleanTitle, detectLanguage, type Language } from "./chat-text";
@@ -199,11 +200,22 @@ export type AnswerPart =
   | { type: "sources"; sources: Source[] }
   | { type: "usage"; tokens: number };
 
-type Usage = { prompt_tokens: number; completion_tokens: number; completion_tokens_details?: { reasoning_tokens?: number } | null };
+type Usage = {
+  prompt_tokens: number;
+  completion_tokens: number;
+  completion_tokens_details?: { reasoning_tokens?: number } | null;
+  prompt_tokens_details?: { cached_tokens?: number } | null;
+};
+
+const toTokens = (usage: Usage): Tokens => ({
+  input: usage.prompt_tokens,
+  output: usage.completion_tokens,
+  reasoning: usage.completion_tokens_details?.reasoning_tokens ?? 0,
+  cached: usage.prompt_tokens_details?.cached_tokens ?? 0,
+});
 
 /** Koliko će sledeće pitanje zateći u kontekstu. Razmišljanje se ne šalje ponovo. */
-const contextTokens = (usage: Usage) =>
-  usage.prompt_tokens + usage.completion_tokens - (usage.completion_tokens_details?.reasoning_tokens ?? 0);
+const contextTokens = ({ input, output, reasoning }: Tokens) => input + output - reasoning;
 
 // Koliko priloga servis prima nije objavljeno, pa se za svaki model pamti ono što je prošlo.
 const mediaLimits = new Map<string, MediaLimits>();
@@ -258,7 +270,7 @@ export type AnswerSettings = Thinking & {
   /** Najviše Tavily kredita za ovo pitanje. */
   creditCap: number;
 };
-type AnswerOptions = AnswerSettings & { chatId: string; today: Day; signal: AbortSignal };
+type AnswerOptions = AnswerSettings & { chatId: string; today: Day; log: AnswerLog; signal: AbortSignal };
 
 /** Dopuna uz poslednje pitanje, koja se ne čuva u razgovoru. */
 function addNote(turns: Turn[], note: string): Turn[] {
@@ -271,26 +283,29 @@ const PLAN_TIMEOUT = 15_000;
 const PLAN_TURNS = 5;
 
 /** Šta da se donese sa interneta. Uvek pita glavni model, jer je brz i gleda sve priloge. */
-async function askPlan(turns: Turn[], rules: string, note: string, stop: AbortSignal): Promise<string> {
+async function askPlan(turns: Turn[], rules: string, note: string, log: AnswerLog, stop: AbortSignal): Promise<string> {
   const response = await requestAnswer(rules, addNote(turns.slice(-PLAN_TURNS), note), {
     model: MAIN_MODEL, think: false, maxTokens: 600, stream: false, signal: AbortSignal.any([stop, AbortSignal.timeout(PLAN_TIMEOUT)]),
   });
-  return String((await response.json()).choices?.[0]?.message?.content ?? "");
+  const data = await response.json();
+  if (data.usage) Object.assign(logCall(log), toTokens(data.usage));
+  return String(data.choices?.[0]?.message?.content ?? "");
 }
 
 async function* askNvidia(system: string, turns: Turn[], options: AnswerOptions): AsyncGenerator<AnswerPart> {
-  const { model, think, visuals, web, creditCap, today, signal } = options;
+  const { model, think, visuals, web, creditCap, today, log, signal } = options;
   const maxTokens = think ? 12_000 : visuals || web === "research" || web === "deep" ? 6000 : 3000;
   const { pages, note }: Findings =
     web === "off"
       ? { pages: [], note: "" }
-      : yield* findPages({ mode: web, cap: creditCap, today, signal, askPlan: (rules, request) => askPlan(turns, rules, request, signal) });
+      : yield* findPages({ mode: web, cap: creditCap, log, today, signal, askPlan: (rules, request) => askPlan(turns, rules, request, log, signal) });
   const notes = [note, visuals && turns.at(-1)!.content ? VISUAL_REMINDER : ""].filter(Boolean).join("\n\n");
   const response = await requestAnswer(system, notes ? addNote(turns, notes) : turns, { model, think, maxTokens, stream: true, signal });
 
   // Nađene strane ulaze u potrošnju, ali ne ostaju u razgovoru, pa ne pune kontekst.
   const talkTokens = pages.length > 0 ? estimateContext(system, toMessages(turns, model.media)) : Infinity;
   const citations = citePages(pages);
+  const call = logCall(log);
   let length = 0;
   const show = function* ({ text, cited }: { text: string; cited: Source[] }): Generator<AnswerPart> {
     if (text) yield { type: "text", text };
@@ -305,13 +320,21 @@ async function* askNvidia(system: string, turns: Turn[], options: AnswerOptions)
     const text: string = choice?.delta?.content ?? "";
     length += text.length;
     if (text) yield* pages.length > 0 ? show(citations.add(text)) : show({ text, cited: [] });
-    if (data.usage) yield { type: "usage", tokens: Math.min(contextTokens(data.usage), talkTokens + estimateTokens(length)) };
+    if (data.usage) {
+      Object.assign(call, toTokens(data.usage));
+      yield { type: "usage", tokens: Math.min(contextTokens(call), talkTokens + estimateTokens(length)) };
+    }
     if (choice?.finish_reason === "length") yield { type: "cut" };
   }
   yield* show(citations.end());
 }
 
-type ChatGptUsage = { input_tokens: number; output_tokens: number; output_tokens_details?: { reasoning_tokens?: number } | null };
+type ChatGptUsage = {
+  input_tokens: number;
+  output_tokens: number;
+  output_tokens_details?: { reasoning_tokens?: number } | null;
+  input_tokens_details?: { cached_tokens?: number } | null;
+};
 
 /** Isti razgovor u obliku koji prima OpenAI-jev „responses“. Video ovde nikad ne stiže, jer ga ovi modeli ne gledaju. */
 const toInput = (messages: Message[]) =>
@@ -337,7 +360,7 @@ function estimateContext(system: string, messages: Message[]): number {
   return estimateTokens(characters) + parts.filter(({ type }) => type === "image_url").length * IMAGE_TOKENS;
 }
 
-async function* askGpt(system: string, turns: Turn[], { chatId, model, effort, web, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
+async function* askGpt(system: string, turns: Turn[], { chatId, model, effort, web, log, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
   const messages = toMessages(turns, model.media);
   const request = {
     instructions: system,
@@ -349,7 +372,7 @@ async function* askGpt(system: string, turns: Turn[], { chatId, model, effort, w
   let length = 0;
   let hasSearched = false;
   // Uz pretragu najniži nivo razmišljanja ne radi.
-  for await (const part of streamGpt(model, request, web !== "off" && effort === "minimal" ? "low" : effort, signal)) {
+  for await (const part of streamGpt(model, request, web !== "off" && effort === "minimal" ? "low" : effort, signal, log)) {
     if (part.type === "text") length += part.text.length;
     if (part.type === "searching") hasSearched = true;
     // Pročitane strane ulaze u potrošnju, ali ne ostaju u razgovoru, pa ne pune kontekst.
@@ -364,6 +387,7 @@ async function* streamGpt(
   request: Record<string, unknown>,
   effort: string | null,
   signal: AbortSignal,
+  log?: AnswerLog,
 ): AsyncGenerator<AnswerPart> {
   const body = { ...request, ...(effort && { reasoning: { effort } }) };
   const response = await askChatGpt(model, body, signal);
@@ -373,7 +397,10 @@ async function* streamGpt(
     if (data.type === "response.output_text.delta" || data.type === "response.refusal.delta") yield { type: "text", text: data.delta };
     else if (data.type === "response.output_item.added" && data.item?.type === "reasoning") yield { type: "thinking" };
     else if (data.type === "response.output_item.added" && data.item?.type === "web_search_call") yield { type: "searching" };
-    else if (data.type === "response.output_item.done" && data.item?.type === "message") {
+    else if (data.type === "response.output_item.done" && data.item?.type === "web_search_call") {
+      const { queries, query, url }: { queries?: string[]; query?: string; url?: string } = data.item.action ?? {};
+      log?.lookups.push(...(queries ?? [query ?? url ?? ""]));
+    } else if (data.type === "response.output_item.done" && data.item?.type === "message") {
       const content: { annotations?: { type: string; url?: string; title?: string }[] }[] = data.item.content ?? [];
       const citations = content.flatMap(({ annotations = [] }) => annotations.filter(({ type }) => type === "url_citation"));
       if (citations.length > 0) yield { type: "sources", sources: toSources(citations) };
@@ -385,8 +412,13 @@ async function* streamGpt(
     } else if (data.type === "response.completed" || data.type === "response.incomplete") {
       const usage: ChatGptUsage | undefined = data.response?.usage;
       if (usage) {
-        const reasoning = usage.output_tokens_details?.reasoning_tokens ?? 0;
-        yield { type: "usage", tokens: usage.input_tokens + usage.output_tokens - reasoning };
+        const call = Object.assign(logCall(log), {
+          input: usage.input_tokens,
+          output: usage.output_tokens,
+          reasoning: usage.output_tokens_details?.reasoning_tokens ?? 0,
+          cached: usage.input_tokens_details?.cached_tokens ?? 0,
+        });
+        yield { type: "usage", tokens: contextTokens(call) };
       }
       if (data.type === "response.incomplete") yield { type: "cut" };
       return;
@@ -397,11 +429,12 @@ async function* streamGpt(
 
 /** Odgovor deo po deo. „cut“ znači da je dostignuta najveća dužina. */
 export async function* streamAnswer(
-  { chatId, turns, summary, today, ...settings }: AnswerSettings & {
+  { chatId, turns, summary, today, log, ...settings }: AnswerSettings & {
     chatId: string;
     turns: Turn[];
     summary: string;
     today: Day;
+    log: AnswerLog;
   },
   stop: AbortSignal,
 ): AsyncGenerator<AnswerPart> {
@@ -422,7 +455,7 @@ export async function* streamAnswer(
   const signal = AbortSignal.any([stop, silence.signal, AbortSignal.timeout(answerTimeout(model, settings.web))]);
   try {
     const ask = model.provider === "chatgpt" ? askGpt : askNvidia;
-    for await (const part of ask(instructions(turns, summary, today, settings), turns, { chatId, today, ...settings, signal })) {
+    for await (const part of ask(instructions(turns, summary, today, settings), turns, { chatId, today, log, ...settings, signal })) {
       // Servis se javi i pre prve reči, praznim delom. Odgovor počinje tek razmišljanjem, pretragom ili tekstom.
       hasStarted ||= part.type === "thinking" || part.type === "searching" || part.type === "text";
       if (hasStarted) {
@@ -445,25 +478,27 @@ export async function* streamAnswer(
   }
 }
 
-type SingleOptions = { think: boolean; effort: string; maxTokens: number; signal: AbortSignal };
+type SingleOptions = { think: boolean; effort: string; maxTokens: number; signal: AbortSignal; log?: AnswerLog };
 
 /** Ceo odgovor na jedno uputstvo, van razgovora. `think` i `maxTokens` važe za NVIDIA modele, a `effort` za ChatGPT. */
 async function askOnce(
   model: ChatModel,
   rules: string,
   material: string,
-  { think, effort, maxTokens, signal }: SingleOptions,
+  { think, effort, maxTokens, signal, log }: SingleOptions,
 ): Promise<{ text: string; isWhole: boolean }> {
   if (model.provider === "nvidia") {
     const messages: Message[] = [{ role: "system", content: rules }, { role: "user", content: material }];
     const response = await request(messages, { model, think, maxTokens, stream: false, signal });
-    const choice = (await response.json()).choices?.[0];
+    const data = await response.json();
+    if (data.usage) Object.assign(logCall(log), toTokens(data.usage));
+    const choice = data.choices?.[0];
     return { text: String(choice?.message?.content ?? "").trim(), isWhole: choice?.finish_reason === "stop" };
   }
   let text = "";
   let isWhole = true;
   const input = [{ role: "user", content: material }];
-  for await (const part of streamGpt(model, { instructions: rules, input }, findEffort(model, effort), signal)) {
+  for await (const part of streamGpt(model, { instructions: rules, input }, findEffort(model, effort), signal, log)) {
     if (part.type === "text") text += part.text;
     if (part.type === "cut") isWhole = false;
   }
@@ -476,7 +511,7 @@ export const FIX_TIMEOUT = 45_000;
  * Neispravne prikaze model jednom ispravlja. Ako ne uspe, ostaju kakvi jesu, a aplikacija umesto njih pokaže podatke.
  * Svaki dobija ispravne oznake bloka, da ih model u nastavku razgovora ne izostavi po ugledu na svoj raniji odgovor.
  */
-export async function fixVisuals(answer: string, model: ChatModel, stop: AbortSignal): Promise<string> {
+export async function fixVisuals(answer: string, model: ChatModel, log: AnswerLog, stop: AbortSignal): Promise<string> {
   const signal = AbortSignal.any([stop, AbortSignal.timeout(FIX_TIMEOUT)]);
   const pieces = splitAnswer(answer);
   const fixed = await Promise.all(
@@ -488,7 +523,7 @@ export async function fixVisuals(answer: string, model: ChatModel, stop: AbortSi
       const rules = `${VISUAL_RULES}\n\nThe \`${piece.kind}\` block below is broken. Repair it and keep its data and language. Reply only with the repaired block.`;
       const material = `<block>\n${piece.code}\n</block>\n\n<error>\n${error}\n</error>`;
       try {
-        const { text } = await askOnce(model, rules, material, { think: false, effort: "low", maxTokens: 6000, signal });
+        const { text } = await askOnce(model, rules, material, { think: false, effort: "low", maxTokens: 6000, signal, log });
         const reply = splitAnswer(text).find(({ kind }) => kind === piece.kind);
         const code = reply && reply.kind !== "text" ? reply.code : text;
         if (!(await findVisualError(piece.kind, code))) return { ...closed, code };

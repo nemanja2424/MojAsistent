@@ -1,5 +1,6 @@
 import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { AnswerLog } from "./answer-info";
 import { db } from "./db";
 import { RajkaError } from "./rajka-error";
 import { readPage, titleOf, type Page, type Search } from "./search-text";
@@ -30,7 +31,7 @@ class TavilyError extends Error {
 }
 
 /** Zauzima kredite u jednom upitu, pa ni istovremena pitanja ne mogu da pređu granicu. Vraća funkciju koja upisuje stvarnu cenu. */
-async function reserve(count: number): Promise<(actual: unknown) => Promise<void>> {
+async function reserve(count: number, log: AnswerLog): Promise<(actual: unknown) => Promise<void>> {
   const { rows } = await db().query<{ month: string }>(
     `INSERT INTO search_usage AS u (month, credits) VALUES (date_trunc('month', now() AT TIME ZONE 'UTC')::date, $1::int)
      ON CONFLICT (month) DO UPDATE SET credits = u.credits + excluded.credits WHERE u.credits + excluded.credits <= $2::int
@@ -38,8 +39,10 @@ async function reserve(count: number): Promise<(actual: unknown) => Promise<void
     [count, STOP_MONTHLY],
   );
   if (rows.length === 0) throw new CreditLimitError(`Nema ${count} slobodnih kredita za ovaj mesec.`);
+  log.credits += count;
   return async (actual) => {
     if (typeof actual !== "number" || !Number.isFinite(actual) || actual === count) return;
+    log.credits += Math.ceil(actual) - count;
     await db().query("UPDATE search_usage SET credits = greatest(credits + $1::int, 0) WHERE month = $2::date", [
       Math.ceil(actual) - count, rows[0].month,
     ]);
@@ -72,11 +75,11 @@ async function request(path: string, body: object | null, signal: AbortSignal): 
 }
 
 /** Zauzme kredite i pošalje. Odbijen zahtev se ne naplaćuje, a prekinut ostaje ubrojan: bolje više nego manje. */
-async function spend(path: string, body: object, credits: number, signal: AbortSignal) {
+async function spend(path: string, body: object, credits: number, log: AnswerLog, signal: AbortSignal) {
   if (!process.env.TAVILY_API_KEY) {
     throw new RajkaError("Internet nije podešen. Nedostaje TAVILY_API_KEY u .env.local. Bez njega isključi internet u meniju globusa.");
   }
-  const settle = await reserve(credits);
+  const settle = await reserve(credits, log);
   try {
     return { data: await request(path, body, signal), settle };
   } catch (error) {
@@ -86,9 +89,9 @@ async function spend(path: string, body: object, credits: number, signal: AbortS
   }
 }
 
-async function call(path: string, body: object, credits: number, timeout: number, stop: AbortSignal) {
+async function call(path: string, body: object, credits: number, timeout: number, log: AnswerLog, stop: AbortSignal) {
   const signal = AbortSignal.any([stop, AbortSignal.timeout(timeout)]);
-  const { data, settle } = await spend(path, { ...body, include_usage: true }, credits, signal);
+  const { data, settle } = await spend(path, { ...body, include_usage: true }, credits, log, signal);
   // Kod strana je cena nekad 0, jer Tavily naplaćuje tek svaku petu ili desetu.
   await settle((data.usage as { credits?: unknown } | undefined)?.credits);
   return data;
@@ -105,7 +108,12 @@ function toPage(url: unknown, title: unknown, text: string, published: unknown =
   return source ? [{ ...source, text, published: asText(published) || null }] : [];
 }
 
-export async function searchWeb({ query, isLocal, time }: Search, depth: "search" | "advanced", stop: AbortSignal): Promise<Page[]> {
+export async function searchWeb(
+  { query, isLocal, time }: Search,
+  depth: "search" | "advanced",
+  log: AnswerLog,
+  stop: AbortSignal,
+): Promise<Page[]> {
   const isNews = time !== "any" && time !== "now";
   const body = {
     query,
@@ -117,7 +125,7 @@ export async function searchWeb({ query, isLocal, time }: Search, depth: "search
     ...(isLocal ? { country: "serbia", language: "sr" } : { topic: isNews ? "news" : "general" }),
     ...(isNews && { time_range: time }),
   };
-  const send = (extra: object) => call("/search", { ...body, ...extra }, WEB_CREDITS[depth], 30_000, stop);
+  const send = (extra: object) => call("/search", { ...body, ...extra }, WEB_CREDITS[depth], 30_000, log, stop);
   let data;
   try {
     data = await send(time === "now" ? { max_age_hours: 24 } : {});
@@ -135,8 +143,8 @@ export async function searchWeb({ query, isLocal, time }: Search, depth: "search
 /** Toliko teksta dele svi pročitani linkovi. */
 const LINKS_LENGTH = 40_000;
 
-export async function readLinks(urls: string[], stop: AbortSignal): Promise<Page[]> {
-  const data = await call("/extract", { urls, include_published_date: true, timeout: 30 }, WEB_CREDITS.extract, 40_000, stop);
+export async function readLinks(urls: string[], log: AnswerLog, stop: AbortSignal): Promise<Page[]> {
+  const data = await call("/extract", { urls, include_published_date: true, timeout: 30 }, WEB_CREDITS.extract, 40_000, log, stop);
   const length = Math.floor(LINKS_LENGTH / urls.length);
   return [
     ...asList<Result>(data.results).flatMap(({ url, raw_content, published_date }) => {
@@ -150,14 +158,20 @@ export async function readLinks(urls: string[], stop: AbortSignal): Promise<Page
 const SITE_OPTIONS = { max_depth: 2, allow_external: false, timeout: 60 };
 const SITE_TIMEOUT = 70_000;
 
-export async function mapSite(url: string, limit: number, stop: AbortSignal): Promise<Page[]> {
-  const data = await call("/map", { ...SITE_OPTIONS, url, limit }, mapCredits(limit), SITE_TIMEOUT, stop);
+export async function mapSite(url: string, limit: number, log: AnswerLog, stop: AbortSignal): Promise<Page[]> {
+  const data = await call("/map", { ...SITE_OPTIONS, url, limit }, mapCredits(limit), SITE_TIMEOUT, log, stop);
   return asList(data.results).flatMap((found) => toPage(found, titleOf(asText(found)), ""));
 }
 
-export async function crawlSite(url: string, instructions: string, limit: number, stop: AbortSignal): Promise<Page[]> {
+export async function crawlSite(
+  url: string,
+  instructions: string,
+  limit: number,
+  log: AnswerLog,
+  stop: AbortSignal,
+): Promise<Page[]> {
   const body = { ...SITE_OPTIONS, url, instructions, limit, chunks_per_source: 5 };
-  const data = await call("/crawl", body, crawlCredits(limit), SITE_TIMEOUT, stop);
+  const data = await call("/crawl", body, crawlCredits(limit), SITE_TIMEOUT, log, stop);
   return asList<Result>(data.results).flatMap(({ url: found, raw_content }) => {
     const raw = asText(raw_content);
     const text = readPage("", raw, 4000);
@@ -186,10 +200,11 @@ async function followResearch(id: string, settle: (actual: unknown) => Promise<v
   }
 }
 
-export async function research(task: string, depth: "research" | "deep", stop: AbortSignal): Promise<Research> {
+export async function research(task: string, depth: "research" | "deep", log: AnswerLog, stop: AbortSignal): Promise<Research> {
   const signal = AbortSignal.any([stop, AbortSignal.timeout(RESEARCH_WAIT[depth])]);
   // Slanje se ne prekida dugmetom: započeto istraživanje se naplaćuje, pa mora da se zna njegov broj.
-  const { data, settle } = await spend("/research", { input: task, model: depth === "deep" ? "pro" : "mini" }, WEB_CREDITS[depth], AbortSignal.timeout(30_000));
+  const body = { input: task, model: depth === "deep" ? "pro" : "mini" };
+  const { data, settle } = await spend("/research", body, WEB_CREDITS[depth], log, AbortSignal.timeout(30_000));
   const work = followResearch(asText(data.request_id), settle);
   work.catch((error) => console.error("Istraživanje:", error));
   return Promise.race([

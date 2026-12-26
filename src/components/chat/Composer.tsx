@@ -10,6 +10,7 @@ import { findWebChoice, type WebMode } from "@/lib/web-modes";
 import ui from "../ui.module.css";
 import type { Draft } from "./attachments";
 import styles from "./chat.module.css";
+import { useHold } from "./useHold";
 
 type Props = {
   ref: React.Ref<HTMLTextAreaElement>;
@@ -31,6 +32,8 @@ type Props = {
   /** Kako Rajka koristi internet uz ovo pitanje. Uz NVIDIA modele se bira u meniju, a uz ChatGPT samo uključuje. */
   web: WebMode;
   onWeb: () => void;
+  /** Zadržan dodir na globusu */
+  onWebOff: () => void;
   model: ChatModel;
   onModel: () => void;
   isBusy: boolean;
@@ -43,9 +46,10 @@ type Props = {
 };
 
 export function Composer(props: Props) {
-  const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb } = props;
+  const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
   const { effort, onEffort, visuals, onVisuals, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
+  const globe = useHold(onWeb, web !== "off" ? onWebOff : null);
   const isEditing = onCancelEdit !== null;
   const isTooLong = text.trim().length > MAX_MESSAGE;
   const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
@@ -204,7 +208,8 @@ export function Composer(props: Props) {
           </button>
           <button
             type="button"
-            className={styles.tool}
+            className={`${styles.tool} ${styles.holdable}`}
+            {...globe}
             {...(model.provider === "nvidia"
               ? { "aria-haspopup": "dialog", "aria-label": `Internet: ${findWebChoice(web).name}`, title: `Internet: ${findWebChoice(web).name}` }
               : {
@@ -213,7 +218,6 @@ export function Composer(props: Props) {
                   title: web !== "off" ? "Rajka sme da pretražuje internet" : "Uključi pretragu interneta",
                 })}
             data-on={web !== "off" || undefined}
-            onClick={onWeb}
           >
             <Globe size={20} aria-hidden="true" />
           </button>

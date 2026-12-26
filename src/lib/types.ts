@@ -1,5 +1,6 @@
 import type { Day, Time } from "./day";
 import type { RepeatRule } from "./repeat";
+import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
 
 export type Area = {
@@ -108,6 +109,9 @@ export type ChatMessage = {
   files: ChatFile[];
   /** Strane sa interneta iz kojih je odgovor. */
   sources: Source[];
+  /** Prazno kod pitanja i starijih odgovora. */
+  info: AnswerInfo | null;
+  createdAt: Date;
 };
 
 /** Čuva se samo ono što se šalje modelu: umanjena slika ili video, strane PDF-a, ili tekst. */

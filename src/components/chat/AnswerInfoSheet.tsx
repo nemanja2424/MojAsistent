@@ -1,0 +1,125 @@
+"use client";
+
+import { formatDuration, type AnswerInfo } from "@/lib/answer-info";
+import { describeEffort } from "@/lib/chat-models";
+import { formatCount } from "@/lib/format";
+import type { ChatMessage } from "@/lib/types";
+import { withoutVisuals } from "@/lib/visuals";
+import { findWebChoice } from "@/lib/web-modes";
+import { Sheet } from "../Sheet";
+import styles from "./chat.module.css";
+
+type Row = [name: string, value: string | number | null];
+
+/** Red bez vrednosti se ne prikazuje. */
+function Group({ title, rows, children }: { title: string; rows: Row[]; children?: React.ReactNode }) {
+  return (
+    <section className={styles.infoGroup}>
+      <h3>{title}</h3>
+      <dl>
+        {rows.map(
+          ([name, value]) =>
+            value !== null && (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{typeof value === "number" ? formatCount(value) : value}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      {children}
+    </section>
+  );
+}
+
+function Usage({ info, sources }: { info: AnswerInfo; sources: number }) {
+  const isGpt = info.provider === "chatgpt";
+  const thinking = info.effort ? describeEffort(info.effort).name : info.think ? "Uključeno" : "Isključeno";
+  const web = info.web === "off" ? "Isključen" : isGpt ? "Pretraga preko OpenAI-ja" : findWebChoice(info.web).name;
+  return (
+    <>
+      <Group
+        title="Podešavanja"
+        rows={[
+          ["Model", info.model],
+          ["Razmišljanje", thinking],
+          ["Grafikoni i dijagrami", info.visuals ? "Uključeni" : "Isključeni"],
+          ["Internet", web],
+        ]}
+      />
+      {info.input + info.output > 0 ? (
+        <Group
+          title="Tokeni"
+          rows={[
+            ["Ukupno", info.input + info.output],
+            ["Poslato modelu", info.input],
+            ["Od toga već zapamćeno", info.cached || null],
+            ["Napisao model", info.output],
+            ["Od toga razmišljanje", info.reasoning || null],
+            ["Poziva modela", info.calls],
+          ]}
+        >
+          <p className={styles.hint}>
+            Poslato su uputstva, razgovor, prilozi i nađene strane. Ime chata i sažimanje razgovora se ovde ne broje.
+          </p>
+        </Group>
+      ) : (
+        <Group title="Tokeni" rows={[]}>
+          <p className={styles.hint}>Potrošnja nije poznata, jer servis nije stigao da je javi.</p>
+        </Group>
+      )}
+      {info.web !== "off" && (
+        <Group
+          title="Internet"
+          rows={[
+            ["Korišćen", info.lookups.length > 0 ? "Da" : "Nije bio potreban"],
+            ["Tavily krediti", isGpt ? null : info.credits],
+            ["Navedeni izvori", sources],
+          ]}
+        >
+          {info.lookups.length > 0 && (
+            <>
+              <h4>Traženo i otvoreno</h4>
+              <ul>
+                {info.lookups.map((lookup) => (
+                  <li key={lookup}>{lookup}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Group>
+      )}
+      <Group
+        title="Brzina"
+        rows={[
+          ["Do prve reči", info.firstWordMs === null ? null : formatDuration(info.firstWordMs)],
+          ["Ukupno", formatDuration(info.totalMs)],
+        ]}
+      />
+    </>
+  );
+}
+
+/** Kako je odgovor nastao: samo ono što je aplikacija zabeležila. */
+export function AnswerInfoSheet({ message, onClose }: { message: ChatMessage; onClose: () => void }) {
+  const { content, info, sources, isPartial, createdAt } = message;
+  const text = withoutVisuals(content).trim();
+  return (
+    <Sheet title="Info o odgovoru" isDirty={false} onClose={onClose}>
+      {info ? (
+        <Usage info={info} sources={sources.length} />
+      ) : (
+        <p className={styles.hint}>Ovaj odgovor je stariji, pa model i potrošnja nisu sačuvani.</p>
+      )}
+      <Group
+        title="Odgovor"
+        rows={[
+          ["Završen", new Date(createdAt).toLocaleString("sr-Latn-RS", { dateStyle: "medium", timeStyle: "short" })],
+          ["Stanje", isPartial ? "Prekinut pre kraja" : "Ceo"],
+          ["Reči", text ? text.split(/\s+/).length : 0],
+          ["Znakova", text.length],
+        ]}
+      />
+    </Sheet>
+  );
+}
