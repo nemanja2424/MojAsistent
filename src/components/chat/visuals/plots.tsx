@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import {
-  Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, Pie as Slices, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis,
-  YAxis, type TooltipContentProps,
+  Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, Pie as Slices, PieChart, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar,
+  RadarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps,
 } from "recharts";
-import { formatValue, type Chart } from "@/lib/visuals";
+import { formatPercent, formatValue, type Chart } from "@/lib/visuals";
 import { SERIES_COLORS } from "./theme";
 import styles from "./visuals.module.css";
 
-type PlotProps = { chart: Chart };
+export type PlotProps = { chart: Chart };
 
 const compact = new Intl.NumberFormat("sr-Latn-RS", { notation: "compact", maximumFractionDigits: 1 });
 const shortValue = (value: unknown) => (typeof value === "number" ? compact.format(value) : "");
@@ -236,7 +236,48 @@ export function Lines({ chart }: PlotProps) {
   );
 }
 
-const percent = new Intl.NumberFormat("sr-Latn-RS", { style: "percent", maximumFractionDigits: 1 });
+type CornerProps = TickProps & { textAnchor?: "start" | "middle" | "end" };
+
+function CornerLabel({ x = 0, y = 0, payload, textAnchor, room }: CornerProps) {
+  const text = String(payload?.value ?? "");
+  return (
+    <text x={x} y={y} textAnchor={textAnchor} className={styles.axis}>
+      <title>{text}</title>
+      {toTwoLines(text, room).map((line, index) => (
+        <tspan key={index} x={x} dy={index === 0 ? 4 : 14}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+export function RadarPlot({ chart }: PlotProps) {
+  const { unit, series } = chart;
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <RadarChart data={toRows(chart)} outerRadius="66%">
+        <PolarGrid stroke="var(--border-soft)" />
+        <PolarAngleAxis dataKey="label" tick={<CornerLabel room={13} />} />
+        <PolarRadiusAxis domain={[0, "auto"]} tick={false} axisLine={false} />
+        <Tooltip content={(props) => <Reading {...props} unit={unit} />} isAnimationActive={false} />
+        {series.map(({ name }, index) => (
+          <Radar
+            key={index}
+            dataKey={`s${index}`}
+            name={name}
+            stroke={SERIES_COLORS[index]}
+            strokeWidth={2}
+            fill={SERIES_COLORS[index]}
+            fillOpacity={0.12}
+            dot={{ r: 3, fill: SERIES_COLORS[index], fillOpacity: 1 }}
+            isAnimationActive={false}
+          />
+        ))}
+      </RadarChart>
+    </ResponsiveContainer>
+  );
+}
 
 export function Pie({ chart: { unit, labels, series } }: PlotProps) {
   const slices = labels.map((name, index) => ({ name, value: series[0].values[index] ?? 0, fill: SERIES_COLORS[index] }));
@@ -264,7 +305,7 @@ export function Pie({ chart: { unit, labels, series } }: PlotProps) {
           <li key={index}>
             <i style={{ background: fill }} />
             <span>{name}</span>
-            <strong>{percent.format(value / total)}</strong>
+            <strong>{formatPercent(value / total)}</strong>
             {unit !== "%" && <small>{formatValue(value, unit)}</small>}
           </li>
         ))}

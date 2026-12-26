@@ -2,10 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { Component, memo } from "react";
-import { parseVisual, splitAnswer, type VisualKind } from "@/lib/visuals";
+import { parseVisual, splitAnswer, type Visual as VisualData, type VisualKind } from "@/lib/visuals";
 import { Markdown } from "../Markdown";
 import { Dashboard } from "./Dashboard";
-import { SwotMatrix } from "./SwotMatrix";
+import { MatrixCard } from "./MatrixCard";
+import { BoardCard, GanttCard, GoalsCard, TimelineCard } from "./plans";
 import styles from "./visuals.module.css";
 
 const Drawing = ({ label = "Crtam prikaz…" }: { label?: string }) => <p className={styles.drawing}>{label}</p>;
@@ -38,6 +39,31 @@ class Guard extends Component<{ code: string; children: React.ReactNode }, { has
   }
 }
 
+function Shown({ visual }: { visual: VisualData }) {
+  switch (visual.type) {
+    case "swot":
+    case "eisenhower":
+    case "canvas":
+      return <MatrixCard matrix={visual} />;
+    case "goals":
+      return <GoalsCard goals={visual} />;
+    case "board":
+      return <BoardCard board={visual} />;
+    case "timeline":
+      return <TimelineCard timeline={visual} />;
+    case "gantt":
+      return <GanttCard gantt={visual} />;
+    case "kpi":
+      return (
+        <Dashboard kpi={visual}>
+          {visual.charts?.map((chart, index) => <ChartCard key={index} chart={chart} />)}
+        </Dashboard>
+      );
+    default:
+      return <ChartCard chart={visual} />;
+  }
+}
+
 type VisualProps = { kind: VisualKind; code: string; isClosed: boolean; isLive: boolean };
 
 const Visual = memo(function Visual({ kind, code, isClosed, isLive }: VisualProps) {
@@ -57,18 +83,9 @@ const Visual = memo(function Visual({ kind, code, isClosed, isLive }: VisualProp
   }
   const result = parseVisual(code);
   if ("error" in result) return failed;
-  const { visual } = result;
   return (
     <Guard code={code}>
-      {visual.type === "swot" ? (
-        <SwotMatrix swot={visual} />
-      ) : visual.type === "kpi" ? (
-        <Dashboard kpi={visual}>
-          {visual.charts?.map((chart, index) => <ChartCard key={index} chart={chart} />)}
-        </Dashboard>
-      ) : (
-        <ChartCard chart={visual} />
-      )}
+      <Shown visual={result.visual} />
     </Guard>
   );
 });

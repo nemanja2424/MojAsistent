@@ -1,15 +1,24 @@
-import { Lightbulb, ShieldAlert, ThumbsUp, TriangleAlert } from "lucide-react";
-import { SWOT_PARTS, type Swot } from "@/lib/visuals";
+import {
+  Boxes, CalendarClock, Coins, Gem, Handshake, HeartHandshake, Lightbulb, ListChecks, ShieldAlert, ThumbsUp, Trash2, TriangleAlert, Truck,
+  UserRoundCheck, Users, Wallet, Zap, type LucideIcon,
+} from "lucide-react";
+import { getParts, type Matrix } from "@/lib/visuals";
 import styles from "./visuals.module.css";
 
-const ICONS = { strengths: ThumbsUp, weaknesses: TriangleAlert, opportunities: Lightbulb, threats: ShieldAlert };
+const ICONS: Record<string, LucideIcon> = {
+  strengths: ThumbsUp, weaknesses: TriangleAlert, opportunities: Lightbulb, threats: ShieldAlert,
+  do: Zap, schedule: CalendarClock, delegate: UserRoundCheck, drop: Trash2,
+  partners: Handshake, activities: ListChecks, resources: Boxes, value: Gem, relationships: HeartHandshake, channels: Truck, segments: Users,
+  costs: Wallet, revenue: Coins,
+};
 
-export function SwotMatrix({ swot }: { swot: Swot }) {
+/** SWOT, Eisenhower i Business Model Canvas: isti prikaz, a razlikuju se samo polja. */
+export function MatrixCard({ matrix }: { matrix: Matrix }) {
   return (
     <figure className={styles.card}>
-      <figcaption className={styles.title}>{swot.title}</figcaption>
-      <div className={styles.matrix}>
-        {SWOT_PARTS.map(({ key, title }) => {
+      <figcaption className={styles.title}>{matrix.title}</figcaption>
+      <div className={styles.matrix} data-type={matrix.type}>
+        {getParts(matrix).map(({ key, title, hint, points }) => {
           const Icon = ICONS[key];
           return (
             <section key={key} data-part={key}>
@@ -17,11 +26,16 @@ export function SwotMatrix({ swot }: { swot: Swot }) {
                 <Icon size={18} aria-hidden="true" />
                 {title}
               </h4>
-              <ul>
-                {swot[key].map((point, index) => (
-                  <li key={index}>{point}</li>
-                ))}
-              </ul>
+              {hint && <p>{hint}</p>}
+              {points.length > 0 ? (
+                <ul>
+                  {points.map((point, index) => (
+                    <li key={index}>{point}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Prazno</p>
+              )}
             </section>
           );
         })}

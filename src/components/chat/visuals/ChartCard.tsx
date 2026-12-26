@@ -5,11 +5,12 @@ import { useState } from "react";
 import { formatValue, type Chart } from "@/lib/visuals";
 import ui from "../../ui.module.css";
 import chat from "../chat.module.css";
-import { Bars, HorizontalBars, Lines, Pie } from "./plots";
+import { Funnel, Heatmap } from "./grids";
+import { Bars, HorizontalBars, Lines, Pie, RadarPlot } from "./plots";
 import { SERIES_COLORS } from "./theme";
 import styles from "./visuals.module.css";
 
-const PLOTS = { bar: Bars, hbar: HorizontalBars, line: Lines, pie: Pie };
+const PLOTS = { bar: Bars, hbar: HorizontalBars, line: Lines, pie: Pie, radar: RadarPlot, funnel: Funnel, heatmap: Heatmap };
 
 /** Grafikon sa naslovom, legendom i prelaskom na tabelu, isti okvir za sve vrste. */
 export function ChartCard({ chart }: { chart: Chart }) {
@@ -57,7 +58,7 @@ export function ChartCard({ chart }: { chart: Chart }) {
         </div>
       ) : (
         <>
-          {series.length > 1 && (
+          {series.length > 1 && type !== "heatmap" && (
             <ul className={styles.legend}>
               {series.map(({ name }, index) => (
                 <li key={index}>

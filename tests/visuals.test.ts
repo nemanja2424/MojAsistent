@@ -70,6 +70,39 @@ test("kružni grafikon prima jednu seriju i najviše šest delova", () => {
   assert.ok("error" in pie([0, 0]));
 });
 
+test("svi oblici iz uputstva su ispravni", () => {
+  const shapes = [
+    { type: "funnel", title: "Prodaja", labels: ["Upiti", "Kupci"], series: [{ name: "Broj", values: [100, 12] }] },
+    { type: "radar", title: "Ocene", labels: ["Cena", "Brzina", "Podrška"], series: [{ name: "A", values: [4, 3, 5] }] },
+    { type: "heatmap", title: "Navike", labels: ["Pon", "Uto"], series: Array.from({ length: 8 }, () => ({ name: "Trening", values: [1, null] })) },
+    { type: "goals", title: "Ciljevi", items: [{ label: "Trčanje", current: 3, target: 10, unit: "km" }] },
+    { type: "board", title: "Poslovi", columns: [{ name: "Novo", cards: [{ title: "Sajt" }] }, { name: "Gotovo", cards: [] }] },
+    { type: "timeline", title: "Istorija", events: [{ when: "mart 2026", title: "Početak", status: "done" }] },
+    { type: "gantt", title: "Plan", tasks: [{ name: "Dizajn", start: "2026-03-01", end: "2026-03-14" }] },
+    { type: "eisenhower", title: "Nedelja", do: ["Porez"] },
+    { type: "canvas", title: "Model", value: ["Brzina"] },
+  ];
+  for (const shape of shapes) {
+    const code = JSON.stringify(shape);
+    assert.ok("visual" in parseVisual(code), shape.type);
+    assert.deepEqual(splitAnswer(code).map(({ kind }) => kind), ["prikaz"], shape.type);
+    assert.ok(withoutVisuals(code).includes(shape.title), shape.type);
+  }
+});
+
+test("upitnik iz uputstva nije deo imena polja", () => {
+  const result = parseVisual('{"type":"goals","title":"Ciljevi","items":[{"label":"Trčanje","current":3,"target":10,"unit?":"km"}]}');
+  assert.ok("visual" in result && result.visual.type === "goals" && result.visual.items[0].unit === "km");
+});
+
+test("neispravni podaci se odbijaju", () => {
+  const isBroken = (shape: object) => "error" in parseVisual(JSON.stringify(shape));
+  assert.ok(isBroken({ type: "gantt", title: "Plan", tasks: [{ name: "Dizajn", start: "2026-03-14", end: "2026-03-01" }] }));
+  assert.ok(isBroken({ type: "gantt", title: "Plan", tasks: [{ name: "Dizajn", start: "mart", end: "april" }] }));
+  assert.ok(isBroken({ type: "goals", title: "Ciljevi", items: [{ label: "Trčanje", current: 3, target: 0 }] }));
+  assert.ok(isBroken({ type: "funnel", title: "Prodaja", labels: ["Upiti", "Kupci"], series: [{ name: "Broj", values: [0, 12] }] }));
+});
+
 test("neispravan prikaz vraća opis greške", () => {
   assert.ok("visual" in parseVisual(BAR));
   assert.ok("error" in parseVisual("{"));

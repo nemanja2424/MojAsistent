@@ -246,7 +246,7 @@
   color: var(--danger);
 }
 
-/* --- SWOT --- */
+/* --- matrice --- */
 
 .matrix {
   display: grid;
@@ -255,7 +255,12 @@
   margin-top: 0.75rem;
 }
 
+.matrix[data-type="canvas"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+}
+
 .matrix section {
+  --part: var(--primary);
   min-width: 0;
   padding: 0.75rem 0.875rem;
   border-top: 2px solid var(--part);
@@ -263,20 +268,24 @@
   background: var(--raised);
 }
 
-.matrix [data-part="strengths"] {
+.matrix :is([data-part="strengths"], [data-part="schedule"]) {
   --part: #199e70;
 }
 
-.matrix [data-part="weaknesses"] {
+.matrix :is([data-part="weaknesses"], [data-part="do"]) {
   --part: #d95926;
 }
 
-.matrix [data-part="opportunities"] {
+.matrix :is([data-part="opportunities"], [data-part="delegate"]) {
   --part: #3987e5;
 }
 
 .matrix [data-part="threats"] {
   --part: #d55181;
+}
+
+.matrix [data-part="drop"] {
+  --part: var(--text-muted);
 }
 
 .matrix h4 {
@@ -291,6 +300,11 @@
   color: var(--part);
 }
 
+.matrix p {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
 .matrix ul {
   margin-top: 0.375rem;
   padding-left: 1.125rem;
@@ -300,6 +314,331 @@
 
 .matrix li + li {
   margin-top: 0.25rem;
+}
+
+/* --- ciljevi --- */
+
+.goals {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.goals div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.goals span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.goals strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.goals small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.goals progress {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  margin: 0.375rem 0 0.25rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: var(--selected);
+  overflow: hidden;
+  appearance: none;
+}
+
+.goals progress::-webkit-progress-bar {
+  background: var(--selected);
+}
+
+.goals progress::-webkit-progress-value {
+  border-radius: 0.25rem;
+  background: var(--primary);
+}
+
+.goals progress::-moz-progress-bar {
+  border-radius: 0.25rem;
+  background: var(--primary);
+}
+
+.goals [data-done] progress::-webkit-progress-value {
+  background: #199e70;
+}
+
+.goals [data-done] progress::-moz-progress-bar {
+  background: #199e70;
+}
+
+/* --- tabla --- */
+
+/* Kolone se na telefonu pomeraju u stranu. */
+.board {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+.board section {
+  flex: 1 0 11.5rem;
+  max-width: 18rem;
+  padding: 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+
+.board h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.board h4 span {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.board ul {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.board li {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.board small,
+.events small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.board li > i {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--selected);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-style: normal;
+}
+
+/* --- vremenska linija --- */
+
+.events {
+  margin-top: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0 0 1rem 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.events li:last-child {
+  padding-bottom: 0;
+}
+
+.events li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0.3125rem;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.events li[data-status="done"]::before {
+  background: var(--primary);
+}
+
+.events li[data-status="current"]::before {
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--selected);
+}
+
+.events li[data-status="planned"]::before {
+  border-color: var(--border-strong);
+}
+
+.events li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  bottom: -0.3125rem;
+  left: 0.3125rem;
+  width: 2px;
+  background: var(--border-soft);
+}
+
+.events span {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* --- gantt --- */
+
+.gantt {
+  position: relative;
+  margin-top: 0.75rem;
+  padding-top: 1.375rem;
+}
+
+.ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ticks span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 0.25rem;
+  border-left: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.ticks span[data-today] {
+  border-left: 1.5px dashed var(--text-muted);
+}
+
+.gantt ul {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.gantt li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.gantt li small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.gantt li > i {
+  display: block;
+  min-width: 0.375rem;
+  height: 0.75rem;
+  margin-top: 0.25rem;
+  border-radius: 0.25rem;
+}
+
+/* --- levak i toplotna mapa --- */
+
+.funnel {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.funnel div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.funnel span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.funnel small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.funnel i {
+  display: block;
+  min-width: 0.25rem;
+  height: 1.375rem;
+  margin: 0.25rem auto 0;
+  border-radius: 0.25rem;
+}
+
+.heatmap {
+  overflow-x: auto;
+}
+
+.heatmap table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.8125rem;
+}
+
+.heatmap th {
+  padding: 0.25rem 0.375rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.heatmap tbody th {
+  position: sticky;
+  left: 0;
+  max-width: 8rem;
+  background: var(--surface);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.heatmap td {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* --- dijagram --- */

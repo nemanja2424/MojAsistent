@@ -5,37 +5,58 @@ import * as z from "zod";
 const name = z.string().trim().min(1).max(120);
 const amount = z.number();
 
-/** Sve vrste grafikona imaju ista polja, pa se razlikuju samo po „type“. */
-const CHART_TYPES = ["bar", "hbar", "line", "pie"] as const;
-const isChart = (shown: Visual): shown is Chart => CHART_TYPES.some((type) => type === shown.type);
+/** Sve vrste grafikona imaju ista polja, pa se razlikuju samo po „type“ i po tome koliko podataka primaju. */
+const CHART_LIMITS = {
+  bar: { labels: [1, 24], series: 6 },
+  hbar: { labels: [1, 24], series: 6 },
+  line: { labels: [1, 40], series: 6 },
+  pie: { labels: [1, 6], series: 1 },
+  funnel: { labels: [2, 8], series: 1 },
+  radar: { labels: [3, 10], series: 3 },
+  heatmap: { labels: [1, 31], series: 12 },
+} as const;
+type ChartType = keyof typeof CHART_LIMITS;
+const CHART_TYPES = Object.keys(CHART_LIMITS) as ChartType[];
+const isChart = (shown: Visual): shown is Chart => shown.type in CHART_LIMITS;
 
 const chart = z
   .object({
     type: z.enum(CHART_TYPES),
     title: name,
     unit: z.string().trim().max(12).optional(),
-    labels: z.array(z.coerce.string()).min(1).max(40),
-    series: z.array(z.object({ name, values: z.array(amount.nullable()) })).min(1).max(6),
+    labels: z.array(z.coerce.string()).min(1),
+    series: z.array(z.object({ name, values: z.array(amount.nullable()) })).min(1),
   })
-  .refine(({ labels, series }) => series.every(({ values }) => values.length === labels.length), {
-    path: ["series"],
-    message: "every series needs exactly one value for each label",
-  })
-  .refine(
-    ({ type, labels, series: [{ values }, ...others] }) =>
-      type !== "pie" ||
-      (others.length === 0 && labels.length <= 6 && values.every((value) => (value ?? 0) >= 0) && values.some((value) => value)),
-    { path: ["type"], message: "a pie needs exactly one series, at most 6 labels (merge the smallest), and no negative values" },
-  );
+  .superRefine(({ type, labels, series }, context) => {
+    const { labels: [fewest, most], series: mostSeries } = CHART_LIMITS[type];
+    const report = (message: string) => context.addIssue({ code: "custom", message });
+    if (series.some(({ values }) => values.length !== labels.length)) report("every series needs exactly one value for each label");
+    if (labels.length < fewest || labels.length > most) report(`"${type}" takes ${fewest} to ${most} labels`);
+    if (series.length > mostSeries) report(`"${type}" takes at most ${mostSeries} series`);
+    if (type !== "pie" && type !== "funnel") return;
+    const values = series[0].values.map((value) => value ?? 0);
+    if (values.some((value) => value < 0)) report(`"${type}" cannot show negative values`);
+    // Od prvog koraka levka i od zbira pite računaju se procenti.
+    if (!(type === "funnel" ? values[0] : values.some((value) => value > 0))) report(`"${type}" needs values above zero`);
+  });
 
-const points = z.array(z.string().trim().min(1).max(240)).min(1).max(8);
-const swot = z.object({
-  type: z.literal("swot"),
+const point = z.string().trim().min(1).max(240);
+const points = z.array(point).max(8).default([]);
+
+const swot = z.object({ type: z.literal("swot"), title: name, strengths: points, weaknesses: points, opportunities: points, threats: points });
+const eisenhower = z.object({ type: z.literal("eisenhower"), title: name, do: points, schedule: points, delegate: points, drop: points });
+const canvas = z.object({
+  type: z.literal("canvas"),
   title: name,
-  strengths: points,
-  weaknesses: points,
-  opportunities: points,
-  threats: points,
+  partners: points,
+  activities: points,
+  resources: points,
+  value: points,
+  relationships: points,
+  channels: points,
+  segments: points,
+  costs: points,
+  revenue: points,
 });
 
 const kpi = z.object({
@@ -56,11 +77,56 @@ const kpi = z.object({
   charts: z.array(chart).max(4).optional(),
 });
 
-const visual = z.discriminatedUnion("type", [chart, swot, kpi]);
+const goals = z.object({
+  type: z.literal("goals"),
+  title: name,
+  items: z
+    .array(
+      z.object({ label: name, current: amount.min(0), target: amount.positive(), unit: z.string().trim().max(12).optional(), note: point.optional() }),
+    )
+    .min(1)
+    .max(12),
+});
+
+const board = z.object({
+  type: z.literal("board"),
+  title: name,
+  columns: z
+    .array(z.object({ name, cards: z.array(z.object({ title: point, note: point.optional(), tag: z.string().trim().max(40).optional() })).max(12) }))
+    .min(2)
+    .max(7),
+});
+
+const timeline = z.object({
+  type: z.literal("timeline"),
+  title: name,
+  events: z
+    .array(z.object({ when: name, title: point, text: point.optional(), status: z.enum(["done", "current", "planned"]).optional() }))
+    .min(1)
+    .max(20),
+});
+
+const day = z.iso.date();
+const gantt = z
+  .object({
+    type: z.literal("gantt"),
+    title: name,
+    tasks: z.array(z.object({ name, start: day, end: day, group: z.string().trim().max(40).optional() })).min(1).max(20),
+  })
+  .refine(({ tasks }) => tasks.every(({ start, end }) => start <= end), { path: ["tasks"], message: "a task cannot end before it starts" })
+  .refine(({ tasks }) => new Set(tasks.map(({ group }) => group)).size <= 6, { path: ["tasks"], message: "at most 6 different groups" });
+
+const VISUALS = [chart, swot, eisenhower, canvas, kpi, goals, board, timeline, gantt] as const;
+const visual = z.discriminatedUnion("type", VISUALS);
+const VISUAL_TYPES = [...CHART_TYPES, "swot", "eisenhower", "canvas", "kpi", "goals", "board", "timeline", "gantt"];
 
 export type Chart = z.infer<typeof chart>;
-export type Swot = z.infer<typeof swot>;
+export type Matrix = z.infer<typeof swot> | z.infer<typeof eisenhower> | z.infer<typeof canvas>;
 export type Kpi = z.infer<typeof kpi>;
+export type Goals = z.infer<typeof goals>;
+export type Board = z.infer<typeof board>;
+export type Timeline = z.infer<typeof timeline>;
+export type Gantt = z.infer<typeof gantt>;
 export type Visual = z.infer<typeof visual>;
 
 /** Dodaje zagrade koje je model zaboravio i izbacuje suvišne. To je najčešća greška slabijih modela. */
@@ -91,7 +157,8 @@ function parseJson(code: string): unknown {
 export function parseVisual(code: string): { visual: Visual } | { error: string } {
   let data: unknown;
   try {
-    data = parseJson(code);
+    // U uputstvu upitnik označava polje koje sme da izostane, pa slabiji model ume da ga prepiše u ime polja.
+    data = parseJson(code.replace(/"(\w+)\?"(?=\s*:)/g, '"$1"'));
   } catch (error) {
     return { error: `Not valid JSON: ${(error as Error).message}` };
   }
@@ -107,9 +174,9 @@ export type Piece =
 
 const FENCE = /^\s*(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
 // Slabiji modeli izostave oznaku bloka, ili umesto „prikaz“ napišu „json“, pa se prikaz prepoznaje i po sadržaju.
-const VISUAL_START = new RegExp(`^\\s*\\{\\s*"type"\\s*:\\s*"(?:${[...CHART_TYPES, "swot", "kpi"].join("|")})"`);
-const DIAGRAM_START = /^\s*(?:flowchart|graph)\s+(?:TD|TB|BT|LR|RL)\s*;?\s*$/;
-const DIAGRAM_LINE = /-->|==>|-\.->|^\s*subgraph\b|^\s*end\s*$/;
+const VISUAL_START = new RegExp(`^\\s*\\{\\s*"type"\\s*:\\s*"(?:${VISUAL_TYPES.join("|")})"`);
+const DIAGRAM_START = /^\s*(?:(?:flowchart|graph)\s+(?:TD|TB|BT|LR|RL)|mindmap|sequenceDiagram|erDiagram)\s*;?\s*$/;
+const DIAGRAM_LINE = /-->|==>|-\.->|->>|--[o|]|^\s*(?:subgraph|participant|actor)\b|^\s*end\s*$/;
 
 /** Da li je JSON objekat zatvoren. Zagrade u navodnicima se ne broje. */
 function isBalanced(json: string): boolean {
@@ -188,15 +255,47 @@ export const joinAnswer = (pieces: Piece[]) =>
 
 const numbers = new Intl.NumberFormat("sr-Latn-RS", { maximumFractionDigits: 2 });
 
+const percents = new Intl.NumberFormat("sr-Latn-RS", { style: "percent", maximumFractionDigits: 1 });
+export const formatPercent = (share: number) => percents.format(share);
+
 export const formatValue = (value: number | null, unit = "") =>
   value === null ? "–" : `${numbers.format(value)}${unit && (unit === "%" ? unit : ` ${unit}`)}`;
 
-export const SWOT_PARTS = [
-  { key: "strengths", title: "Snage" },
-  { key: "weaknesses", title: "Slabosti" },
-  { key: "opportunities", title: "Prilike" },
-  { key: "threats", title: "Pretnje" },
-] as const;
+type MatrixPart = { key: string; title: string; hint?: string; points: string[] };
+
+/** Polja matrice redom kojim se prikazuju. */
+export function getParts(matrix: Matrix): MatrixPart[] {
+  if (matrix.type === "swot") {
+    return [
+      { key: "strengths", title: "Snage", points: matrix.strengths },
+      { key: "weaknesses", title: "Slabosti", points: matrix.weaknesses },
+      { key: "opportunities", title: "Prilike", points: matrix.opportunities },
+      { key: "threats", title: "Pretnje", points: matrix.threats },
+    ];
+  }
+  if (matrix.type === "eisenhower") {
+    return [
+      { key: "do", title: "Uradi odmah", hint: "Hitno i važno", points: matrix.do },
+      { key: "schedule", title: "Zakaži", hint: "Važno, nije hitno", points: matrix.schedule },
+      { key: "delegate", title: "Prebaci drugom", hint: "Hitno, nije važno", points: matrix.delegate },
+      { key: "drop", title: "Izbaci", hint: "Ni hitno ni važno", points: matrix.drop },
+    ];
+  }
+  return [
+    { key: "partners", title: "Ključni partneri", points: matrix.partners },
+    { key: "activities", title: "Ključne aktivnosti", points: matrix.activities },
+    { key: "resources", title: "Ključni resursi", points: matrix.resources },
+    { key: "value", title: "Ponuda vrednosti", points: matrix.value },
+    { key: "relationships", title: "Odnos sa kupcima", points: matrix.relationships },
+    { key: "channels", title: "Kanali", points: matrix.channels },
+    { key: "segments", title: "Segmenti kupaca", points: matrix.segments },
+    { key: "costs", title: "Troškovi", points: matrix.costs },
+    { key: "revenue", title: "Prihodi", points: matrix.revenue },
+  ];
+}
+
+/** "2026-03-05" -> "5. 3. 2026." */
+export const formatDate = (date: string) => `${Number(date.slice(8))}. ${Number(date.slice(5, 7))}. ${date.slice(0, 4)}.`;
 
 const cell = (text: string) => text.replace(/\s+/g, " ").replaceAll("|", "\\|");
 const row = (cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;
@@ -212,14 +311,33 @@ function toMarkdown(shown: Visual): string {
       ...shown.labels.map((label, index) => row([label, ...shown.series.map(({ values }) => formatValue(values[index], shown.unit))])),
     ].join("\n");
   }
-  if (shown.type === "swot") {
-    return [title, ...SWOT_PARTS.map((part) => `${part.title}:\n${shown[part.key].map((point) => `- ${point}`).join("\n")}`)].join("\n\n");
+  const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
+  const withNote = (text: string, ...notes: (string | undefined)[]) => {
+    const details = notes.filter(Boolean).join(", ");
+    return details ? `${text} (${details})` : text;
+  };
+  switch (shown.type) {
+    case "kpi": {
+      const items = shown.items.map(({ label, value, change, note }) =>
+        withNote(`${label}: ${typeof value === "number" ? formatValue(value) : value}`, change, note),
+      );
+      return [title, list(items), ...(shown.charts ?? []).map(toMarkdown)].join("\n\n");
+    }
+    case "goals":
+      return [
+        title,
+        list(shown.items.map(({ label, current, target, unit, note }) =>
+          withNote(`${label}: ${formatValue(current)} od ${formatValue(target, unit)}`, note))),
+      ].join("\n\n");
+    case "board":
+      return [title, ...shown.columns.map(({ name, cards }) => `${name}:\n${list(cards.map((card) => withNote(card.title, card.tag, card.note)))}`)].join("\n\n");
+    case "timeline":
+      return [title, list(shown.events.map((event) => `${event.when}: ${withNote(event.title, event.text)}`))].join("\n\n");
+    case "gantt":
+      return [title, list(shown.tasks.map((task) => withNote(`${task.name}: ${formatDate(task.start)} – ${formatDate(task.end)}`, task.group)))].join("\n\n");
+    default:
+      return [title, ...getParts(shown).filter(({ points }) => points.length > 0).map((part) => `${part.title}:\n${list(part.points)}`)].join("\n\n");
   }
-  const items = shown.items.map(({ label, value, change, note }) => {
-    const details = [change, note].filter(Boolean).join(", ");
-    return `- ${label}: ${typeof value === "number" ? formatValue(value) : value}${details && ` (${details})`}`;
-  });
-  return [`${title}\n\n${items.join("\n")}`, ...(shown.charts ?? []).map(toMarkdown)].join("\n\n");
 }
 
 /** Odgovor za kopiranje i sažimanje: umesto JSON-a stoje tabele i liste. Dijagram ostaje kao Mermaid kod. */
