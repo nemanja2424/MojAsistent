@@ -1,6 +1,6 @@
 "use client";
 
-import { Ellipsis, Pin, SquarePen, Users, X } from "lucide-react";
+import { CircleHelp, Ellipsis, Pin, Search, Settings, SquarePen, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { chatName, groupChats } from "@/lib/chat-text";
@@ -11,6 +11,13 @@ import { useApp } from "../AppProvider";
 import ui from "../ui.module.css";
 import { useSwipeClose } from "../useSwipeClose";
 import styles from "./chat.module.css";
+import { PopMenu } from "./PopMenu";
+
+// Šta ove opcije rade još nije dogovoreno, pa za sada samo zatvaraju meni.
+const MORE = [
+  { name: "Pomoć", Icon: CircleHelp, onSelect: () => {} },
+  { name: "Podešavanja", Icon: Settings, onSelect: () => {} },
+];
 
 type Props = {
   chats: Chat[];
@@ -25,6 +32,7 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
   const { today, user, others } = useApp();
   const ref = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
   const isPressedOutside = useRef(false);
   useSwipeClose(ref, "right");
 
@@ -59,33 +67,39 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
     >
       <div className={styles.drawerBody}>
         <header className={styles.drawerHeader}>
-          <h2>Chatovi</h2>
-          <button
-            type="button"
-            className={ui.iconButton}
-            aria-label="Zatvori"
-            title="Zatvori"
-            onClick={() => ref.current?.close()}
-          >
-            <X size={24} aria-hidden="true" />
-          </button>
+          {isSearching ? (
+            <input
+              type="text"
+              enterKeyHint="search"
+              autoFocus
+              className={ui.input}
+              aria-label="Pretraži chatove po imenu"
+              placeholder="Pretraži chatove"
+              autoComplete="off"
+              maxLength={MAX_SEARCH}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          ) : (
+            <h2>
+              Rajka zna <span aria-hidden="true">😉</span>
+            </h2>
+          )}
+          {(chats.length > 0 || isSearching) && (
+            <button
+              type="button"
+              className={ui.iconButton}
+              aria-label={isSearching ? "Zatvori pretragu" : "Pretraži chatove"}
+              title={isSearching ? "Zatvori pretragu" : "Pretraži chatove"}
+              onClick={() => {
+                setIsSearching(!isSearching);
+                setSearch("");
+              }}
+            >
+              {isSearching ? <X size={24} aria-hidden="true" /> : <Search size={22} aria-hidden="true" />}
+            </button>
+          )}
         </header>
-        <Link href="/agent" className={ui.chip} onClick={onNew}>
-          <SquarePen size={18} aria-hidden="true" />
-          Novi chat
-        </Link>
-        {chats.length > 0 && (
-          <input
-            type="search"
-            className={ui.input}
-            aria-label="Pretraži chatove po imenu"
-            placeholder="Pretraži chatove"
-            autoComplete="off"
-            maxLength={MAX_SEARCH}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        )}
         <div className={styles.drawerList}>
           {found.length === 0 && (
             <p className={ui.muted}>{wanted ? "Nema chata sa tim imenom." : "Ovde će stajati tvoji chatovi."}</p>
@@ -134,6 +148,17 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
             </section>
           ))}
         </div>
+        <div className={styles.listActions}>
+          <PopMenu className={styles.more} iconSize={22} align="right" items={MORE} />
+          <Link href="/agent" className={`button ${styles.newChat}`} aria-label="Novi chat" onClick={onNew}>
+            <SquarePen size={20} aria-hidden="true" />
+            Chat
+          </Link>
+        </div>
+        {/* Prstom se zatvara povlačenjem ili dodirom pored, a ovo je za čitač ekrana. */}
+        <button type="button" className={ui.srOnly} onClick={() => ref.current?.close()}>
+          Zatvori spisak chatova
+        </button>
       </div>
     </dialog>
   );
