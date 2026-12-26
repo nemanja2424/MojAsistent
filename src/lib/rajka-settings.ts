@@ -6,7 +6,7 @@ export type ChatOptions = {
   web: WebMode;
   creditCap: number;
   visuals: boolean;
-  /** Ikonica upitnika: uz pitanje ide i uputstvo o aplikaciji (`app-guide.ts`). */
+  /** Ikonica prozora: uz pitanje ide i uputstvo o aplikaciji (`app-guide.ts`). */
   guide: boolean;
 };
 

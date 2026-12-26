@@ -1,5 +1,5 @@
 import {
-  Brain, ChartColumn, CircleDashed, CircleHelp, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
+  AppWindow, Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
   Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -53,8 +53,8 @@ const TOOLS: Row[] = [
   ["Mozak", "Rajka duže razmišlja: sporije, ali tačnije za račun, kod i teža pitanja. Uz GPT modele biraš nivo klizačem.", Brain],
   ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
-  ["Upitnik", "Rajka zna kako radi cela aplikacija. Pitaj na primer „Gde menjam kraj dana?“ i dobijaš link koji otvara baš tu opciju, a kad kažeš „Otvori mi novu obavezu: zubar sutra u 15h“, prozor se otvori sam, već popunjen. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", CircleHelp],
-  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upitnik.", RajkaIcon],
+  ["Prozor", "Upravljanje aplikacijom: Rajka zna gde je šta i otvara ono što tražiš. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", AppWindow],
+  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upravljanje aplikacijom.", RajkaIcon],
 ];
 
 const CHOOSING: Row[] = [
@@ -95,8 +95,18 @@ const PREFERENCES: Row[] = [
   ["Šta ne pamti", "Lozinke i brojeve kartica nikad, a zdravlje i novac samo kad kažeš „zapamti“. U inkognito i zajedničkom chatu ne pamti ništa."],
   ["Moja pravila", "Kako da odgovara, na primer „Uvek mi daj i cenu“. Rajka ih upisuje samo kad kažeš „ubuduće“ ili „zapamti kao pravilo“; inače ti ponudi dugme „Neka bude“."],
   ["Dužina odgovora", "Kratko, srednje ili detaljno. U pitanju uvek možeš da tražiš i drugačije."],
-  ["Novi chat počinje sa", "Model, razmišljanje, internet, grafikoni, pomoć za aplikaciju i privatnost. Važi za nove chatove, a stari zadržavaju svoje."],
+  ["Novi chat počinje sa", "Model, razmišljanje, internet, grafikoni, upravljanje aplikacijom i privatnost. Važi za nove chatove, a stari zadržavaju svoje."],
   ["Rajka istražuje", "Najviše kredita po istraživanju i da li prvo pokazuje plan."],
+];
+
+const CONTROL: Row[] = [
+  ["Uključivanje", "Dodirni ikonicu prozora uz polje za pisanje. Svaki chat to pamti za sebe."],
+  ["Otvori mi…", "Na primer „Otvori mi promenu lozinke“ ili „Otvori mi kalendar za januar“. Otvara se samo, čim Rajka završi odgovor. Ako tražiš više stvari, otvori se prva, a ostale dodirneš."],
+  ["Nova obaveza", "„Otvori mi novu obavezu: zubar sutra u 15h“ otvara već popunjen prozor preko chata. Čuva se tek kad dodirneš „Sačuvaj“."],
+  ["Gde i kako", "Na „Gde menjam kraj dana?“ dobijaš objašnjenje i link. Kad ga dodirneš, opcija se otvori ili kratko označi zlatnim okvirom."],
+  ["Preko chata", "Nova obaveza, nova navika, plan nedelje, lista i podešavanja chata, model, razmišljanje i internet otvaraju se bez odlaska iz razgovora."],
+  ["Kad se ne otvori samo", "Ako si zaustavio odgovor, već nešto otvorio ili počeo novu poruku, ostaje link koji možeš da dodirneš."],
+  ["Šta ne može", "Ne dodaje, ne menja i ne završava obaveze i navike sama. Ni podešavanja naloga ne menja, samo ti ih otvori."],
 ];
 
 const VISUALS: Row[] = [
@@ -190,6 +200,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={ListChecks} title="Rajka istražuje" value="Veći posao u više koraka">
           <Rows rows={AGENT} />
           <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
+        </SettingsSection>
+        <SettingsSection Icon={AppWindow} title="Upravljanje aplikacijom" value="Otvara prozore i opcije umesto tebe">
+          <Rows rows={CONTROL} />
         </SettingsSection>
         <SettingsSection Icon={ChartColumn} title="Grafikoni i dijagrami" value="Šta sve može da nacrta">
           <Rows rows={VISUALS} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Brain, ChartColumn, ChevronDown, CircleHelp, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
+import { AppWindow, ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
@@ -228,11 +228,11 @@ export function Composer(props: Props) {
             type="button"
             className={styles.tool}
             aria-pressed={guide}
-            aria-label="Pomoć za aplikaciju"
-            title={guide ? "Rajka zna kako radi MojAsistent i daje link do opcije" : "Uključi pomoć za MojAsistent"}
+            aria-label="Upravljanje aplikacijom"
+            title={guide ? "Rajka zna kako radi aplikacija i otvara ono što tražiš" : "Uključi upravljanje aplikacijom"}
             onClick={() => onGuide(!guide)}
           >
-            <CircleHelp size={20} aria-hidden="true" />
+            <AppWindow size={20} aria-hidden="true" />
           </button>
           <button
             type="button"

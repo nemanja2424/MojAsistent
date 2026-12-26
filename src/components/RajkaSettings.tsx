@@ -125,7 +125,7 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
           <SettingsSwitch id="novi-internet" title="Internet" value="Traži kad joj zatreba" isOn={web !== "off"} onChange={(isOn) => save({ web: isOn ? "search" : "off" })} />
         )}
         <SettingsSwitch id="novi-grafikoni" title="Grafikoni i dijagrami" value="Troše više tokena uz svako pitanje" isOn={settings.visuals} onChange={(visuals) => save({ visuals })} />
-        <SettingsSwitch id="novi-pomoc" title="Pomoć za aplikaciju" value="Rajka zna gde je koja opcija; troši više tokena" isOn={settings.guide} onChange={(guide) => save({ guide })} />
+        <SettingsSwitch id="novi-pomoc" title="Upravljanje aplikacijom" value="Zna gde je šta i otvara; troši više tokena" isOn={settings.guide} onChange={(guide) => save({ guide })} />
         <SettingsSwitch
           id="novi-privatnost"
           title="Privatan chat"

@@ -2,7 +2,7 @@ import { plainText } from "./quick-entry.ts";
 import { ANSWER_LENGTHS, type RajkaSettings } from "./rajka-settings.ts";
 import { START_PAGES, type StartPage } from "./start-page.ts";
 
-// Uputstvo o aplikaciji koje Rajka dobija kad je uključena ikonica upitnika. Kad se u aplikaciji nešto promeni, menja se i ovde.
+// Uputstvo o aplikaciji koje Rajka dobija kad je uključena ikonica prozora. Kad se u aplikaciji nešto promeni, menja se i ovde.
 
 type AppLink = { href: string; about: string; isAdminOnly?: boolean };
 
@@ -41,7 +41,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#novi-razmisljanje", about: "Razmišljanje for new chats" },
   { href: "/podesavanja/rajka#novi-internet", about: "Internet for new chats" },
   { href: "/podesavanja/rajka#novi-grafikoni", about: "Grafikoni i dijagrami for new chats" },
-  { href: "/podesavanja/rajka#novi-pomoc", about: "Pomoć za aplikaciju for new chats (this guide)" },
+  { href: "/podesavanja/rajka#novi-pomoc", about: "Upravljanje aplikacijom for new chats (this guide)" },
   { href: "/podesavanja/rajka#novi-privatnost", about: "Privatan chat for new chats" },
   { href: "/podesavanja/rajka#istrazivanje-krediti", about: "Najviše kredita po istraživanju: credit limit for Rajka istražuje" },
   { href: "/podesavanja/rajka#istrazivanje-plan", about: "Prvo mi pokaži plan: whether Rajka istražuje waits for approval" },
@@ -129,7 +129,7 @@ Habits (navike)
 - Check off on Danas; earlier days of this week on Navike, the previous 7 days in Vremeplov. The pencil on a habit edits it or archives it; archived ones are at the bottom of Navike and can be returned or deleted forever.
 
 Chat with Rajka
-- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), question mark (this guide), model name (choose the model). Every chat remembers its own choice.
+- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model). Every chat remembers its own choice.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
 - Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.

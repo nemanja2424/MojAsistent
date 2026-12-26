@@ -282,7 +282,7 @@ export type Thinking = { think: boolean; effort: string | null };
 export type AnswerSettings = Thinking & Personal & {
   model: ChatModel;
   visuals: boolean;
-  /** Uputstvo o aplikaciji, ili null kad ikonica upitnika nije uključena. */
+  /** Uputstvo o aplikaciji, ili null kad ikonica prozora nije uključena. */
   guide: string | null;
   web: WebMode;
   /** Najviše Tavily kredita za ovo pitanje. */
