@@ -37,7 +37,7 @@ export function QuickAdd(props: Props) {
   const pathname = usePathname();
   // Na strani Navike dugme dodaje naviku, a u podešavanjima i kod Rajke nema šta da doda.
   const isHabits = pathname === "/navike";
-  if (pathname.startsWith("/podesavanja") || pathname === "/agent") return null;
+  if (pathname.startsWith("/podesavanja") || pathname.startsWith("/agent")) return null;
   return (
     <>
       <button

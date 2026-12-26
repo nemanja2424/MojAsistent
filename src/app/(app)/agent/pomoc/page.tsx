@@ -1,0 +1,166 @@
+import {
+  Bot, Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, MessageCircle,
+  Paperclip, Pencil, Plus, RefreshCw, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2, type LucideIcon,
+} from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import help from "@/components/chat/help.module.css";
+import { PageHeader } from "@/components/PageHeader";
+import settings from "@/components/settings.module.css";
+import { SettingsSection } from "@/components/SettingsSection";
+import { MAX_FILE_BYTES, MAX_FILES, MAX_PAGE_IMAGES, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS } from "@/lib/chat-files";
+import { FIRST_WORD_SECONDS, MODELS, splitModels } from "@/lib/chat-models";
+import { getChatGptModels } from "@/lib/chatgpt";
+import { formatCount } from "@/lib/format";
+import { requireSession } from "@/lib/session";
+import { FREE_MONTHLY, STOP_MONTHLY } from "@/lib/tavily";
+import { isId } from "@/lib/validation";
+import { WEB_CHOICES } from "@/lib/web-modes";
+
+export const metadata: Metadata = { title: "Pomoć" };
+
+type Row = [name: string, text: string, Icon?: LucideIcon];
+
+function Rows({ rows }: { rows: Row[] }) {
+  return (
+    <dl className={help.rows}>
+      {rows.map(([name, text, Icon]) => (
+        <div key={name}>
+          {Icon && <Icon size={20} aria-hidden="true" />}
+          <dt>{name}</dt>
+          {text && <dd>{text}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`;
+
+const CHAT: Row[] = [
+  ["Nov chat", "Dugme na vrhu, ili zlatno dugme „Chat“ u listi. Za novu temu otvori nov chat, da se razgovori ne mešaju.", SquarePen],
+  ["Lista chatova", "Tri crte na vrhu. Lupa traži po imenu, a zakačeni chatovi stoje prvi.", List],
+  ["Ime", "Rajka ga sama upiše. Dodirni ga na vrhu da ga promeniš, zakačiš chat ili ga obrišeš.", Pencil],
+  ["Privatnost", "Nov chat vidiš samo ti. Kad isključiš „Privatan chat“, drugi nalog vidi ceo razgovor i može da piše u njemu.", Users],
+  ["Zaustavi", "Dok Rajka piše, umesto strelice stoji kvadrat. Odgovor se piše i kad zaključaš telefon ili odeš na drugu stranu.", Square],
+];
+
+const TOOLS: Row[] = [
+  ["Plus", "Dodaje sliku, video, PDF ili tekstualni fajl.", Plus],
+  ["Mozak", "Rajka duže razmišlja: sporije, ali tačnije za račun, kod i teža pitanja. Uz GPT modele biraš nivo klizačem.", Brain],
+  ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
+  ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
+  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model i razmišljanje.", Bot],
+];
+
+const UNDER_ANSWER: Row[] = [
+  ["Kopiraj", "Ceo odgovor, zajedno sa izvorima.", Copy],
+  ["Zvučnik", "Čita odgovor naglas. Troši istu mesečnu granicu kao čitanje na ekranu Danas.", Volume2],
+  ["Nov odgovor", "Rajka ponovo odgovara na poslednje pitanje.", RefreshCw],
+  ["Tri tačke > Info", "Model, tokeni, krediti, šta je traženo na internetu i koliko je trajalo.", Ellipsis],
+  ["Izvori", "Strane iz kojih je odgovor. Vidi se samo kad ih ima.", Globe],
+  ["Olovka", "Stoji ispod tvog poslednjeg pitanja: ispraviš ga i Rajka odgovara ponovo.", Pencil],
+];
+
+const VISUALS: Row[] = [
+  ["Grafikoni", "Stubičasti, horizontalni, linijski, kružni, radarski, levak i toplotna mapa. Svaki može da se vidi i kao tabela."],
+  ["Planovi", "Ciljevi, ključni brojevi, tabla sa kolonama, vremenska linija i gantogram."],
+  ["Analize", "SWOT, Ajzenhauerova matrica i poslovni model (Business Model Canvas)."],
+  ["Dijagrami", "Tok, mapa uma, redosled poruka i baza podataka. Dodirni dijagram da ga vidiš preko celog ekrana."],
+];
+
+const FILES: Row[] = [
+  ["Slike", `Smanje se pre slanja. Fajl može da ima do ${megabytes(MAX_FILE_BYTES)}.`, ImageIcon],
+  ["Video", `Do ${megabytes(MAX_VIDEO_BYTES)} i ${MAX_VIDEO_SECONDS / 60} minuta. Rajka ga gleda, ali ne čuje zvuk. Radi samo sa Nemotronom.`, Film],
+  ["PDF", `Prvih ${MAX_PAGE_IMAGES} strana vidi kao slike, a ostale čita kao tekst.`, FileText],
+  ["Word i Excel", "Ne mogu direktno. Prvo ih sačuvaj kao PDF.", Paperclip],
+];
+
+const GESTURES: Row[] = [
+  ["Povuci zdesna nalevo", "U chatu otvara listu chatova. Kreni malo dalje od same ivice ekrana."],
+  ["Povuci sleva nadesno", "Zatvara listu chatova."],
+  ["Povuci nadole", "Zatvara meni. Radi i kad prst krene iznad menija."],
+  ["Zadrži globus", "Gasi internet."],
+];
+
+const PRIVACY: Row[] = [
+  ["Ne vidi tvoje obaveze", "Za sada ne zna šta ti je u planu i navikama, niti može nešto da upiše."],
+  ["Ume da pogreši", "Važne brojeve, zdravlje, pravo i novac uvek proveri."],
+  ["Nemotron i Qwen", "Razgovor i fajlovi idu NVIDIA-i, koja sme da ih koristi za svoje modele. Ne šalji lozinke ni poverljive podatke."],
+  ["GPT modeli", "Razgovor i fajlovi idu OpenAI-ju, preko povezane ChatGPT pretplate."],
+  ["Internet i glas", "Upiti i linkovi uz Nemotron i Qwen idu Tavily-ju, a tekst koji se čita naglas Google-u."],
+];
+
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
+  await requireSession();
+  const [{ chat }, { list }] = await Promise.all([searchParams, getChatGptModels()]);
+  const models: Row[] = [...MODELS, ...splitModels(list).newest].map(({ name, about }) => [name, about && `${about}.`]);
+  const web: Row[] = WEB_CHOICES.filter(({ id }) => id !== "off").map(({ name, about, warning }) => [name, warning ? `${about} ${warning}` : about]);
+
+  return (
+    <>
+      <PageHeader title="Pomoć" subtitle="Šta sve Rajka ume i kako se koristi" />
+      <div className={help.intro}>
+        <p>
+          Rajka je AI asistent za pitanja, pisanje, planove, račun, slike i dokumente. Piši joj kao čoveku, na srpskom ili engleskom, a
+          ona odgovara na istom jeziku.
+        </p>
+        <p>Što joj više kažeš šta ti treba i zašto, odgovor je bolji.</p>
+      </div>
+
+      <div className={settings.group}>
+        <SettingsSection Icon={MessageCircle} title="Razgovor" value="Nov chat, lista, ime i privatnost">
+          <Rows rows={CHAT} />
+        </SettingsSection>
+        <SettingsSection Icon={SlidersHorizontal} title="Dugmad uz polje za pisanje" value="Šta znači koja ikonica">
+          <Rows rows={TOOLS} />
+        </SettingsSection>
+        <SettingsSection Icon={Bot} title="Modeli" value="Koji kada izabrati">
+          <Rows rows={models} />
+          <p className={help.note}>
+            Za većinu pitanja je dovoljan {MODELS[0].label}, i besplatan je. GPT modeli troše ChatGPT pretplatu, pa ih čuvaj za teže stvari.
+            Ako {MODELS[1].label} ne počne da odgovara za {FIRST_WORD_SECONDS} sekundi, izaberi drugi.
+          </p>
+        </SettingsSection>
+        <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i istraživanje">
+          <Rows rows={web} />
+          <p className={help.note}>
+            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač na vrhu određuje najviše kredita po pitanju. Besplatno je{" "}
+            {formatCount(FREE_MONTHLY)} kredita mesečno za sve naloge, a Rajka staje na {formatCount(STOP_MONTHLY)}. Uz GPT modele globus
+            samo uključuje i isključuje pretragu, i ne troši kredite.
+          </p>
+        </SettingsSection>
+        <SettingsSection Icon={ChartColumn} title="Grafikoni i dijagrami" value="Šta sve može da nacrta">
+          <Rows rows={VISUALS} />
+          <p className={help.note}>Primer: uključi ikonicu grafikona i napiši „Nacrtaj SWOT analizu za otvaranje kafića“.</p>
+        </SettingsSection>
+        <SettingsSection Icon={Paperclip} title="Fajlovi" value={`Do ${MAX_FILES} uz jedno pitanje`}>
+          <Rows rows={FILES} />
+        </SettingsSection>
+        <SettingsSection Icon={Copy} title="Ispod odgovora" value="Kopiranje, čitanje naglas, Info i izvori">
+          <Rows rows={UNDER_ANSWER} />
+        </SettingsSection>
+        <SettingsSection Icon={CircleDashed} title="Pamćenje" value="Krug na vrhu chata">
+          <Rows
+            rows={[
+              ["Šta pokazuje krug", "Koliko razgovora Rajka trenutno drži pred sobom."],
+              ["Kad se napuni 80%", "Stariji deo sama sažme i nastavlja dalje. Ti i dalje vidiš sve poruke."],
+              ["Ispravka", "Dodirni krug da vidiš šta je zapamtila. U svom chatu to možeš i da ispraviš."],
+              ["Drugi chatovi", "Svaki chat je za sebe. Rajka ne zna šta piše u ostalima."],
+            ]}
+          />
+        </SettingsSection>
+        <SettingsSection Icon={Hand} title="Pokreti prstom" value="Brže otvaranje i zatvaranje">
+          <Rows rows={GESTURES} />
+        </SettingsSection>
+        <SettingsSection Icon={ShieldCheck} title="Privatnost i granice" value="Kome idu podaci i šta Rajka ne može">
+          <Rows rows={PRIVACY} />
+        </SettingsSection>
+      </div>
+
+      <Link href={isId(chat) ? `/agent?chat=${chat}` : "/agent"} className={`button ${help.back}`}>
+        Nazad na chat
+      </Link>
+    </>
+  );
+}

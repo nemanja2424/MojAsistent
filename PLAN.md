@@ -83,6 +83,7 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Granicu konteksta ima svaki model svoju: Nemotron i Qwen 80.000 tokena, a ChatGPT modeli 120.000–250.000. Na 80% se u pozadini sažme stariji deo; posle ChatGPT modela to radi GPT-6.1 Terra, inače Nemotron. Sve poruke ostaju vidljive, a sažetak se otvara iz kruga i može da se ispravi.
 - Nov chat je privatan. Kad vlasnik isključi privatnost, drugi nalog vidi ceo razgovor i piše u njemu, a uz pitanja stoji ko ih je poslao. Ime, kačenje, privatnost i brisanje su samo za vlasnika.
 - Navigacija se skriva samo dok je otvorena tastatura.
+- Pomoć (`/agent/pomoc`) otvara se iz liste chatova, sa tri tačke iznad dugmeta „Chat“. Kad Rajka dobije novu mogućnost, dopuni i nju.
 - Kasnije: čitanje i dodavanje obaveza (i dugme „Dodaj u obaveze“ na planu koji Rajka napravi).
 
 ### Brzi unos (+)

@@ -2,6 +2,7 @@
 
 import { CircleHelp, Ellipsis, Pin, Search, Settings, SquarePen, Users, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { chatName, groupChats } from "@/lib/chat-text";
 import { plainText } from "@/lib/quick-entry";
@@ -12,12 +13,6 @@ import ui from "../ui.module.css";
 import { useSwipeClose } from "../useSwipeClose";
 import styles from "./chat.module.css";
 import { PopMenu } from "./PopMenu";
-
-// Šta ove opcije rade još nije dogovoreno, pa za sada samo zatvaraju meni.
-const MORE = [
-  { name: "Pomoć", Icon: CircleHelp, onSelect: () => {} },
-  { name: "Podešavanja", Icon: Settings, onSelect: () => {} },
-];
 
 type Props = {
   chats: Chat[];
@@ -30,6 +25,7 @@ type Props = {
 /** Svi chatovi, u prozoru koji izlazi sa desne strane i zatvara se povlačenjem udesno. */
 export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props) {
   const { today, user, others } = useApp();
+  const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -149,7 +145,17 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
           ))}
         </div>
         <div className={styles.listActions}>
-          <PopMenu className={styles.more} iconSize={22} align="right" items={MORE} />
+          <PopMenu
+            className={styles.more}
+            iconSize={22}
+            align="right"
+            items={[
+              // Pomoć pamti odakle je otvorena, zbog dugmeta „Nazad na chat“.
+              { name: "Pomoć", Icon: CircleHelp, onSelect: () => router.push(`/agent/pomoc${currentId ? `?chat=${currentId}` : ""}`) },
+              // Šta ovo otvara još nije dogovoreno, pa za sada samo zatvara meni.
+              { name: "Podešavanja", Icon: Settings, onSelect: () => {} },
+            ]}
+          />
           <Link href="/agent" className={`button ${styles.newChat}`} aria-label="Novi chat" onClick={onNew}>
             <SquarePen size={20} aria-hidden="true" />
             Chat

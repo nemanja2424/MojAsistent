@@ -11,9 +11,9 @@ import { crawlCredits, mapCredits, WEB_CREDITS, WEB_LIMITS } from "./web-modes";
 // Besplatno je 1.000 kredita mesečno. Najveća moguća cena se zauzme pre slanja, a posle se upiše stvarna.
 
 const API_URL = "https://api.tavily.com";
-const FREE_MONTHLY = 1000;
+export const FREE_MONTHLY = 1000;
 /** Malo ispod besplatnog, da brojanje nikad ne kasni za njihovim. */
-const STOP_MONTHLY = 950;
+export const STOP_MONTHLY = 950;
 
 /** Koliko odgovor čeka na istraživanje. */
 export const RESEARCH_WAIT = { research: 240_000, deep: 600_000 };
