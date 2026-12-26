@@ -53,7 +53,7 @@ const TOOLS: Row[] = [
   ["Mozak", "Rajka duže razmišlja: sporije, ali tačnije za račun, kod i teža pitanja. Uz GPT modele biraš nivo klizačem.", Brain],
   ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
-  ["Upitnik", "Rajka zna kako radi cela aplikacija. Pitaj na primer „Gde menjam kraj dana?“ i dobijaš link koji otvara baš tu opciju. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", CircleHelp],
+  ["Upitnik", "Rajka zna kako radi cela aplikacija. Pitaj na primer „Gde menjam kraj dana?“ i dobijaš link koji otvara baš tu opciju, ili kaži „Otvori mi novu obavezu: zubar sutra u 15h“, pa samo dodirni link i „Sačuvaj“. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", CircleHelp],
   ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upitnik.", RajkaIcon],
 ];
 

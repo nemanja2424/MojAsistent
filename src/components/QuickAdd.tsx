@@ -8,7 +8,7 @@ import { createSeries } from "@/actions/series";
 import { calendarDate, currentDay, formatShortDay, localNow, logicalDay, startOfWeek, type Day } from "@/lib/day";
 import { describeRule, toRule, type RepeatChoice } from "@/lib/repeat";
 import type { Item, Suggestion } from "@/lib/types";
-import { isDay, MAX_TITLE } from "@/lib/validation";
+import { isDay, MAX_NAME, MAX_TITLE } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
 import {
   chooseDetails, entryFrom, hasContent, NoteField, readEntry, Suggestions, useEntry, type Moment,
@@ -41,13 +41,14 @@ function useHasButton(): boolean {
   return pathname === "/danas" || pathname === "/plan" || pathname === "/navike";
 }
 
-/** Prozor se otvara i sa drugih mesta, npr. iz meseca za izabrani dan, pa radi i na stranama bez dugmeta. */
+/** Prozor se otvara i sa drugih mesta, npr. iz meseca za izabrani dan ili iz Rajkinog odgovora, pa radi i na stranama bez dugmeta. */
 export function QuickAdd(props: Props) {
   const { adding, startAdding, stopAdding, showToast } = useApp();
   /** Nedovršen unos čeka dok se ne sačuva ili ne odbaci. Pamti i dan za koji je započet. */
   const [draft, setDraft] = useState<{ day: Day | null } | null>(null);
   const isHabits = usePathname() === "/navike";
   const hasButton = useHasButton();
+  const isItem = adding !== null && adding.what !== "habit";
   return (
     <>
       {hasButton && (
@@ -56,18 +57,21 @@ export function QuickAdd(props: Props) {
           className={styles.addButton}
           title={isHabits ? "Dodaj naviku" : "Dodaj obavezu ili odluku"}
           aria-haspopup="dialog"
-          onClick={() => startAdding()}
+          onClick={() => startAdding({ what: isHabits ? "habit" : "one" })}
         >
           <Plus size={28} aria-hidden="true" />
           <span>{isHabits ? "Dodaj naviku" : "Dodaj"}</span>
         </button>
       )}
-      {adding && isHabits && <HabitSheet onClose={stopAdding} />}
-      {(draft || (adding && !isHabits)) && (
+      {adding?.what === "habit" && <HabitSheet suggestedName={adding.text.slice(0, MAX_NAME)} onClose={stopAdding} />}
+      {(draft || isItem) && (
         <QuickAddSheet
           {...props}
-          isOpen={adding !== null && !isHabits}
+          isOpen={isItem}
           day={adding?.day ?? draft?.day ?? undefined}
+          isWeek={adding?.what === "week"}
+          text={adding?.text.slice(0, MAX_TITLE) ?? ""}
+          isWaiting={draft !== null}
           onHide={() => {
             setDraft({ day: adding?.day ?? draft?.day ?? null });
             stopAdding();
@@ -86,22 +90,27 @@ export function QuickAdd(props: Props) {
 type SheetProps = Props & {
   isOpen: boolean;
   day?: Day;
+  /** Sa čim se otvara. Važi samo za nov unos. */
+  isWeek: boolean;
+  text: string;
+  /** Unutra je ranije započet unos. */
+  isWaiting: boolean;
   /** Zatvoreno sa nečim upisanim. */
   onHide: () => void;
   /** Sačuvano, odbačeno ili prazno. */
   onClose: () => void;
 };
 
-function QuickAddSheet({ openItems, suggestions, isOpen, day, onHide, onClose }: SheetProps) {
+function QuickAddSheet({ openItems, suggestions, isOpen, day, isWeek, text, isWaiting, onHide, onClose }: SheetProps) {
   const { timezone, dayEndsAt, areas, newItems, showToast } = useApp();
   const { pending, run } = useAction();
-  const [mode, setMode] = useState<(typeof MODES)[number]["value"]>("one");
+  const [mode, setMode] = useState<(typeof MODES)[number]["value"]>(isWeek ? "week" : "one");
   const [moment] = useState<Moment>(() => {
     const now = new Date();
     return { today: currentDay(now, timezone, dayEndsAt), now: localNow(now, timezone) };
   });
 
-  const one = useEntry();
+  const one = useEntry(text);
   const [error, setError] = useState("");
   const { title, details, repeat } = readEntry(one.state, { ...moment, dayEndsAt, areas, day, newItems });
 
@@ -150,6 +159,9 @@ function QuickAddSheet({ openItems, suggestions, isOpen, day, onHide, onClose }:
 
   return (
     <Sheet title="Dodaj" isOpen={isOpen} isDirty={hasOne || hasPlan} onDiscard={onClose} onClose={hasOne || hasPlan ? onHide : onClose}>
+      {isWaiting && text && (
+        <p className={styles.muted}>Ovde je tvoj ranije započet unos. Sačuvaj ga ili zatvori na X, pa ponovo dodirni link.</p>
+      )}
       <Segmented label="Šta dodaješ" options={[...MODES]} value={mode} onChange={setMode} />
 
       {/* Oba dela ostaju učitana, pa se prelaskom sa jednog na drugi ništa ne gubi. */}

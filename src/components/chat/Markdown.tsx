@@ -1,15 +1,13 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { toAppLink } from "@/lib/app-guide";
 import { splitByRefs, type RefGroup } from "@/lib/planner-refs";
 import ui from "../ui.module.css";
 import styles from "./chat.module.css";
+import { AppLink } from "./OpenHere";
 import { RefLink, usePlannerRefs } from "./PlannerRefs";
 
 /** Preko http-a na lokalnoj mreži nema navigator.clipboard, pa tu radi stariji način. */
@@ -88,19 +86,6 @@ const linkRefs = (groups: RefGroup[]) => () => (tree: TreeNode) => {
   };
   visit(tree);
 };
-
-/** Strane koje umeju da vrate na chat iz kog su otvorene. */
-const KNOWS_CHAT = ["/podesavanja/rajka", "/agent/pomoc"];
-
-/** Link na stranu ili opciju u aplikaciji. Izmišljena adresa ostaje običan tekst. */
-function AppLink({ href, children }: { href: string; children?: React.ReactNode }) {
-  const chatId = useSearchParams().get("chat");
-  const known = toAppLink(href);
-  if (!known) return <>{children}</>;
-  const [path, option] = known.split("#");
-  const query = chatId && KNOWS_CHAT.includes(path) ? `?chat=${chatId}` : "";
-  return <Link href={`${path}${query}${option ? `#${option}` : ""}`}>{children}</Link>;
-}
 
 function Anchor({ href, children }: { href?: string; children?: React.ReactNode }) {
   const { groups } = usePlannerRefs();

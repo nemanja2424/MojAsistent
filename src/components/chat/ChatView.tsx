@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keepIncognito, stopAnswer } from "@/actions/chats";
 import type { AgentAction, AgentTask } from "@/lib/agent-state";
+import type { ChatPlace } from "@/lib/app-guide";
 import { MAX_FILES } from "@/lib/chat-files";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
@@ -31,6 +32,7 @@ import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { MemoryNotes } from "./MemoryNote";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
+import { OpenHere } from "./OpenHere";
 import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
 import { useIncognito } from "./useIncognito";
@@ -155,7 +157,7 @@ type Props = {
 };
 
 export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage, settings }: Props) {
-  const { user, others, showToast } = useApp();
+  const { user, others, showToast, startAdding } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
   const chatId = useSearchParams().get("chat");
@@ -375,6 +377,35 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const isOwner = chat?.ownerId === user.id;
   const isEmpty = !active && !isMissing && messages.length === 0;
 
+  /** Link iz odgovora koji nešto otvara preko razgovora. */
+  const openHere = (place: ChatPlace, entry: string) => {
+    switch (place) {
+      case "nova-obaveza": return startAdding({ text: entry });
+      case "nova-navika": return startAdding({ what: "habit", text: entry });
+      case "plan-nedelje": return startAdding({ what: "week" });
+      case "novi-chat":
+        startNew();
+        return router.push("/agent");
+      case "chatovi": return setIsListOpen(true);
+      case "podesavanja-chata":
+        if (chat && isOwner && !isIncognito) return setOptionsId(chat.id);
+        return showToast({ message: "Podešavanja postoje samo za tvoj sačuvan chat." });
+      case "model": return setIsModelOpen(true);
+      case "kontekst": return setIsContextOpen(true);
+      case "internet":
+        if (model.provider === "nvidia") return setIsWebOpen(true);
+        if (web === "off") setWeb("search");
+        return showToast({ message: "Internet je uključen u ovom chatu." });
+      case "razmisljanje":
+        if (effort) return setIsEffortOpen(true);
+        choose({ think: true });
+        return showToast({ message: "Razmišljanje je uključeno u ovom chatu." });
+      case "grafikoni":
+        choose({ visuals: true });
+        return showToast({ message: "Grafikoni i dijagrami su uključeni u ovom chatu." });
+    }
+  };
+
   return (
     <div ref={root} className={styles.chat} data-chat>
       <header className={styles.header}>
@@ -425,6 +456,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
         </button>
       </header>
 
+      <OpenHere value={openHere}>
       <PlannerRefs messages={messages}>
       <div ref={scroller} className={styles.scroller} onScroll={onScroll}>
         <div ref={content} className={styles.thread}>
@@ -585,6 +617,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
         </div>
       </div>
       </PlannerRefs>
+      </OpenHere>
 
       <div className={styles.bottom}>
         {isAway && (

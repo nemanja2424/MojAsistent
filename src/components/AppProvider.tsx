@@ -19,12 +19,12 @@ type AppData = {
   /** Imena ostalih naloga, koji vide zajedničke stavke. */
   others: string[];
 };
-/** Otvoreno dodavanje. `day` je unapred izabran dan, npr. iz kalendara. */
-type Adding = { day: Day | null };
+/** Otvoreno dodavanje. `day` je unapred izabran dan, npr. iz kalendara, a `text` unapred upisan, npr. iz Rajkinog odgovora. */
+type Adding = { what: "one" | "week" | "habit"; day: Day | null; text: string };
 type AppControls = {
   showToast: (toast: Toast) => void;
   adding: Adding | null;
-  startAdding: (day?: Day) => void;
+  startAdding: (adding?: Partial<Adding>) => void;
   stopAdding: () => void;
 };
 type Toast = { message: string; undo?: () => Promise<ActionResult> };
@@ -99,7 +99,7 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
   const [undoing, startUndo] = useTransition();
   const lastId = useRef(0);
   const [adding, setAdding] = useState<Adding | null>(null);
-  const startAdding = useCallback((day?: Day) => setAdding({ day: day ?? null }), []);
+  const startAdding = useCallback((next?: Partial<Adding>) => setAdding({ what: "one", day: null, text: "", ...next }), []);
   const stopAdding = useCallback(() => setAdding(null), []);
 
   const showToast = useCallback((next: Toast) => {

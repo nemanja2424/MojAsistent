@@ -27,8 +27,8 @@ export const EMPTY_ENTRY: EntryState = { text: "", chosen: {}, note: null };
 
 export const hasContent = ({ text, note }: EntryState) => Boolean(text.trim() || note?.trim());
 
-export function useEntry() {
-  const [state, setState] = useState(EMPTY_ENTRY);
+export function useEntry(text = "") {
+  const [state, setState] = useState<EntryState>({ ...EMPTY_ENTRY, text });
   return { state, setState, reset: () => setState(EMPTY_ENTRY) };
 }
 

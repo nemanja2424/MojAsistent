@@ -9,13 +9,14 @@ type AppLink = { href: string; about: string; isAdminOnly?: boolean };
 export const APP_LINKS: AppLink[] = [
   { href: "/danas", about: "Danas: today's tasks and habits" },
   { href: "/plan", about: "Plan, Lista: everything after today, undated tasks, decisions, repeating tasks" },
-  { href: "/plan/mesec", about: "Plan, Mesec: month calendar" },
+  { href: "/plan#izaberi-vise", about: "Plan with Izaberi više turned on, for changing several tasks at once" },
+  { href: "/plan/mesec", about: "Plan, Mesec: month calendar; ?mesec=2027-01 opens that month" },
   { href: "/navike", about: "Navike: all habits, this week and history" },
   { href: "/juce", about: "Jučerašnji izveštaj: what was left and done yesterday, and older unfinished tasks" },
-  { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards" },
-  { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week" },
-  { href: "/pretraga", about: "Pretraga: search and filters over all tasks, also closed ones" },
-  { href: "/agent", about: "Novi chat" },
+  { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards; ?dan=2026-12-24 opens that day" },
+  { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week; ?od=2026-12-14 opens the week of that day" },
+  { href: "/pretraga", about: "Pretraga: search and filters over all tasks, also closed ones; ?q=zubar searches right away" },
+  { href: "/agent", about: "Rajka, a new chat" },
   { href: "/agent/pomoc", about: "Pomoć: detailed help about Rajka" },
   { href: "/podesavanja", about: "Podešavanja" },
   { href: "/podesavanja/nalog", about: "Nalog: account settings and Odjavi se (sign out, at the bottom)" },
@@ -27,6 +28,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/nalog#default-oblast", about: "Default oblast obaveze: area for new tasks when none is written" },
   { href: "/podesavanja/uredjaji", about: "Prijavljeni uređaji: see and sign out devices" },
   { href: "/podesavanja/oblasti", about: "Oblasti: add, rename, share, archive areas" },
+  { href: "/podesavanja/oblasti#nova-oblast", about: "window for adding an area" },
   { href: "/podesavanja/rajka", about: "Rajka: all settings of the assistant" },
   { href: "/podesavanja/rajka#sta-zna", about: "Šta zna o meni: text about the user that goes with every question" },
   { href: "/podesavanja/rajka#pravila", about: "Moja pravila: rules for answers, one per line; the only place to change or delete a rule" },
@@ -48,13 +50,50 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/nalozi", about: "Upravljaj nalozima: add an account, new sign-in code, remove access", isAdminOnly: true },
 ];
 
+/** Prozori koji se otvaraju preko razgovora, bez odlaska sa njega. */
+const CHAT_PLACES = {
+  "nova-obaveza": "window for adding a task or decision. Can be prefilled: /agent#nova-obaveza=zubar+sutra+u+15h",
+  "nova-navika": "window for adding a habit. Can be prefilled with its name: /agent#nova-navika=čitanje",
+  "plan-nedelje": "window for planning a whole week (Pon–ned)",
+  "novi-chat": "starts a new chat",
+  chatovi: "list of all chats",
+  "podesavanja-chata": "this chat: name, pin, privacy, delete",
+  model: "choice of the model for this chat",
+  internet: "internet for this chat",
+  razmisljanje: "longer thinking for this chat",
+  grafikoni: "turns on charts and diagrams in this chat",
+  kontekst: "how full this conversation is, and its summary",
+};
+export type ChatPlace = keyof typeof CHAT_PLACES;
+const isPlace = (name: string): name is ChatPlace => Object.hasOwn(CHAT_PLACES, name);
+
+/** Šta sme da stoji posle ? na strani. Vrednost proverava sama strana. */
+const PARAMS: Record<string, string> = { "/pretraga": "q", "/plan/mesec": "mesec", "/nedelja": "od", "/vremeplov": "dan" };
+
 const HREFS = new Set(APP_LINKS.map(({ href }) => href));
 
-/** Adresa u aplikaciji iz odgovora. Nepoznat deo strane se izostavlja, a za nepoznatu stranu vraća null. */
-export function toAppLink(href: string): string | null {
-  if (HREFS.has(href)) return href;
-  const path = href.split(/[?#]/)[0].replace(/(.)\/$/, "$1");
-  return HREFS.has(path) ? path : null;
+function decode(text: string): string {
+  const spaced = text.replaceAll("+", " ");
+  try {
+    return decodeURIComponent(spaced).trim();
+  } catch {
+    return spaced.trim();
+  }
+}
+
+export type OpenedLink = { place: ChatPlace; text: string } | { path: string; query: Record<string, string>; option: string };
+
+/** Adresa u aplikaciji iz odgovora. Nepoznat deo se izostavlja, a za nepoznatu stranu vraća null. */
+export function readAppLink(href: string): OpenedLink | null {
+  const [address, fragment = ""] = href.split("#");
+  const [start, search = ""] = address.split("?");
+  const path = start.replace(/(.)\/$/, "$1");
+  if (!HREFS.has(path)) return null;
+  const [option, ...rest] = fragment.split("=");
+  if (path === "/agent") return { place: isPlace(option) ? option : "novi-chat", text: decode(rest.join("=")) };
+  const name = PARAMS[path];
+  const value = name && new URLSearchParams(search).get(name);
+  return { path, query: value ? { [name]: value } : {}, option: HREFS.has(`${path}#${option}`) ? option : "" };
 }
 
 const GUIDE = `Screens and navigation
@@ -80,7 +119,7 @@ Chat with Rajka
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
 - Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
-- Rajka can only look at tasks and habits, and only when that is turned on. She cannot add, change or finish them; tapping an underlined task name in her answer opens it.
+- Rajka can only look at tasks and habits, and only when that is turned on. She cannot add, change or finish them herself, but she can give a link that opens the window for adding, already filled in; tapping an underlined task name in her answer opens it.
 
 Other
 - The speaker icon on Danas reads the day aloud.
@@ -101,15 +140,21 @@ const onOff = (isOn: boolean) => (isOn ? "on" : "off");
 export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, settings }: AppState): string {
   const links = APP_LINKS.filter(({ isAdminOnly }) => isAdmin || !isAdminOnly);
   return `Help with the app:
-The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. For any other question ignore the guide and do not mention it.
-- Give the exact link to the option or screen, as a Markdown link with its Serbian name: [Kraj dana](/podesavanja/nalog#kraj-dana). Use only addresses from <links>, copied exactly, never with a domain and never invented.
-- The link opens the screen and marks the option. You cannot change settings yourself, so say in one short sentence what to tap there.
-- Things in this chat (icons, chat name, menus) have no link: say where they are.
+The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. When they ask you to open something, answer with only its link: they tap it and it opens. For any other question ignore the guide and do not mention it.
+- Give the exact link to the option or screen, as a Markdown link with its Serbian name: [Kraj dana](/podesavanja/nalog#kraj-dana). Use only addresses from <links> and <windows>, copied exactly, never with a domain and never invented.
+- A link to an option opens its screen and marks it, or opens its window at once. You cannot change settings yourself, so say in one short sentence what to do there.
+- Links from <windows> open over this chat, without leaving it. Prefer them for adding tasks and habits.
+- When the user already said what to add, prefill it: write the whole entry in Serbian after =, with + instead of spaces and with no parentheses, for example [Dodaj: zubar](/agent#nova-obaveza=zubar+sutra+u+15h). Put in only what they said. Nothing is saved until they tap Sačuvaj, so never say that it is added. For several tasks give one link for each.
+- Anything else without a link: say where it is.
 - Name buttons exactly as they are written here, in Serbian. If the guide does not say something, say that you are not sure. Never invent options.
 
 <links>
 ${links.map(({ href, about }) => `${href} = ${about}`).join("\n")}
 </links>
+
+<windows>
+${Object.entries(CHAT_PLACES).map(([name, about]) => `/agent#${name} = ${about}`).join("\n")}
+</windows>
 
 <current_settings>
 Kraj dana: ${dayEndsAt}

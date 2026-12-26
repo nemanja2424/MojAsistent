@@ -32,7 +32,7 @@ export function MonthCalendar({ firstDay, items }: { firstDay: Day; items: Item[
       className={ui.chip}
       title={`Dodaj za ${formatDay(selected, today)}`}
       aria-haspopup="dialog"
-      onClick={() => startAdding(selected)}
+      onClick={() => startAdding({ day: selected })}
     >
       <Plus size={18} aria-hidden="true" />
       Dodaj

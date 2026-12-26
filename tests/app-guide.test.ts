@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { APP_LINKS, describeApp, toAppLink, type AppState } from "../src/lib/app-guide.ts";
+import { APP_LINKS, describeApp, readAppLink, type AppState } from "../src/lib/app-guide.ts";
 
 const state: AppState = {
   isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true,
@@ -22,10 +22,18 @@ test("svaki link iz uputstva ima svoju stranu i svoj red", () => {
 });
 
 test("izmišljena adresa nije link", () => {
-  assert.equal(toAppLink("/podesavanja/nalog#kraj-dana"), "/podesavanja/nalog#kraj-dana");
-  assert.equal(toAppLink("/podesavanja/nalog#tema"), "/podesavanja/nalog");
-  assert.equal(toAppLink("/plan/"), "/plan");
-  assert.equal(toAppLink("/podsetnici"), null);
+  assert.deepEqual(readAppLink("/podesavanja/nalog#kraj-dana"), { path: "/podesavanja/nalog", query: {}, option: "kraj-dana" });
+  assert.deepEqual(readAppLink("/podesavanja/nalog#tema"), { path: "/podesavanja/nalog", query: {}, option: "" });
+  assert.deepEqual(readAppLink("/plan/?oblast=5"), { path: "/plan", query: {}, option: "" });
+  assert.deepEqual(readAppLink("/pretraga?q=zubar"), { path: "/pretraga", query: { q: "zubar" }, option: "" });
+  assert.equal(readAppLink("/podsetnici"), null);
+});
+
+test("prozor preko chata, sa unapred upisanim tekstom", () => {
+  assert.deepEqual(readAppLink("/agent#nova-obaveza=zubar+sutra+u+15:30"), { place: "nova-obaveza", text: "zubar sutra u 15:30" });
+  assert.deepEqual(readAppLink("/agent#nova-navika=%C4%8Ditanje"), { place: "nova-navika", text: "čitanje" });
+  assert.deepEqual(readAppLink("/agent#nova-obaveza=popust 50%"), { place: "nova-obaveza", text: "popust 50%" });
+  assert.deepEqual(readAppLink("/agent"), { place: "novi-chat", text: "" });
 });
 
 test("strane za vlasnika vidi samo vlasnik", () => {

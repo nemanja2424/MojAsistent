@@ -171,6 +171,7 @@ export function AddArea() {
   return (
     <>
       <button
+        id="nova-oblast"
         type="button"
         className={`button secondary ${settings.wide}`}
         aria-haspopup="dialog"

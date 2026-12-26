@@ -101,6 +101,7 @@ export function BulkProvider({
             <SelectAll ids={selectIds} label="sve na strani" text="Izaberi sve" />
           ) : (
             <button
+              id="izaberi-vise"
               type="button"
               className={styles.toolButton}
               title="Završi, pomeri ili obriši više stavki odjednom"
