@@ -10,6 +10,8 @@ export type AnswerLog = {
   calls: Tokens[];
   /** Tavily krediti */
   credits: number;
+  /** Imena Tavily ključeva. Više od jednog je samo kad Tavily neki odbije. */
+  keys: string[];
   /** Šta je traženo ili otvoreno na internetu. */
   lookups: string[];
 };
@@ -24,13 +26,15 @@ export type AnswerInfo = Tokens & {
   web: WebMode;
   calls: number;
   credits: number;
+  /** Stariji odgovori ga nemaju. */
+  keys?: string[];
   lookups: string[];
   /** Do prve reči; null ako nije stigla. */
   firstWordMs: number | null;
   totalMs: number;
 };
 
-export const newLog = (): AnswerLog => ({ calls: [], credits: 0, lookups: [] });
+export const newLog = (): AnswerLog => ({ calls: [], credits: 0, keys: [], lookups: [] });
 
 /** Nov poziv u evidenciji. Vraća zapis koji se menja kako potrošnja stiže. */
 export function logCall(log: AnswerLog | undefined): Tokens {
@@ -41,7 +45,7 @@ export function logCall(log: AnswerLog | undefined): Tokens {
 
 const MAX_LOOKUPS = 20;
 
-export function summarizeLog({ calls, credits, lookups }: AnswerLog) {
+export function summarizeLog({ calls, credits, keys, lookups }: AnswerLog) {
   const sum = (key: keyof Tokens) => calls.reduce((total, call) => total + call[key], 0);
   return {
     input: sum("input"),
@@ -51,6 +55,7 @@ export function summarizeLog({ calls, credits, lookups }: AnswerLog) {
     // Prekinut poziv nema potrošnju, pa se i ne broji.
     calls: calls.filter(({ input }) => input > 0).length,
     credits,
+    keys: [...new Set(keys)],
     lookups: [...new Set(lookups.map((lookup) => lookup.trim().slice(0, 300)).filter(Boolean))].slice(0, MAX_LOOKUPS),
   };
 }

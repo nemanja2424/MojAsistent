@@ -143,6 +143,7 @@ async function spend(path: string, body: object, credits: number, log: AnswerLog
     chosen.set(log, choice);
     const key = await choice;
     const settle = await reserve(key, credits, log);
+    log.keys.push(key.name);
     try {
       const data = await request(path, body, key, signal);
       blocked.delete(key.value);

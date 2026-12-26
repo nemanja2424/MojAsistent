@@ -74,6 +74,7 @@ function Usage({ info, sources }: { info: AnswerInfo; sources: number }) {
           rows={[
             ["Korišćen", info.lookups.length > 0 ? "Da" : "Nije bio potreban"],
             ["Tavily krediti", isGpt ? null : info.credits],
+            ["Tavily ključ", info.keys?.join(", ") || null],
             ["Navedeni izvori", sources],
           ]}
         >

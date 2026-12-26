@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatDuration, logCall, newLog, summarizeLog } from "../src/lib/answer-info.ts";
 
-test("potrošnja je zbir svih poziva, a isti upit stoji jednom", () => {
+test("potrošnja je zbir svih poziva, a isti upit i ključ stoje jednom", () => {
   const log = newLog();
   Object.assign(logCall(log), { input: 100, output: 10 });
   Object.assign(logCall(log), { input: 1000, output: 200, reasoning: 50, cached: 400 });
   logCall(log); // prekinut
   log.credits += 2;
+  log.keys.push("prvi", "prvi");
   log.lookups.push("kurs evra", " kurs evra", "");
-  assert.deepEqual(summarizeLog(log), { input: 1100, output: 210, reasoning: 50, cached: 400, calls: 2, credits: 2, lookups: ["kurs evra"] });
+  assert.deepEqual(summarizeLog(log), {
+    input: 1100, output: 210, reasoning: 50, cached: 400, calls: 2, credits: 2, keys: ["prvi"], lookups: ["kurs evra"],
+  });
 });
 
 test("trajanje je u sekundama, pa u minutima", () => {
