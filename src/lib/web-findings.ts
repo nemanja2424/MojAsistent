@@ -5,7 +5,7 @@ import type { Day } from "./day";
 import { RajkaError } from "./rajka-error";
 import { describePages, isNone, parseLinks, parseSearches, type Page } from "./search-text";
 import { CreditLimitError, crawlSite, mapSite, readLinks, research, searchWeb, type Research } from "./tavily";
-import { crawlCredits, mapCredits, pagesWithin, WEB_CREDITS, WEB_LIMITS, type WebMode } from "./web-modes";
+import { crawlCredits, findWebChoice, leastCredits, mapCredits, pagesWithin, WEB_CREDITS, WEB_LIMITS, type WebMode } from "./web-modes";
 
 // Šta NVIDIA model dobija sa interneta pre nego što odgovori. Model prvo kaže šta mu treba, a aplikacija to donese.
 
@@ -18,7 +18,10 @@ type Progress = { type: "searching" } | { type: "thinking" };
 export type Findings = { pages: Page[]; note: string };
 
 const PLAN_START = (today: Day) =>
-  `You prepare work for the assistant that will answer the user after you. Today is ${today}. You never answer the user yourself.`;
+  `You prepare work for the assistant that will answer the user after you. Today is ${today}. You never answer the user yourself.
+
+If the latest message only asks to try again or to go on (for example "hajde sada", "probaj ponovo"), or complains that the web did not work, treat the last request that was not fulfilled as the latest message. The web works now: earlier messages saying that it is unavailable, or that a limit blocks it, are out of date.
+`;
 
 const searchRules = (today: Day, max: number) => `${PLAN_START(today)} You choose what to look up on the web.
 
@@ -64,11 +67,14 @@ const RESEARCH_NOTE =
 const MISSING_NOTE =
   "[The app is set to read a website or a link, but it is not clear which one. If the message above needs it, ask the user for the address in one sentence.]";
 
-/** Granica koju je korisnik izabrao za jedno pitanje je premala. */
-class CapError extends Error {}
+/** Ovo kaže aplikacija, a ne model, jer ga model ume pogrešno da prepriča. */
+const capError = (mode: WebMode, cap: number) =>
+  new RajkaError(
+    `Za opciju „${findWebChoice(mode).name}“ granica mora da bude bar ${leastCredits(mode)} kredita po pitanju, a sada je ${cap}. Povećaj je u meniju globusa, pa pokušaj ponovo.`,
+  );
 
 const reasonFor = (error: unknown) =>
-  error instanceof CapError ? error.message : error instanceof CreditLimitError ? "there are not enough free credits left for this month" : "it did not work this time";
+  error instanceof CreditLimitError ? "there are not enough free credits left for this month" : "it did not work this time";
 const problemNote = (reason: string) =>
   `[The web is not available: ${reason}. If the message above needs it, say that in one sentence and answer what you can without it.]`;
 
@@ -87,13 +93,13 @@ async function* search({ mode, cap, log, today, askPlan, signal }: Options): Asy
   let left = Math.min(WEB_LIMITS.searches, Math.floor(cap / WEB_CREDITS[depth]));
   let hasSearched = false;
   let problem = "";
-  for (let round = 0; round < 2 && left > 0 && !problem; round++) {
+  for (let round = 0; round < 2 && (left > 0 || round === 0) && !problem; round++) {
     const found =
       hasSearched &&
       `${describePages([...pages.values()])}\n\n[These results were already found. If they answer the message above, reply NONE. If the answer is missing, write new searches with other words.]\n`;
     let searches;
     try {
-      searches = parseSearches(await askPlan(searchRules(today, left), `${found || ""}${PLAN_NOTE}`), left);
+      searches = parseSearches(await askPlan(searchRules(today, Math.max(1, left)), `${found || ""}${PLAN_NOTE}`), Math.max(1, left));
     } catch (error) {
       signal.throwIfAborted();
       console.error("Izbor pretrage:", error);
@@ -101,6 +107,7 @@ async function* search({ mode, cap, log, today, askPlan, signal }: Options): Asy
       break;
     }
     if (searches.length === 0) break;
+    if (left === 0) throw capError(mode, cap);
     log.lookups.push(...searches.map(({ query }) => query));
     const outcomes = yield* wait(Promise.allSettled(searches.map((item) => searchWeb(item, depth, log, signal))));
     signal.throwIfAborted();
@@ -133,7 +140,7 @@ async function* open(mode: Exclude<Options["mode"], "search" | "advanced">, { ca
       mode === "map" ? pagesWithin(cap, WEB_LIMITS.mapPages, mapCredits)
       : mode === "crawl" ? pagesWithin(cap, WEB_LIMITS.crawlPages, crawlCredits)
       : cap >= WEB_CREDITS[mode] ? 1 : 0;
-    if (limit === 0) throw new CapError(`the limit of ${cap} credits per question, which the user chose in the globe menu, is too low for this option`);
+    if (limit === 0) throw capError(mode, cap);
 
     const task = plan.replace(/\s+/g, " ").trim().slice(0, 1500);
     const wanted = plan.split("|").slice(1).join(" ").replace(/\s+/g, " ").trim().slice(0, 400);

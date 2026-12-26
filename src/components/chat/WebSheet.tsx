@@ -34,7 +34,7 @@ export function WebSheet({
       free !== null && choice.needs > Math.max(...free)
         ? `Nema dovoljno kredita: potrebno je ${choice.needs}.`
         : leastCredits(choice.id) > cap
-          ? `Ne radi uz izabranu granicu: potrebno je ${leastCredits(choice.id)} kredita.`
+          ? `Diže granicu na ${leastCredits(choice.id)} kredita po pitanju.`
           : choice.warning,
   }));
   return (
@@ -68,7 +68,10 @@ export function WebSheet({
         currentId={current}
         onChoose={({ id }) => {
           onChoose(id);
-          onClose();
+          // Kad opcija traži veću granicu, meni ostaje otvoren da se vidi koliko sada može da potroši.
+          const least = leastCredits(id);
+          if (least > cap) onCap(CREDIT_CAPS.find((value) => value >= least)!);
+          else onClose();
         }}
       />
     </Sheet>
