@@ -86,6 +86,8 @@ export type Chat = {
   excerpt: string;
   isPrivate: boolean;
   isPinned: boolean;
+  /** Nije u listi i briše se kad se napusti, osim ako se sačuva. */
+  isIncognito: boolean;
   isAnswering: boolean;
   ownerId: string;
   ownerName: string;

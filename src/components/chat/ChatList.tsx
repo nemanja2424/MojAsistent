@@ -23,7 +23,7 @@ type Props = {
 };
 
 /** Svi chatovi, u prozoru koji izlazi sa desne strane i zatvara se povlačenjem udesno. */
-export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props) {
+export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: Props) {
   const { today, user, others } = useApp();
   const router = useRouter();
   // Strana pamti odakle je otvorena, zbog povratka na chat.
@@ -40,6 +40,7 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
     return () => dialog.close();
   }, []);
 
+  const chats = all.filter(({ isIncognito }) => !isIncognito);
   const wanted = plainText(search).trim();
   const found = wanted ? chats.filter((chat) => plainText(chatName(chat)).includes(wanted)) : chats;
   const sharedNote = (chat: Chat) => {

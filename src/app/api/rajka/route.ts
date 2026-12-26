@@ -49,7 +49,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think, effort, visuals, web, creditCap, isPrivate, action: choice } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort, visuals, web, creditCap, isPrivate, isIncognito, action: choice } = body as Record<string, unknown>;
   // Nastavak posla agenta je nov odgovor na isto pitanje.
   const action = body && "action" in body ? readAction(choice) : null;
   if ("action" in body && (!action || mode !== "retry")) return null;
@@ -62,7 +62,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
   return {
     chatId, mode, text: question, action, modelId: model, think: think === true, effort, visuals: visuals === true,
-    web: findWebChoice(web).id, creditCap: findCreditCap(creditCap), isPrivate: isPrivate !== false,
+    web: findWebChoice(web).id, creditCap: findCreditCap(creditCap), isPrivate: isPrivate !== false, isIncognito: isIncognito === true,
   };
 }
 
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
       const { about, rules, answerLength, showPlan } = settings;
-      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, about, rules, answerLength }, { action, showPlan }, send).finally(() => {
+      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, send).finally(() => {
         if (!isGone) output.close();
       });
     },

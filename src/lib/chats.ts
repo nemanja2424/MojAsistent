@@ -15,9 +15,21 @@ import type { Chat, ChatMemory, ChatMessage } from "./types";
 const IS_VISIBLE = "(c.owner_id = $1 OR NOT c.is_private)";
 const LIST_LIMIT = 300;
 
+/** Inkognito chat koji niko ne koristi briše se posle ovoliko, npr. kad je pregledač samo zatvoren. */
+const INCOGNITO_HOURS = 3;
+
+async function deleteOldIncognito() {
+  await db().query(
+    `DELETE FROM chats WHERE is_incognito AND updated_at < now() - make_interval(hours => $1)
+       AND (busy_until IS NULL OR busy_until < now())`,
+    [INCOGNITO_HOURS],
+  );
+}
+
 export async function getChats(user: User): Promise<Chat[]> {
+  await deleteOldIncognito();
   const { rows } = await db().query<Chat>(
-    `SELECT c.id, c.title, c.is_private AS "isPrivate", c.owner_id AS "ownerId", o.name AS "ownerName",
+    `SELECT c.id, c.title, c.is_private AS "isPrivate", c.is_incognito AS "isIncognito", c.owner_id AS "ownerId", o.name AS "ownerName",
             (c.pinned_at IS NOT NULL AND c.owner_id = $1) AS "isPinned",
             coalesce(c.busy_until > now(), false) AS "isAnswering", c.model, c.effort, c.think, c.options,
             ((c.updated_at AT TIME ZONE z.timezone) - $2::time::interval)::date AS day,
@@ -184,32 +196,35 @@ export type Question = {
   choice: ModelChoice;
   /** null kad se nastavlja započet posao: tada ostaje ono što chat već pamti. */
   options: ChatOptions | null;
-  /** Važi samo za nov chat. */
+  /** Ovo dvoje važi samo za nov chat. */
   isPrivate: boolean;
+  isIncognito: boolean;
 };
-export type Started = { chatId: string; questionId: string; title: string; summary: string; turns: Turn[] };
+export type Started = { chatId: string; questionId: string; title: string; isIncognito: boolean; summary: string; turns: Turn[] };
 
 /** Čuva pitanje i zauzima chat, da u njemu ne nastaju dva odgovora odjednom. */
-export const startAnswer = (user: User, { chatId, mode, text, files, choice, options, isPrivate }: Question, contextLimit: number, seconds: number): Promise<Started> =>
+export const startAnswer = (user: User, { chatId, mode, text, files, choice, options, isPrivate, isIncognito: startsIncognito }: Question, contextLimit: number, seconds: number): Promise<Started> =>
   transaction(async (client) => {
     const { rows: chats } = chatId
-      ? await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
+      ? await client.query<{ id: string; title: string; is_incognito: boolean; summary: string; summary_until: string }>(
           `UPDATE chats c SET busy_until = now() + make_interval(secs => $3), updated_at = now(), model = $4, effort = $5, think = $6, options = coalesce($7, c.options)
            WHERE c.id = $2 AND ${IS_VISIBLE} AND (c.busy_until IS NULL OR c.busy_until < now())
-           RETURNING c.id, c.title, c.summary, c.summary_until`,
+           RETURNING c.id, c.title, c.is_incognito, c.summary, c.summary_until`,
           [user.id, chatId, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options)],
         )
-      : await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
-          `INSERT INTO chats (owner_id, busy_until, model, effort, think, options, is_private)
-           VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5, $6, $7)
-           RETURNING id, title, summary, summary_until`,
-          [user.id, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options), isPrivate],
+      : await client.query<{ id: string; title: string; is_incognito: boolean; summary: string; summary_until: string }>(
+          `INSERT INTO chats (owner_id, busy_until, model, effort, think, options, is_private, is_incognito)
+           VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5, $6, $7, $8)
+           RETURNING id, title, is_incognito, summary, summary_until`,
+          [user.id, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options), isPrivate || startsIncognito, startsIncognito],
         );
     if (chats.length === 0) {
       const { rowCount } = await client.query(`SELECT 1 FROM chats c WHERE c.id = $2 AND ${IS_VISIBLE}`, [user.id, chatId]);
       throw new ChatError(rowCount ? "Rajka još odgovara na prethodno pitanje." : "Ovaj chat više nije dostupan.");
     }
-    const [{ id, title, summary, summary_until }] = chats;
+    const [{ id, title, is_incognito: isIncognito, summary, summary_until }] = chats;
+    // Briše ga i kad posle ovoga niko više ne otvori Rajku.
+    if (isIncognito) setTimeout(() => void deleteOldIncognito().catch((error) => console.error("Inkognito:", error)), (INCOGNITO_HOURS * 60 + 5) * 60_000).unref();
 
     let questionId: string;
     if (mode === "send") {
@@ -235,7 +250,7 @@ export const startAnswer = (user: User, { chatId, mode, text, files, choice, opt
 
     const stored = await readTurns(client, { chatId: id, after: summary_until, until: questionId, withMedia: true });
     const turns = dropOverflow(stored, contextLimit);
-    return { chatId: id, questionId, title, summary, turns };
+    return { chatId: id, questionId, title, isIncognito, summary, turns };
   });
 
 /**

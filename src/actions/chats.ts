@@ -82,6 +82,23 @@ export async function deleteChat(id: string): Promise<ActionResult> {
   return finish(rowCount);
 }
 
+/** Napušten inkognito chat. Ako je u međuvremenu sačuvan, ostaje. */
+export async function discardIncognito(id: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const { rowCount } = await db().query("DELETE FROM chats WHERE id = $2 AND owner_id = $1 AND is_incognito", [user.id, id]);
+  if (rowCount === 1) runningAnswers.get(id)?.abort();
+  return {};
+}
+
+/** Inkognito chat postaje običan privatan chat. */
+export async function keepIncognito(id: string): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const { rowCount } = await db().query("UPDATE chats SET is_incognito = false, updated_at = now() WHERE id = $2 AND owner_id = $1", [user.id, id]);
+  return finish(rowCount);
+}
+
 /** Prekida odgovor koji nastaje. Ono što je do tada napisano ostaje. */
 export async function stopAnswer(id: string): Promise<ActionResult> {
   const user = await requireSession();

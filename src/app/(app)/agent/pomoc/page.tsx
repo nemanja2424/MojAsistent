@@ -1,5 +1,5 @@
 import {
-  Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, ListChecks, MessageCircle,
+  Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
   Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -44,6 +44,7 @@ const CHAT: Row[] = [
   ["Lista chatova", "Tri crte na vrhu. Lupa traži po imenu, a zakačeni chatovi stoje prvi.", List],
   ["Ime", "Rajka ga sama upiše. Dodirni ga na vrhu da ga promeniš, zakačiš chat ili ga obrišeš.", Pencil],
   ["Privatnost", "Nov chat vidiš samo ti, osim ako u podešavanjima izabereš drugačije. Kad isključiš „Privatan chat“, drugi nalog vidi ceo razgovor i može da piše u njemu.", Users],
+  ["Inkognito chat", "Dugme na ekranu za nov chat. Takav chat nije u listi i briše se kad otvoriš drugi chat, ili posle 3 sata bez poruka. Ako se predomisliš, dodirni „Sačuvaj chat“.", HatGlasses],
   ["Zaustavi", "Dok Rajka piše, umesto strelice stoji kvadrat. Odgovor se piše i kad zaključaš telefon ili odeš na drugu stranu.", Square],
 ];
 

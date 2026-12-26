@@ -643,6 +643,24 @@
   padding: 0 calc(var(--side) + 0.75rem) 0.75rem;
 }
 
+/* Inkognito chat: šta će biti sa njim i dugme koje ga čuva. */
+.incognito {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.25rem;
+}
+
+.incognito p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.incognito button {
+  flex: none;
+}
+
 .down {
   position: absolute;
   bottom: calc(100% + 0.5rem);

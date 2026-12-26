@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowDown, ChevronDown, FileText, Film, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
+import { ArrowDown, Bookmark, ChevronDown, FileText, Film, HatGlasses, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { stopAnswer } from "@/actions/chats";
+import { keepIncognito, stopAnswer } from "@/actions/chats";
 import type { AgentAction, AgentTask } from "@/lib/agent-state";
 import { MAX_FILES } from "@/lib/chat-files";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
@@ -31,6 +31,7 @@ import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
 import { Sources } from "./Sources";
+import { useIncognito } from "./useIncognito";
 import { useSwipeOpen } from "./useSwipeOpen";
 import { useChatChoice } from "./useChatChoice";
 import { WebSheet } from "./WebSheet";
@@ -152,7 +153,7 @@ type Props = {
 };
 
 export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage, settings }: Props) {
-  const { user, others } = useApp();
+  const { user, others, showToast } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
   const chatId = useSearchParams().get("chat");
@@ -171,6 +172,9 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const taskCap = web === "agent" ? creditCap : settings.taskCredits;
   /** Nov chat koji bi po podešavanjima bio zajednički može da se zaključa pre prvog pitanja. */
   const [isNewPrivate, setIsNewPrivate] = useState(settings.isPrivate);
+  const [isNewIncognito, setIsNewIncognito] = useState(false);
+  if (chat && isNewIncognito) setIsNewIncognito(false);
+  const isIncognito = chat ? chat.isIncognito : isNewIncognito;
   const [isWebOpen, setIsWebOpen] = useState(false);
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
@@ -204,6 +208,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const isAnsweringElsewhere = !active && chat !== null && chat.isAnswering;
   const isBusy = active !== null || isAnsweringElsewhere;
   const isMissing = chatId !== null && !chat && !active;
+  const incognito = useIncognito(chatId, isMissing);
 
   const { questionId } = active ?? {};
   const shown = questionId ? messages.filter((message) => !isAfter(message, questionId) && message.id !== questionId) : messages;
@@ -231,6 +236,8 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   };
 
   const startNew = () => {
+    incognito.discard();
+    setIsNewIncognito(false);
     setIsNewPrivate(settings.isPrivate);
     request.current?.abort();
     setLive(null);
@@ -285,7 +292,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, ...(action && { action }) }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, isIncognito: isNewIncognito, ...(action && { action }) }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -302,9 +309,11 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
         for (const event of events) {
           if (event.type === "start") {
             savedIn = event.chatId;
+            if (chatId === null && isNewIncognito) incognito.remember(event.chatId);
             update({ chatId: event.chatId, questionId: event.questionId });
             // Ako je u međuvremenu otvoren drugi chat, ostaje on.
             const isStillHere = !new URLSearchParams(window.location.search).has("chat");
+            if (!isStillHere && chatId === null && isNewIncognito) incognito.discard();
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
           } else if (event.type === "thinking" || event.type === "searching") update({ status: event.type });
           else if (event.type === "task") update({ task: event.task, status: null });
@@ -353,6 +362,13 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
 
   const stopId = active ? active.chatId : (chat?.id ?? null);
   const stop = stopId && !isStopping ? () => runAction(() => stopAnswer(stopId)) : null;
+  const keep = (id: string) =>
+    runAction(() => keepIncognito(id), {
+      onSuccess: () => {
+        incognito.forget();
+        showToast({ message: "Chat je sačuvan i sada je u listi." });
+      },
+    });
   const options = chats.find(({ id }) => id === optionsId);
   const isOwner = chat?.ownerId === user.id;
   const isEmpty = !active && !isMissing && messages.length === 0;
@@ -362,7 +378,9 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1>
-            {chat && isOwner ? (
+            {isIncognito ? (
+              <span>Inkognito chat</span>
+            ) : chat && isOwner ? (
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -377,8 +395,10 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             )}
           </h1>
           <p>
-            {chat && (chat.isPrivate ? <Lock size={13} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />)}
-            {!chat
+            {isIncognito ? <HatGlasses size={15} aria-hidden="true" /> : chat && (chat.isPrivate ? <Lock size={13} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />)}
+            {isIncognito
+              ? "Rajka, AI · nije u listi"
+              : !chat
               ? isNewPrivate
                 ? "AI asistent"
                 : `Rajka, AI · videće i ${others.join(", ") || "drugi nalozi"}`
@@ -416,9 +436,17 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           )}
           {isEmpty && (
             <div className={styles.empty}>
-              <h2>Zdravo, {user.name}. Šta te zanima?</h2>
-              <p>Ja sam Rajka, AI asistent. Umem da pogrešim, pa važne stvari proveri.</p>
-              {!settings.isPrivate && (
+              <h2>{isIncognito ? "Ovaj chat ne ostaje u listi" : `Zdravo, ${user.name}. Šta te zanima?`}</h2>
+              <p>
+                {isIncognito
+                  ? "Briše se kad otvoriš drugi chat, a možeš i da ga sačuvaš. Rajka u njemu ne koristi ono što zna o tebi. Pitanja i dalje idu AI servisu."
+                  : "Ja sam Rajka, AI asistent. Umem da pogrešim, pa važne stvari proveri."}
+              </p>
+              <button type="button" className={ui.chip} aria-pressed={isIncognito} onClick={() => setIsNewIncognito(!isIncognito)}>
+                <HatGlasses size={20} aria-hidden="true" />
+                Inkognito chat
+              </button>
+              {!settings.isPrivate && !isIncognito && (
                 <label className={ui.checkLabel}>
                   Privatan chat
                   <input type="checkbox" role="switch" checked={isNewPrivate} onChange={(event) => setIsNewPrivate(event.target.checked)} />
@@ -557,6 +585,15 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           <button type="button" className={styles.down} aria-label="Na dno" title="Na dno" onClick={toBottom}>
             <ArrowDown size={20} aria-hidden="true" />
           </button>
+        )}
+        {chat?.isIncognito && (
+          <div className={styles.incognito}>
+            <p>Briše se kad otvoriš drugi chat.</p>
+            <button type="button" className={ui.chip} disabled={isStopping} onClick={() => keep(chat.id)}>
+              <Bookmark size={18} aria-hidden="true" />
+              Sačuvaj chat
+            </button>
+          </div>
         )}
         <p role="status" className={ui.srOnly}>
           {isBusy ? "Rajka odgovara." : ""}
