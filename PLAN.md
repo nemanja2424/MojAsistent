@@ -24,7 +24,7 @@ Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaj
 
 ## Ekrani
 
-Donja traka: Danas, Plan, Rajka i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Dugme **+** dodaje obavezu na stranama Danas, Plan i Pregled nedelje (samo tekuća), a na strani Navike naviku; drugde ga nema. U mesečnom prikazu se dodaje za izabrani dan. „Još“ otvara mali meni preko dugmeta **+**: Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno, osim kod Rajke, gde su na tom mestu njeni chatovi.
+Donja traka: Danas, Plan, Rajka i Još (tri tačkice), ista na telefonu i na računaru; bočnog menija nema. Između strana Danas, Plan i Rajka prelazi se i povlačenjem prsta levo-desno, a kod Rajke povlačenje zdesna nalevo otvara listu chatova. Tako se vraća isti chat i isti prikaz Plana, a započeta poruka čeka. Pokret ne radi dok je otvoren prozor ili traje grupni izbor. Dugme **+** dodaje obavezu na stranama Danas, Plan i Pregled nedelje (samo tekuća), a na strani Navike naviku; drugde ga nema. U mesečnom prikazu se dodaje za izabrani dan. „Još“ otvara mali meni preko dugmeta **+**: Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. Pretraga je iza ikonice gore desno, osim kod Rajke, gde su na tom mestu njeni chatovi.
 Puno zlatno je samo glavna radnja, a izabrano ima zlatan okvir i tekst. U prozorima se „Zatvori“ i „Sačuvaj“ uvek vide.
 
 ### Danas (početni, dok se u podešavanjima ne izabere Plan ili Rajka)

@@ -77,7 +77,7 @@ export const PLACES: Place[] = [
   { title: "Dugmad ispod odgovora", about: HELP, words: "kopiraj zvučnik info izvori", href: "/agent/pomoc#pomoc-odgovor" },
   { title: "Krug na vrhu chata", about: HELP, words: "pamćenje sažetak kontekst tokeni", href: "/agent/pomoc#pomoc-krug" },
   { title: "Šta znači koje podešavanje Rajke", about: HELP, words: "pamti pravila dužina", href: "/agent/pomoc#pomoc-podesavanja" },
-  { title: "Pokreti prstom", about: HELP, words: "povuci zadrži gest swipe", href: "/agent/pomoc#pomoc-pokreti" },
+  { title: "Pokreti prstom", about: HELP, words: "povuci levo desno zadrži gest swipe", href: "/agent/pomoc#pomoc-pokreti" },
   { title: "Privatnost i granice", about: HELP, words: "podaci nvidia openai google bezbednost", href: "/agent/pomoc#pomoc-privatnost" },
 ];
 

@@ -5,6 +5,7 @@
 .content {
   max-width: var(--column);
   margin: 0 auto;
+  overflow-x: clip; /* strana koju prst povlači u stranu ne sme da je proširi */
   padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem
     calc(var(--nav-height) + 6.5rem + env(safe-area-inset-bottom)); /* dugme + ne prekriva poslednju stavku */
 }

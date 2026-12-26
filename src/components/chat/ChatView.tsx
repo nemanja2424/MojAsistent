@@ -80,6 +80,9 @@ type Live = {
 /** Posle neuspeha je pitanje ili sačuvano, ili vraćeno u polje. */
 type Problem = { chatId: string | null; message: string; isSaved: boolean };
 
+/** Nedovršena poruka i fajlovi čekaju povratak na isti chat, npr. posle prelaska na Plan. Traje dok se aplikacija ne osveži. */
+const unsent = new Map<string, { text: string; files: Draft[] }>();
+
 const isAfter = (message: ChatMessage, id: string) => Number(message.id) > Number(id);
 
 /** Navigacija se skriva samo dok je otvorena tastatura; samo polje ostaje u fokusu i kad se ona zatvori. */
@@ -186,8 +189,9 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
 
   const [live, setLive] = useState<Live | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<Draft[]>([]);
+  const unsentKey = `${user.id}-${chatId ?? ""}`;
+  const [text, setText] = useState(() => unsent.get(unsentKey)?.text ?? "");
+  const [files, setFiles] = useState<Draft[]>(() => unsent.get(unsentKey)?.files ?? []);
   const [preparing, setPreparing] = useState(0);
   const { model, chooseModel, effort, think, visuals, guide, web, creditCap, choose } = useChatChoice(chat, settings, chatGpt.models);
   /** ChatGPT modeli imaju samo svoju pretragu, pa je za njih svaki način isti. */
@@ -205,6 +209,18 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
+  const left = useRef({ key: unsentKey, text, files });
+  useEffect(() => {
+    left.current = { key: unsentKey, text: editing ? editing.draft : text, files };
+  });
+  useEffect(() => {
+    // Vraćeno je u polje, pa više ne čeka.
+    unsent.delete(left.current.key);
+    return () => {
+      const { key, ...message } = left.current;
+      if (message.text.trim() || message.files.length > 0) unsent.set(key, message);
+    };
+  }, []);
   const root = useRef<HTMLDivElement>(null);
   const openList = useCallback(() => setIsListOpen(true), []);
   useSwipeOpen(root, openList);
