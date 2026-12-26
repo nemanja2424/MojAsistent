@@ -252,7 +252,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
       run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
       question: mode === "retry" ? toQuestion(target!) : ownQuestion,
       replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
-      text: "", status: null, searching: findWebChoice(webFor(asked)).working, waiting: asked.warning ? `Čekam da se ${asked.label} javi…` : "",
+      text: "", status: null, searching: findWebChoice(webFor(asked)).working, waiting: asked.isUnreliable ? `Čekam da se ${asked.label} javi…` : "",
     });
     toBottom();
 

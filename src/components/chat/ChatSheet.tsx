@@ -1,7 +1,7 @@
 "use client";
 
-import { Pin, PinOff } from "lucide-react";
-import { useId, useState } from "react";
+import { Pin, PinOff, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { deleteChat, renameChat, setChatPinned, setChatPrivate } from "@/actions/chats";
 import type { Chat } from "@/lib/types";
 import { MAX_NAME } from "@/lib/validation";
@@ -17,6 +17,7 @@ export function ChatSheet({ chat, onDeleted, onClose }: { chat: Chat; onDeleted:
   const { pending, run } = useAction();
   const id = useId();
   const [name, setName] = useState(chat.title);
+  const field = useRef<HTMLInputElement>(null);
   const [isPrivate, setIsPrivate] = useState(chat.isPrivate);
   const [error, setError] = useState("");
   const isRenamed = name.trim() !== chat.title;
@@ -37,20 +38,38 @@ export function ChatSheet({ chat, onDeleted, onClose }: { chat: Chat; onDeleted:
       >
         <div className={ui.field}>
           <label htmlFor={`${id}-name`}>Ime</label>
-          <input
-            id={`${id}-name`}
-            className={ui.input}
-            aria-describedby={`${id}-error`}
-            placeholder={chat.title ? undefined : "Rajka ga upisuje kad prepozna temu"}
-            autoComplete="off"
-            enterKeyHint="done"
-            maxLength={MAX_NAME}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setError("");
-            }}
-          />
+          <div className={styles.clearable}>
+            <input
+              ref={field}
+              id={`${id}-name`}
+              className={ui.input}
+              aria-describedby={`${id}-error`}
+              placeholder={chat.title ? undefined : "Rajka ga upisuje kad prepozna temu"}
+              autoComplete="off"
+              enterKeyHint="done"
+              maxLength={MAX_NAME}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError("");
+              }}
+            />
+            {name && (
+              <button
+                type="button"
+                className={ui.iconButton}
+                aria-label="Obriši ime iz polja"
+                title="Obriši ime iz polja"
+                onClick={() => {
+                  setName("");
+                  setError("");
+                  field.current?.focus(); // telefon otvara tastaturu samo ako fokus stigne odmah na dodir
+                }}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
         <div>
           <label className={ui.checkLabel}>

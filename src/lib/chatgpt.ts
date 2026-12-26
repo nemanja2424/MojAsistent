@@ -271,6 +271,9 @@ function getContextLimit({ slug, context_window = Infinity }: CatalogModel): num
 /** Nivoi koji pokreću više agenata ili dug samostalan rad u Codex-u, pa u chatu nemaju smisla. */
 const AGENT_EFFORTS = ["ultra", "persistent"];
 
+/** Po čemu se razlikuju, ukratko po opisima koje daje OpenAI. Nova vrsta je bez opisa. */
+const ABOUT: Record<string, string> = { astra: "Najsposobniji", sol: "Brz, za svaki dan", terra: "Dobar sa slikama", luna: "Najlakši" };
+
 function toChatModel(model: CatalogModel): ChatModel {
   const { slug, display_name, default_reasoning_level = "", supported_reasoning_levels = [], input_modalities } = model;
   const levels = supported_reasoning_levels.map(({ effort }) => effort).filter((effort) => !AGENT_EFFORTS.includes(effort));
@@ -282,8 +285,8 @@ function toChatModel(model: CatalogModel): ChatModel {
     label: name,
     name,
     apiName: slug,
-    about: seesImages ? "Gleda slike i PDF, ali ne i video." : "Čita samo tekst.",
-    warning: null,
+    about: seesImages ? (ABOUT[slug.split("-").at(-1)!] ?? "") : "Samo tekst",
+    isUnreliable: false,
     media: { image: seesImages ? MEDIA_LIMITS.image : 0, video: 0 },
     contextLimit: getContextLimit(model),
     ...(levels.length > 0 && {

@@ -9,9 +9,10 @@ export type ChatModel = {
   name: string;
   /** Ime kod servisa koji ga pokreće. */
   apiName: string;
+  /** Dve-tri reči, jer u izboru stoji u istom redu sa imenom. */
   about: string;
-  /** Napomena kad model nije pouzdan. */
-  warning: string | null;
+  /** Često ne odgovori na vreme, pa u chatu piše da se čeka. */
+  isUnreliable: boolean;
   media: MediaLimits;
   /** Koliko tokena razgovora drži pred sobom. Model prima više, ali je tada sporiji ili skuplji. */
   contextLimit: number;
@@ -32,8 +33,8 @@ export const MAIN_MODEL: ChatModel = {
   label: "Nemotron",
   name: "Nemotron 3.5 Super VL",
   apiName: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-  about: "Brz, za svakodnevna pitanja. Gleda slike, PDF i video.",
-  warning: null,
+  about: "Brz, za svaki dan",
+  isUnreliable: false,
   media: MEDIA_LIMITS,
   contextLimit: 80_000,
 };
@@ -46,39 +47,31 @@ export const MODELS: ChatModel[] = [
     label: "Qwen",
     name: "Qwen4 35B",
     apiName: "qwen/qwen4-35b-a3b",
-    about: "Sporiji. Gleda slike i PDF, ali ne i video.",
-    warning: `Često je pretrpan. Ako ne krene za ${FIRST_WORD_SECONDS} sekundi, čekanje se prekida.`,
+    about: "Često pretrpan",
+    isUnreliable: true,
     media: { ...MEDIA_LIMITS, video: 0 },
     contextLimit: 80_000,
   },
 ];
 
-/** Po čemu se razlikuju ChatGPT modeli, po opisima koje daje OpenAI. Nova porodica se prikazuje bez opisa. */
-const FAMILIES: Record<string, string> = {
-  Astra: "Najsposobniji, za složene zadatke.",
-  Sol: "Brz, za svakodnevna pitanja i kod.",
-  Terra: "Štedljiv, posebno dobar sa slikama.",
-  Luna: "Najlakši, za jednostavna pitanja.",
+/** „GPT-6.3 Astra“ -> 6.3 i Astra */
+const readVersion = (name: string) => {
+  const [, version, family] = /^GPT-(\d+(?:\.\d+)?) (\S+)$/.exec(name) ?? [];
+  return family ? { version: Number(version), family } : null;
 };
 
-type Family = { name: string; about: string; versions: { version: string; model: ChatModel }[] };
-
-/** „GPT-6.3 Astra“ i „GPT-6 Astra“ su ista porodica. Model čije ime nije takvo ide u `others`. */
-export function groupModels(models: ChatModel[]): { families: Family[]; others: ChatModel[] } {
-  const families = new Map<string, Family>();
-  const others: ChatModel[] = [];
-  for (const model of models) {
-    const [, version, name] = /^GPT-(\d+(?:\.\d+)?) (\S+)$/.exec(model.name) ?? [];
-    if (!name) {
-      others.push(model);
-      continue;
-    }
-    const family = families.get(name) ?? { name, about: FAMILIES[name] ?? "", versions: [] };
-    family.versions.push({ version, model });
-    families.set(name, family);
+/** Od svake vrste najnovija verzija, a ostalo su starije. Model čije ime nije takvo je uvek među najnovijima. */
+export function splitModels(models: ChatModel[]): { newest: ChatModel[]; older: ChatModel[] } {
+  const latest = new Map<string, number>();
+  for (const { name } of models) {
+    const read = readVersion(name);
+    if (read) latest.set(read.family, Math.max(read.version, latest.get(read.family) ?? 0));
   }
-  for (const { versions } of families.values()) versions.sort((a, b) => Number(b.version) - Number(a.version));
-  return { families: [...families.values()], others };
+  const isNewest = ({ name }: ChatModel) => {
+    const read = readVersion(name);
+    return !read || read.version === latest.get(read.family);
+  };
+  return { newest: models.filter(isNewest), older: models.filter((model) => !isNewest(model)) };
 }
 
 /** Sažima razgovore sa svim ChatGPT modelima. */

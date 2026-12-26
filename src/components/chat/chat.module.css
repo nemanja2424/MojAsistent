@@ -1163,47 +1163,120 @@
 }
 
 .modelGroup h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 0.5rem;
   color: var(--text-muted);
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-/* Porodica modela, a verzije su dugmad u istom redu. */
-.families {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
+/* Polje sa dugmetom X koje ga prazni. */
+.clearable {
+  position: relative;
+}
+
+.clearable input {
+  padding-right: 3rem;
+}
+
+.clearable button {
+  position: absolute;
+  top: calc(50% - 1.375rem);
+  right: 0.125rem;
+}
+
+/* Dodir hvata više od samog natpisa, a red ostaje nizak. */
+.modelGroup h3 a {
+  margin: -0.75rem -0.5rem;
+  padding: 0.75rem 0.5rem;
+  color: var(--primary);
+}
+
+/* Spisak modela: red po modelu, ime levo, a opis u par reči desno. */
+.models {
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+
+.models :is(button, summary) {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.25rem 0.875rem;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.models button {
+  border: 0;
+}
+
+.models > button + :is(button, details),
+.models details > button {
+  border-top: 1px solid var(--border);
+}
+
+.models strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.models button > span,
+.models summary {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.models svg {
+  flex: none;
+}
+
+.models button[aria-pressed="true"] {
+  background: var(--selected);
+}
+
+.models button[aria-pressed="true"] :is(strong, svg) {
+  color: var(--primary);
+}
+
+/* Prozor seče ivice, pa se okvir fokusa crta unutra. */
+.models :is(button, summary):focus-visible {
+  outline-offset: -2px;
+}
+
+.models :is(button, summary):active {
+  background: var(--selected);
+}
+
+.models summary {
+  justify-content: space-between;
   list-style: none;
 }
 
-.families li {
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  background: var(--surface);
+.models summary::-webkit-details-marker {
+  display: none;
 }
 
-.families li[data-current] {
-  border-color: var(--primary);
+.models summary svg {
+  transition: transform 150ms ease;
 }
 
-.families p {
-  color: var(--text-muted);
-  font-size: 0.9375rem;
-  line-height: 1.45;
+.models details[open] summary svg {
+  transform: rotate(180deg);
 }
 
-.families li > div {
-  margin-top: 0.625rem;
-}
-
-.families button {
-  min-width: 3.25rem;
-}
-
-.families + * {
+.modelNote {
   margin-top: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
 }
 
 .modelGroup > .hint {
