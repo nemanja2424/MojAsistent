@@ -2,8 +2,8 @@
 
 import { Check, Pencil } from "lucide-react";
 import { useState } from "react";
-import { addDays, formatDay, startOfWeek } from "@/lib/day";
-import { describeSchedule, formatProgress, HISTORY_WEEKS, historyStart, weekProgress } from "@/lib/habit-schedule";
+import { addDays, formatDay, shortMonth, startOfWeek, type Day } from "@/lib/day";
+import { describeSchedule, formatProgress, HISTORY_WEEKS, historyStart, isPlanned, weekProgress } from "@/lib/habit-schedule";
 import type { Habit } from "@/lib/types";
 import { useApp } from "./AppProvider";
 import { useHabitDays } from "./HabitCheck";
@@ -14,6 +14,14 @@ import ui from "./ui.module.css";
 const DAY_LETTERS = ["P", "U", "S", "Č", "P", "S", "N"];
 
 const times = (count: number) => (count % 10 === 1 && count % 100 !== 11 ? `${count} put` : `${count} puta`);
+
+/** Ime meseca stoji iznad nedelje u kojoj mesec počinje, a iznad prve samo ako do sledećeg ima mesta. */
+function monthLabels(firstDay: Day): { column: number; name: string }[] {
+  const starts = Array.from({ length: HISTORY_WEEKS }, (_, index) => ({ column: index + 1, sunday: addDays(firstDay, index * 7 + 6) }))
+    .filter(({ sunday }) => Number(sunday.slice(8)) <= 7);
+  const labels = starts.map(({ column, sunday }) => ({ column, name: shortMonth(sunday) }));
+  return labels[0]?.column > 3 ? [{ column: 1, name: shortMonth(firstDay) }, ...labels] : labels;
+}
 
 export function HabitCard({ habit: saved }: { habit: Habit }) {
   const { today } = useApp();
@@ -70,20 +78,26 @@ export function HabitCard({ habit: saved }: { habit: Habit }) {
       </div>
 
       <div className={styles.history}>
-        <div className={styles.grid} role="img" aria-label={`Poslednjih ${HISTORY_WEEKS} nedelja: ${total}`}>
+        <p aria-hidden="true">
+          <strong>{total}</strong> za pola godine
+        </p>
+        <div className={styles.months} aria-hidden="true">
+          {monthLabels(firstDay).map(({ column, name }) => (
+            <span key={column} style={column > HISTORY_WEEKS - 2 ? { gridColumn: "-4 / -1", textAlign: "right" } : { gridColumn: `${column} / span 3` }}>
+              {name}
+            </span>
+          ))}
+        </div>
+        <div className={styles.grid} role="img" aria-label={`Poslednjih pola godine: ${total}`}>
           {history.map((day) => (
             <span
               key={day}
               data-state={
-                habit.days.includes(day) ? "done" : day > today || day < habit.startedOn ? "outside" : "missed"
+                habit.days.includes(day) ? "done" : day > today || !isPlanned(habit, day) ? "outside" : "missed"
               }
             />
           ))}
         </div>
-        <p aria-hidden="true">
-          <strong>{total}</strong>
-          za {HISTORY_WEEKS} nedelja
-        </p>
       </div>
 
       {editing && <HabitSheet habit={saved} onClose={() => setEditing(false)} />}

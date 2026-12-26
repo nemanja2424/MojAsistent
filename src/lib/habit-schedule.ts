@@ -1,7 +1,8 @@
 import { addDays, startOfWeek, weekday, type Day } from "./day";
 import type { Habit, HabitInput } from "./types";
 
-export const HISTORY_WEEKS = 12;
+/** Pola godine. */
+export const HISTORY_WEEKS = 26;
 
 export const historyStart = (today: Day): Day => addDays(startOfWeek(today), -7 * (HISTORY_WEEKS - 1));
 

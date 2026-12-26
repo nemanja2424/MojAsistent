@@ -58,7 +58,7 @@ Ikonica na vrhu svakog ekrana. Traži po nazivu, belešci i oblasti, i među zat
 Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je dodao, ponavljanje, beleška i redosled. Rade zajedno, i sa tekstom i bez njega.
 
 ### Navike
-- Za svaku naviku: koliko je urađeno ove nedelje („2 od 3“) i pregled poslednjih 12 nedelja.
+- Za svaku naviku: koliko je urađeno ove nedelje („2 od 3“) i kvadratići za poslednjih pola godine: kolona je nedelja, sa mesecima iznad.
 - Tri vrste rasporeda: svaki dan, određeni dani, X puta nedeljno.
 - Dani tekuće nedelje mogu naknadno da se štikliraju ili ponište.
 - Navika se arhivira, a istorija ostaje. Zauvek se briše samo iz arhive.

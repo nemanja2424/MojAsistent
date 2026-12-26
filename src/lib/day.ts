@@ -111,6 +111,9 @@ export function formatShortDay(day: Day, today: Day): string {
   return `${WEEKDAYS[weekday(day) - 1].slice(0, 3)}, ${Number(day.slice(8))}. ${month}${yearSuffix(day, today)}`;
 }
 
+/** "dec" */
+export const shortMonth = (day: Day): string => MONTHS[Number(day.slice(5, 7)) - 1].slice(0, 3);
+
 /** "21–27. decembar", a preko dva meseca "28. dec – 3. jan" */
 export function formatWeek(monday: Day, today: Day): string {
   const sunday = addDays(monday, 6);

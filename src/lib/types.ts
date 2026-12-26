@@ -73,7 +73,7 @@ export type Habit = HabitInput & {
   id: string;
   areaName: string | null;
   startedOn: Day;
-  /** Dani u poslednjih 12 nedelja kad je navika urađena. */
+  /** Dani u poslednjih pola godine kad je navika urađena. */
   days: Day[];
 };
 
