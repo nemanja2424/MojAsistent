@@ -4,9 +4,9 @@ import { useOptimistic, useRef, useState } from "react";
 import { saveRajkaSettings } from "@/actions/settings";
 import { describeEffort, findEffort, findModel, MODELS } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
-import { ANSWER_LENGTHS, MAX_ABOUT, MAX_RULES, startOptions, TASK_CREDITS, type RajkaSettings as Settings } from "@/lib/rajka-settings";
+import { ANSWER_LENGTHS, MAX_ABOUT, MAX_RULES, startOptions, type RajkaSettings as Settings } from "@/lib/rajka-settings";
 import type { SearchUsage } from "@/lib/tavily";
-import { findWebChoice } from "@/lib/web-modes";
+import { AGENT_CAPS, findWebChoice } from "@/lib/web-modes";
 import { useAction, useApp } from "./AppProvider";
 import { EffortSheet } from "./chat/EffortSheet";
 import { ModelSheet, type ChatGptChoice } from "./chat/ModelSheet";
@@ -102,7 +102,7 @@ export function RajkaSettings({ saved, chatGpt, searchUsage }: { saved: Settings
         />
       </SettingsGroup>
 
-      <SettingsGroup id="task-title" title="Kad radi sama" note="Za opciju „Rajka radi sama“ u meniju globusa, uz Nemotron i Qwen.">
+      <SettingsGroup id="task-title" title="Rajka istražuje" note="Opcija u meniju globusa, za veći posao. Radi uz Nemotron i Qwen.">
         <TaskCredits value={settings.taskCredits} onSave={(taskCredits, onDone) => save({ taskCredits }, onDone)} />
         <SettingsSwitch
           title="Prvo mi pokaži plan"
@@ -122,8 +122,8 @@ export function RajkaSettings({ saved, chatGpt, searchUsage }: { saved: Settings
           settings={settings}
           usage={searchUsage}
           onChoose={(next) =>
-            // Kad radi sama ima svoju granicu, istu kao na klizaču ispod.
-            save(next.web === "agent" ? { web: next.web, taskCredits: Math.max(next.creditCap, TASK_CREDITS[0]) } : next)
+            // Kad istražuje ima svoju granicu, istu kao na klizaču ispod.
+            save(next.web === "agent" ? { web: next.web, taskCredits: next.creditCap } : next)
           }
           onClose={close}
         />
@@ -142,19 +142,19 @@ function TaskCredits({ value, onSave }: { value: number; onSave: (credits: numbe
   return (
     <div className={settingsStyles.block}>
       <label htmlFor="task-credits">
-        Najviše kredita po zadatku
+        Najviše kredita po istraživanju
         <strong>{formatCount(shown)}</strong>
       </label>
       <input
         id="task-credits"
         type="range"
         min={0}
-        max={TASK_CREDITS.length - 1}
-        value={TASK_CREDITS.indexOf(shown)}
+        max={AGENT_CAPS.length - 1}
+        value={AGENT_CAPS.indexOf(shown)}
         aria-valuetext={`${shown}`}
         aria-describedby="task-credits-note"
         onChange={(event) => {
-          const next = TASK_CREDITS[Number(event.target.value)];
+          const next = AGENT_CAPS[Number(event.target.value)];
           setDraft(next);
           clearTimeout(timer.current);
           timer.current = setTimeout(() => onSave(next, () => setDraft((current) => (current === next ? null : current))), SAVE_DELAY);

@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { columnKeys, readShape } from "../src/lib/agent-prompts.ts";
 import {
-  activeRows, addNote, addPage, addRow, admitRows, cleanSite, gapsOf, isSameSearch, isSupported, mergeRows, nameKey, newState, SPARE, spareRows, tableSources,
+  activeRows, addNote, addPage, addRow, admitRows, cleanSite, gapsOf, isSameSearch, isSupported, mergeRows, nameKey, newState, rowLimit, SPARE, spareRows, tableSources,
   toLeftOut, toTable, toTask, unfinishedRows, type AgentState,
 } from "../src/lib/agent-state.ts";
 import { calculate } from "../src/lib/calculate.ts";
 import { readHtml } from "../src/lib/html-text.ts";
+
+test("spisak raste sa granicom kredita i traženim brojem", () => {
+  assert.equal(rowLimit({ limit: 50, target: 15 }), 40);
+  assert.equal(rowLimit({ limit: 250, target: 15 }), 75);
+  assert.equal(rowLimit({ limit: 50, target: 60 }), 90);
+  assert.equal(rowLimit({ limit: 1000, target: 15 }), 150);
+});
 
 const start = (columns = ["Telefon", "Grad"]): AgentState =>
   newState({ goal: "Nađi firme", kind: "list", target: 2, canExceed: true, columns, plan: [], doneWhen: "", wantsTodos: false });

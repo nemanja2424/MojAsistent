@@ -1,6 +1,6 @@
 # Agent
 
-**Agent je opcija „Rajka radi sama“ u meniju globusa, samo za Nemotron i Qwen.** U aplikaciji se reč „agent“ ne prikazuje: svuda piše Rajka. Dobije cilj, sam bira korake, pamti nađeno i piše rezultat. Obično pitanje i dalje dobija običan odgovor, i kad je agent izabran.
+**Agent je opcija „Rajka istražuje“ u meniju globusa, samo za Nemotron i Qwen.** U aplikaciji se reč „agent“ ne prikazuje: svuda piše Rajka. Dobije cilj, sam bira korake, pamti nađeno i piše rezultat. Obično pitanje i dalje dobija običan odgovor, i kad je agent izabran.
 
 ## Tok
 
@@ -10,7 +10,7 @@
 4. **Ulazak u svaku stavku**: otvara njen sajt i kontakt stranu, pa pretragom traži šta fali.
 5. **Provera i rezultat**: tabelu piše kod, a model samo uvod. Kod izveštaja model piše iz beležaka, sa izvorima.
 
-**Broj stavki je cilj, a ne granica**, kad korisniku koristi svaka sledeća (kupci, firme za poziv, dobavljači). Tada ulazi u kandidate od najboljeg, pa traži i nove, dok ima kredita ili dok pretrage donose nešto novo, najviše 40 ukupno. „Najviše 15“, „tačno 15“, poređenja i izbor najboljih ostaju na traženom broju. Ispod tabele piše u koje kandidate nije ušla i koje je izbacila, sa razlogom.
+**Broj stavki je cilj, a ne granica**, kad korisniku koristi svaka sledeća (kupci, firme za poziv, dobavljači). Tada ulazi u kandidate od najboljeg, pa traži i nove, dok ima kredita ili dok pretrage donose nešto novo, najviše 40 ukupno, a uz granicu preko 130 kredita srazmerno više, do 150 (`rowLimit` u `src/lib/agent-state.ts`). „Najviše 15“, „tačno 15“, poređenja i izbor najboljih ostaju na traženom broju. Ispod tabele piše u koje kandidate nije ušla i koje je izbacila, sa razlogom.
 
 Kad stigne do granice kredita, napiše šta ima, a „Nastavi“ dodaje još toliko kredita. Posao se čuva posle svakog koraka, u tabeli `chat_tasks`.
 

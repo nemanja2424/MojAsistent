@@ -79,9 +79,16 @@ export type AgentAction = { type: "go" | "replan" | "write"; text: string; dropp
 /** Stavka koja se uklapa, ali u nju agent još nije ušao. Dolazi na red kad druga otpadne, ili kad ima kredita. */
 export const SPARE = "preko traženog broja";
 
-export const MAX_ROWS = 40;
+/** Najviše stavki uz najveću granicu kredita. Više od ovoga model ne bi držao pred sobom. */
+export const MAX_ROWS = 150;
+const FEW_ROWS = 40;
+/** Toliko stavki po kreditu može da se obradi, kad se odbije skupljanje spiska. */
+const ROWS_PER_CREDIT = 0.3;
+/** Koliko kandidata staje u spisak: raste sa granicom kredita i traženim brojem. */
+export const rowLimit = ({ limit, target }: Pick<AgentState, "limit" | "target">) =>
+  Math.min(MAX_ROWS, Math.max(FEW_ROWS, Math.ceil(target * 1.5), Math.floor(limit * ROWS_PER_CREDIT)));
 export const MAX_COLUMNS = 8;
-const MAX_NOTES = 120;
+const MAX_NOTES = 250;
 const MAX_VALUE = 300;
 
 export const newState = (plan: Pick<AgentState, "goal" | "kind" | "target" | "canExceed" | "columns" | "plan" | "doneWhen" | "wantsTodos">): AgentState => ({
@@ -177,7 +184,7 @@ function findRow({ rows }: AgentState, name: string, site: string): AgentRow | u
   );
 }
 
-export function addRow(state: AgentState, name: string, most = MAX_ROWS): AgentRow | null {
+export function addRow(state: AgentState, name: string, most = rowLimit(state)): AgentRow | null {
   if (state.rows.length >= most || findRow(state, name, "")) return null;
   const id = Math.max(0, ...state.rows.map((row) => row.id)) + 1;
   const row = { id, name, site: "", values: state.columns.map(() => ""), sources: [], isDropped: false, reason: "", tries: 0 };

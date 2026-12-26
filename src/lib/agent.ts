@@ -2,7 +2,7 @@ import "server-only";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as z from "zod";
 import {
-  activeRows, addNote, addPage, addRow, admitRows, cleanValue, fillRow, gapsOf, isSameSearch, isSupported, isUntouched, MAX_COLUMNS, MAX_ROWS, mergeRows, newState, SPARE,
+  activeRows, addNote, addPage, addRow, admitRows, cleanValue, fillRow, gapsOf, isSameSearch, isSupported, isUntouched, MAX_COLUMNS, MAX_ROWS, mergeRows, newState, rowLimit, SPARE,
   spareRows, tableSources, toLeftOut, toTable, toTask, unfinishedRows, type AgentAction, type AgentRow, type AgentState, type AgentStatus, type AgentStep, type AgentTask,
 } from "./agent-state";
 import {
@@ -33,9 +33,9 @@ import { isDay } from "./validation";
 /** Kad je true, korisnik pregleda spisak pre ulaska u stavke. Kad je false, ulazi se u sve što se uklapa. */
 const CONFIRM_LIST = false;
 
-const AGENT_TIMEOUT = 45 * 60_000;
-/** Najviše odluka u jednom nastavku. */
-const MAX_STEPS = 25;
+const AGENT_TIMEOUT = 120 * 60_000;
+/** Najviše odluka u jednom nastavku: više kredita traži i više koraka. */
+const maxSteps = (credits: number) => 25 + Math.floor(credits / 20);
 /** Posle ovoliko koraka bez ičeg novog nema svrhe nastavljati. */
 const MAX_IDLE = 3;
 /** Najveći deo granice za skupljanje spiska, da ostane za podatke o svakoj stavki. */
@@ -50,6 +50,8 @@ const PLAN_TURNS = 9;
 /** NVIDIA prima oko 40 zahteva u minuti. */
 const REQUEST_GAP = 1600;
 const ROWS_AT_ONCE = 4;
+/** Stavki u jednom krugu, da upiti za sve njih stanu u jedan odgovor modela. */
+const ROWS_PER_FILL = 40;
 const CHUNK = 14_000;
 const MAX_CHUNKS = 3;
 /** Kraći tekst znači da sajt sadržaj crta tek u pregledaču. */
@@ -374,7 +376,7 @@ class Agent {
   async fillRows(): Promise<boolean> {
     // Prvo u one u koje još nije ušao, a tek onda drugi pokušaj za ono što je ostalo prazno.
     const fresh = activeRows(this.state).filter((row) => isUntouched(this.state, row));
-    const rows = fresh.length > 0 ? fresh : unfinishedRows(this.state);
+    const rows = (fresh.length > 0 ? fresh : unfinishedRows(this.state)).slice(0, ROWS_PER_FILL);
     if (rows.length === 0) return false;
     const shown = await this.begin("fill", `Ulazim u svaku stavku i tražim šta fali`);
     const searches = new Map<number, Search>();
@@ -473,7 +475,7 @@ class Agent {
   private get wantedRows() {
     const { target, canExceed, limit } = this.state;
     const affordable = canExceed ? ((limit - this.spentBefore) * (1 - COLLECT_SHARE)) / ROW_COST : 0;
-    return Math.min(MAX_ROWS, Math.max(target, affordable) * COLLECT_EXTRA);
+    return Math.min(rowLimit(this.state), Math.max(target, affordable) * COLLECT_EXTRA);
   }
 
   private get isFull() {
@@ -482,7 +484,7 @@ class Agent {
     if (!state.isReviewed) return activeRows(state).length >= this.wantedRows;
     if (!state.canExceed || activeRows(state).length < state.target) return activeRows(state).length >= state.target;
     // Pretraga ima smisla samo ako posle nje može da se uđe bar u jednu novu stavku.
-    return state.rows.length >= MAX_ROWS || spareRows(state).length > 0 || this.left < 1 + ROW_COST;
+    return state.rows.length >= rowLimit(state) || spareRows(state).length > 0 || this.left < 1 + ROW_COST;
   }
 
   private get tools(): Tool[] {
@@ -517,7 +519,8 @@ class Agent {
     let isChecked = false;
     let isCollected = false;
     let idle = 0;
-    for (let turn = 0; turn < MAX_STEPS; turn++) {
+    const mostSteps = maxSteps(state.limit - this.spentBefore);
+    for (let turn = 0; turn < mostSteps; turn++) {
       if (state.kind === "list") {
         if (state.isReviewed) this.addSpares();
         if (!state.isReviewed && (isCollected || this.hasEnoughRows(idle))) {
@@ -630,7 +633,7 @@ function toState(plan: Plan, previous: AgentState | null): AgentState {
   const columns = isList ? [...new Set([...(base?.columns ?? []), ...withoutEmpty(plan.columns)])].slice(0, MAX_COLUMNS) : [];
   const state = newState({
     goal: cleanValue(plan.goal), kind: plan.kind, columns,
-    target: isList ? Math.min(30, Math.max(1, plan.target)) : 0, canExceed: isList && plan.more_is_better,
+    target: isList ? Math.min(MAX_ROWS, Math.max(1, plan.target)) : 0, canExceed: isList && plan.more_is_better,
     plan: withoutEmpty(plan.steps).slice(0, 6), doneWhen: cleanValue(plan.done_when), wantsTodos: plan.wants_tasks,
   });
   if (base) {

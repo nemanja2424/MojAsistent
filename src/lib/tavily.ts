@@ -78,7 +78,7 @@ async function chooseKey(): Promise<Key> {
   return (working.length > 0 ? working : keys).reduce((best, key) => (used(key) < used(best) ? key : best));
 }
 
-/** Ključ svakog pitanja. Jedno pitanje koristi samo jedan, osim ako ga Tavily odbije. */
+/** Ključ svakog pitanja. Sledeći se uzima tek kad se ovaj potroši ili ga Tavily odbije. */
 const chosen = new WeakMap<AnswerLog, Promise<Key>>();
 
 /** Zauzima kredite u jednom upitu, pa ni istovremena pitanja ne mogu da pređu granicu. Vraća funkciju koja upisuje stvarnu cenu. */
@@ -142,7 +142,14 @@ async function spend(path: string, body: object, credits: number, log: AnswerLog
     const choice = chosen.get(log) ?? chooseKey();
     chosen.set(log, choice);
     const key = await choice;
-    const settle = await reserve(key, credits, log);
+    let settle: Awaited<ReturnType<typeof reserve>>;
+    try {
+      settle = await reserve(key, credits, log);
+    } catch (error) {
+      if (!(error instanceof CreditLimitError) || attempt >= keyCount) throw error;
+      if (chosen.get(log) === choice) chosen.delete(log);
+      continue;
+    }
     log.keys.push(key.name);
     try {
       const data = await request(path, body, key, signal);

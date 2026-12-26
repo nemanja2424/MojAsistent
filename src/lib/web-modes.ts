@@ -18,13 +18,19 @@ export const WEB_CREDITS = {
   research: 110,
   deep: 250,
 };
-/** Istraživanje nema tačnu cenu unapred, samo raspon. */
+/** Izveštaj nema tačnu cenu unapred, samo raspon. */
 const LEAST_RESEARCH = { research: 4, deep: 15 };
 
 /** Podeoci klizača, gušći kod malih vrednosti. Poslednji je najviše što jedno pitanje može da potroši. */
 export const CREDIT_CAPS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 75, WEB_CREDITS.research, 150, 200, WEB_CREDITS.deep];
 export const MAX_CREDIT_CAP = CREDIT_CAPS[CREDIT_CAPS.length - 1];
-export const findCreditCap = (value: unknown): number => CREDIT_CAPS.find((cap) => cap === value) ?? MAX_CREDIT_CAP;
+/** Ispod ovoga agent jedva da ima šta da uradi. */
+const LEAST_AGENT = 10;
+/** Podeoci kad Rajka istražuje. Samo ona ume da iskoristi više od jednog ključa. */
+export const AGENT_CAPS = [...CREDIT_CAPS.filter((cap) => cap >= LEAST_AGENT), 350, 500, 750, 1000];
+export const ALL_CAPS = [...new Set([...CREDIT_CAPS, ...AGENT_CAPS])];
+export const capsFor = (mode: WebMode) => (mode === "agent" ? AGENT_CAPS : CREDIT_CAPS);
+export const findCreditCap = (value: unknown): number => ALL_CAPS.find((cap) => cap === value) ?? MAX_CREDIT_CAP;
 
 /** Koliko strana sajta staje u granicu, ili 0 ako ne staje nijedna. */
 export function pagesWithin(cap: number, max: number, credits: (pages: number) => number): number {
@@ -34,9 +40,6 @@ export function pagesWithin(cap: number, max: number, credits: (pages: number) =
 }
 /** „agent“ radi u više koraka i sam bira usluge, pa nema svoju cenu. */
 export type WebMode = "off" | "agent" | keyof typeof WEB_CREDITS;
-
-/** Ispod ovoga agent jedva da ima šta da uradi. */
-const LEAST_AGENT = 10;
 
 /** Najmanje kredita sa kojima opcija radi. Mapa i čitanje sajta uz manju granicu uzmu manje strana. */
 export const leastCredits = (mode: WebMode): number =>
@@ -62,6 +65,9 @@ export function describeSpending(mode: WebMode, cap: number): string {
 export type WebChoice = {
   id: WebMode;
   name: string;
+  /** Dve-tri reči, jer u meniju stoji u istom redu sa imenom. */
+  brief: string;
+  /** Za stranu Pomoć. */
   about: string;
   warning?: string;
   /** Šta piše dok traje. */
@@ -71,10 +77,19 @@ export type WebChoice = {
 };
 
 export const WEB_CHOICES: WebChoice[] = [
-  { id: "off", name: "Isključeno", about: "Rajka odgovara bez interneta.", working: "", needs: 0 },
+  { id: "off", name: "Isključeno", brief: "Bez interneta", about: "Rajka odgovara bez interneta.", working: "", needs: 0 },
+  {
+    id: "agent",
+    name: "Rajka istražuje",
+    brief: "Za veći posao",
+    about: "Za veći posao: sama pravi plan, traži, ulazi u svaki sajt i dopunjava šta fali. Traje više minuta.",
+    working: "Rajka razmišlja o zadatku…",
+    needs: LEAST_AGENT,
+  },
   {
     id: "search",
     name: "Pretraga",
+    brief: "Brza, za svaki dan",
     about: `Za svakodnevna pitanja, vesti i cene. Do ${WEB_LIMITS.searches} pretrage po pitanju, svaka 1 kredit.`,
     working: "Pretražujem internet…",
     needs: WEB_CREDITS.search,
@@ -82,20 +97,15 @@ export const WEB_CHOICES: WebChoice[] = [
   {
     id: "advanced",
     name: "Napredna pretraga",
+    brief: "Preciznija i sporija",
     about: `Preciznija i sporija, za podatke koje je teško naći. Do ${WEB_LIMITS.searches} pretrage po pitanju, svaka 2 kredita.`,
     working: "Pretražujem internet…",
     needs: WEB_CREDITS.advanced,
   },
   {
-    id: "agent",
-    name: "Rajka radi sama",
-    about: "Za veći posao: sama pravi plan, traži, ulazi u svaki sajt i dopunjava šta fali. Traje više minuta.",
-    working: "Rajka razmišlja o zadatku…",
-    needs: LEAST_AGENT,
-  },
-  {
     id: "extract",
     name: "Čitanje linka",
+    brief: "Strana koju pošalješ",
     about: `Pošalji link, a Rajka pročita tu stranu. Do ${WEB_LIMITS.links} linkova po pitanju, 1 kredit za 5 strana.`,
     working: "Čitam stranu…",
     needs: WEB_CREDITS.extract,
@@ -103,6 +113,7 @@ export const WEB_CHOICES: WebChoice[] = [
   {
     id: "map",
     name: "Mapa sajta",
+    brief: "Spisak svih strana",
     about: `Navedi sajt i dobijaš spisak njegovih strana, bez teksta. Do ${WEB_LIMITS.mapPages} strana, najviše ${WEB_CREDITS.map} kredita.`,
     working: "Pregledam sajt…",
     needs: WEB_CREDITS.map,
@@ -110,24 +121,27 @@ export const WEB_CHOICES: WebChoice[] = [
   {
     id: "crawl",
     name: "Čitanje sajta",
+    brief: "Više strana odjednom",
     about: `Navedi sajt i šta te zanima, a Rajka na njemu nađe i pročita te strane. Do ${WEB_LIMITS.crawlPages} strana, najviše ${WEB_CREDITS.crawl} kredita.`,
     working: "Čitam sajt…",
     needs: WEB_CREDITS.crawl,
   },
   {
     id: "research",
-    name: "Istraživanje",
-    about: "Izveštaj iz mnogo izvora, za veće teme. Može da traje nekoliko minuta.",
+    name: "Izveštaj",
+    brief: `${LEAST_RESEARCH.research}–${WEB_CREDITS.research} kredita`,
+    about: "Tavily napiše izveštaj iz mnogo izvora, za veće teme. Može da traje nekoliko minuta.",
     warning: `Troši od ${LEAST_RESEARCH.research} do ${WEB_CREDITS.research} kredita po pitanju.`,
-    working: "Istražujem, to može da traje nekoliko minuta…",
+    working: "Pravim izveštaj, to može da traje nekoliko minuta…",
     needs: WEB_CREDITS.research,
   },
   {
     id: "deep",
-    name: "Dublje istraživanje",
-    about: "Za najveće teme, iz više uglova. Traje duže od običnog istraživanja.",
+    name: "Veliki izveštaj",
+    brief: `${LEAST_RESEARCH.deep}–${WEB_CREDITS.deep} kredita`,
+    about: "Za najveće teme, iz više uglova. Traje duže od običnog izveštaja.",
     warning: `Troši od ${LEAST_RESEARCH.deep} do ${WEB_CREDITS.deep} kredita po pitanju.`,
-    working: "Istražujem, to može da traje i do deset minuta…",
+    working: "Pravim izveštaj, to može da traje i do deset minuta…",
     needs: WEB_CREDITS.deep,
   },
 ];

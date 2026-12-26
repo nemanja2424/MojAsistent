@@ -29,7 +29,7 @@ export function SearchUsage({ month, monthLimit, monthStop, keys }: Usage) {
       </div>
       {isOpen && (
         <Sheet title="Tavily ključevi" isDirty={false} onClose={() => setIsOpen(false)}>
-          <p className={ui.muted}>Svako pitanje koristi jedan ključ, i to onaj koji je do tada najmanje potrošio.</p>
+          <p className={ui.muted}>Svako pitanje koristi ključ koji je do tada najmanje potrošio. Ako ga potroši celog, nastavlja sledećim.</p>
           {keys.map(({ name, used, limit, stop, problem }) => (
             <div key={name} className={`${styles.usage} ${styles.apart}`}>
               <Meter title={name} value={used} max={limit} unit="kredita" stop={stop} />

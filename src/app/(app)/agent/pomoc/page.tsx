@@ -74,7 +74,7 @@ const UNDER_ANSWER: Row[] = [
 ];
 
 const AGENT: Row[] = [
-  ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, istraživanje propisa. Izaberi „Rajka radi sama“ u meniju globusa."],
+  ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, pregled propisa. Izaberi „Rajka istražuje“ u meniju globusa."],
   ["Plan", "Prvo ti pokaže šta je razumela i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni. U podešavanjima možeš da ukineš ovaj korak."],
   ["Ulazak u stavke", "Sama izbaci ono što se ne uklapa, pa redom ulazi u sve ostalo. Ispod tabele piše šta je izbacila i zašto."],
   ["Prekid", "Dodirni „Zaustavi“, pa „Napiši šta je nađeno“ za tabelu od onoga što je do tada skupila, ili „Nastavi“."],
@@ -90,7 +90,7 @@ const PREFERENCES: Row[] = [
   ["Moja pravila", "Kako da odgovara, na primer „Uvek mi daj i cenu“."],
   ["Dužina odgovora", "Kratko, srednje ili detaljno. U pitanju uvek možeš da tražiš i drugačije."],
   ["Novi chat počinje sa", "Model, razmišljanje, internet, grafikoni i privatnost. Važi za nove chatove, a stari zadržavaju svoje."],
-  ["Kad radi sama", "Najviše kredita po zadatku i da li prvo pokazuje plan."],
+  ["Rajka istražuje", "Najviše kredita po istraživanju i da li prvo pokazuje plan."],
 ];
 
 const VISUALS: Row[] = [
@@ -172,16 +172,16 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           )}
           {list.length === 0 && <p className={help.note}>GPT modeli se ovde vide kad je ChatGPT povezan u Podešavanjima.</p>}
         </SettingsSection>
-        <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i istraživanje">
+        <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i izveštaji">
           <Rows rows={web} />
           <p className={help.note}>
-            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač na vrhu određuje najviše kredita po pitanju.
+            Uz Nemotron i Qwen globus otvara ovaj meni, a klizač ispod opcija određuje najviše kredita po pitanju.
             {searchUsage &&
               ` Besplatno je ${formatCount(searchUsage.monthLimit)} kredita mesečno za sve naloge, a Rajka staje na ${formatCount(searchUsage.monthStop)}. Potrošnja je u Podešavanjima, pod Rajka.`}{" "}
             Uz GPT modele globus samo uključuje i isključuje pretragu, i ne troši kredite.
           </p>
         </SettingsSection>
-        <SettingsSection Icon={ListChecks} title="Rajka radi sama" value="Veći posao u više koraka">
+        <SettingsSection Icon={ListChecks} title="Rajka istražuje" value="Veći posao u više koraka">
           <Rows rows={AGENT} />
           <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
         </SettingsSection>

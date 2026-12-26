@@ -18,13 +18,16 @@ test("ono što fali ili više ne postoji ima početnu vrednost", () => {
   assert.deepEqual(readOptions({ web: "ukinuto", creditCap: 10, visuals: false }), { creditCap: 10, visuals: false });
 });
 
-test("kad radi sama ima svoju granicu kredita", () => {
+test("kad Rajka istražuje ima svoju granicu kredita", () => {
   const settings = { ...DEFAULT_SETTINGS, creditCap: 5, taskCredits: 50 };
   assert.equal(startOptions({ ...settings, web: "search" }).creditCap, 5);
   assert.equal(startOptions({ ...settings, web: "agent" }).creditCap, 50);
   assert.equal(capAfter("agent", { web: "search", creditCap: 5 }, settings), 50);
   assert.equal(capAfter("search", { web: "agent", creditCap: 50 }, settings), 5);
   assert.equal(capAfter("advanced", { web: "search", creditCap: 8 }, settings), 8);
+  assert.equal(startOptions({ ...settings, web: "agent", taskCredits: 1000 }).creditCap, 1000);
+  assert.equal(readChanges({ creditCap: 1000 }), null);
+  assert.deepEqual(readOptions({ web: "agent", creditCap: 1000, visuals: false }), { web: "agent", creditCap: 1000, visuals: false });
   assert.equal(capAfter("research", { web: "search", creditCap: 8 }, settings), 110);
 });
 

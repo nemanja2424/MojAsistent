@@ -1,5 +1,5 @@
 import type { ModelChoice } from "./chat-models.ts";
-import { CREDIT_CAPS, leastCredits, MAX_CREDIT_CAP, WEB_CHOICES, type WebMode } from "./web-modes.ts";
+import { AGENT_CAPS, ALL_CAPS, capsFor, CREDIT_CAPS, leastCredits, MAX_CREDIT_CAP, WEB_CHOICES, type WebMode } from "./web-modes.ts";
 
 /** Šta je u chatu izabrano pored modela. Chat to pamti sa svakim pitanjem. */
 export type ChatOptions = { web: WebMode; creditCap: number; visuals: boolean };
@@ -20,7 +20,7 @@ export type RajkaSettings = ModelChoice &
     rules: string;
     answerLength: AnswerLength;
     isPrivate: boolean;
-    /** Najviše kredita kad Rajka radi sama. */
+    /** Najviše kredita kad Rajka istražuje. */
     taskCredits: number;
     /** Da li plan prvo pokaže, ili odmah kreće. */
     showPlan: boolean;
@@ -29,8 +29,6 @@ export type Personal = Pick<RajkaSettings, "about" | "rules" | "answerLength">;
 
 export const MAX_ABOUT = 1500;
 export const MAX_RULES = 1000;
-/** Ispod ovoga Rajka sama jedva da ima šta da uradi. */
-export const TASK_CREDITS = CREDIT_CAPS.filter((cap) => cap >= leastCredits("agent"));
 
 export const DEFAULT_SETTINGS: RajkaSettings = {
   model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false,
@@ -53,7 +51,7 @@ const READERS: { [Key in keyof RajkaSettings]: (value: unknown) => RajkaSettings
   rules: text(MAX_RULES),
   answerLength: oneOf(ANSWER_LENGTHS.map(({ value }) => value)),
   isPrivate: flag,
-  taskCredits: oneOf(TASK_CREDITS),
+  taskCredits: oneOf(AGENT_CAPS),
   showPlan: flag,
 };
 
@@ -83,7 +81,7 @@ export function readSettings(data: unknown): RajkaSettings {
 /** Sačuvano uz chat. Ono što fali ili više ne postoji određuju podešavanja. */
 export function readOptions(data: unknown): Partial<ChatOptions> {
   const { web, creditCap, visuals } = (data ?? {}) as Record<string, unknown>;
-  const options = { web: READERS.web(web), creditCap: READERS.creditCap(creditCap), visuals: READERS.visuals(visuals) };
+  const options = { web: READERS.web(web), creditCap: oneOf(ALL_CAPS)(creditCap), visuals: READERS.visuals(visuals) };
   return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
 }
 
@@ -92,10 +90,10 @@ export const startOptions = ({ web, visuals, creditCap, taskCredits }: RajkaSett
   web, visuals, creditCap: web === "agent" ? taskCredits : creditCap,
 });
 
-/** Granica posle izbora načina: kad radi sama ima svoju, a nijedna nije manja od onoga što taj način traži. */
+/** Granica posle izbora načina: kad Rajka istražuje ima svoju, a nijedna nije manja od onoga što taj način traži. */
 export function capAfter(mode: WebMode, { web, creditCap }: Pick<ChatOptions, "web" | "creditCap">, settings: Pick<RajkaSettings, "creditCap" | "taskCredits">): number {
   const cap = (mode === "agent") === (web === "agent") ? creditCap : mode === "agent" ? settings.taskCredits : settings.creditCap;
-  return cap >= leastCredits(mode) ? cap : CREDIT_CAPS.find((value) => value >= leastCredits(mode))!;
+  return cap >= leastCredits(mode) ? cap : capsFor(mode).find((value) => value >= leastCredits(mode))!;
 }
 
 // --- uputstva za model ---
