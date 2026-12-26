@@ -1,14 +1,14 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createItem } from "@/actions/items";
 import { createSeries } from "@/actions/series";
-import { calendarDate, currentDay, formatShortDay, localNow, logicalDay, type Day } from "@/lib/day";
+import { calendarDate, currentDay, formatShortDay, localNow, logicalDay, startOfWeek, type Day } from "@/lib/day";
 import { describeRule, toRule, type RepeatChoice } from "@/lib/repeat";
 import type { Item, Suggestion } from "@/lib/types";
-import { MAX_TITLE } from "@/lib/validation";
+import { isDay, MAX_TITLE } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
 import {
   chooseDetails, entryFrom, hasContent, NoteField, readEntry, Suggestions, useEntry, type Moment,
@@ -32,24 +32,34 @@ type Props = {
   suggestions: Suggestion[];
 };
 
+/** Dugme stoji samo tamo gde se planira: Danas, Plan i tekuća nedelja, a na strani Navike dodaje naviku. */
+function useHasButton(): boolean {
+  const { today } = useApp();
+  const pathname = usePathname();
+  const week = useSearchParams().get("od");
+  if (pathname === "/nedelja") return !isDay(week) || startOfWeek(week) >= startOfWeek(today);
+  return pathname === "/" || pathname === "/plan" || pathname === "/navike";
+}
+
+/** Prozor se otvara i sa drugih mesta, npr. iz meseca za izabrani dan, pa radi i na stranama bez dugmeta. */
 export function QuickAdd(props: Props) {
   const { adding, startAdding, stopAdding } = useApp();
-  const pathname = usePathname();
-  // Na strani Navike dugme dodaje naviku, a u podešavanjima i kod Rajke nema šta da doda.
-  const isHabits = pathname === "/navike";
-  if (pathname.startsWith("/podesavanja") || pathname.startsWith("/agent")) return null;
+  const isHabits = usePathname() === "/navike";
+  const hasButton = useHasButton();
   return (
     <>
-      <button
-        type="button"
-        className={styles.addButton}
-        title={isHabits ? "Dodaj naviku" : "Dodaj obavezu ili odluku"}
-        aria-haspopup="dialog"
-        onClick={() => startAdding()}
-      >
-        <Plus size={28} aria-hidden="true" />
-        <span>{isHabits ? "Dodaj naviku" : "Dodaj"}</span>
-      </button>
+      {hasButton && (
+        <button
+          type="button"
+          className={styles.addButton}
+          title={isHabits ? "Dodaj naviku" : "Dodaj obavezu ili odluku"}
+          aria-haspopup="dialog"
+          onClick={() => startAdding()}
+        >
+          <Plus size={28} aria-hidden="true" />
+          <span>{isHabits ? "Dodaj naviku" : "Dodaj"}</span>
+        </button>
+      )}
       {adding && isHabits && <HabitSheet onClose={stopAdding} />}
       {adding && !isHabits && <QuickAddSheet {...props} day={adding.day ?? undefined} onClose={stopAdding} />}
     </>
