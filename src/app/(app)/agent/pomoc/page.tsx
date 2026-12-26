@@ -12,6 +12,7 @@ import { MAX_FILE_BYTES, MAX_FILES, MAX_PAGE_IMAGES, MAX_VIDEO_BYTES, MAX_VIDEO_
 import { FIRST_WORD_SECONDS, MODELS, splitModels } from "@/lib/chat-models";
 import { getChatGptModels } from "@/lib/chatgpt";
 import { formatCount } from "@/lib/format";
+import { describeModel } from "@/lib/model-notes";
 import { requireSession } from "@/lib/session";
 import { FREE_MONTHLY, STOP_MONTHLY } from "@/lib/tavily";
 import { isId } from "@/lib/validation";
@@ -51,6 +52,15 @@ const TOOLS: Row[] = [
   ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
   ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model i razmišljanje.", Bot],
+];
+
+const CHOOSING: Row[] = [
+  ["Obično pitanje", "Nemotron. Brz je i besplatan."],
+  ["Video", "Samo Nemotron."],
+  ["Tekst, mejl ili slika", "GPT Terra."],
+  ["Plan, izveštaj ili kod", "GPT Sol."],
+  ["Najteži problem", "GPT Astra, ali najviše troši."],
+  ["Kratak sažetak dugog teksta", "GPT Luna, najmanje troši."],
 ];
 
 const UNDER_ANSWER: Row[] = [
@@ -94,7 +104,7 @@ const PRIVACY: Row[] = [
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   await requireSession();
   const [{ chat }, { list }] = await Promise.all([searchParams, getChatGptModels()]);
-  const models: Row[] = [...MODELS, ...splitModels(list).newest].map(({ name, about }) => [name, about && `${about}.`]);
+  const { newest, older } = splitModels(list);
   const web: Row[] = WEB_CHOICES.filter(({ id }) => id !== "off").map(({ name, about, warning }) => [name, warning ? `${about} ${warning}` : about]);
 
   return (
@@ -115,12 +125,31 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={SlidersHorizontal} title="Dugmad uz polje za pisanje" value="Šta znači koja ikonica">
           <Rows rows={TOOLS} />
         </SettingsSection>
-        <SettingsSection Icon={Bot} title="Modeli" value="Koji kada izabrati">
-          <Rows rows={models} />
+        <SettingsSection Icon={Bot} title="Modeli" value="Šta vide, koliko troše i koji kada izabrati">
+          <Rows rows={CHOOSING} />
+          <div className={help.models}>
+            {[...MODELS, ...newest].map((model) => (
+              <section key={model.id}>
+                <h3>{model.name}</h3>
+                <dl>
+                  {describeModel(model).map(([name, text]) => (
+                    <div key={name}>
+                      <dt>{name}</dt>
+                      <dd>{text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
           <p className={help.note}>
-            Za većinu pitanja je dovoljan {MODELS[0].label}, i besplatan je. GPT modeli troše ChatGPT pretplatu, pa ih čuvaj za teže stvari.
-            Ako {MODELS[1].label} ne počne da odgovara za {FIRST_WORD_SECONDS} sekundi, izaberi drugi.
+            Pretplata se troši brže i kad je razgovor dug, kad ima mnogo slika i kad je nivo razmišljanja visok. Hiljadu tokena je otprilike
+            strana i po teksta. Model koji ne počne da odgovara za {FIRST_WORD_SECONDS} sekundi (uz fajl 2 minuta) javlja grešku, pa izaberi drugi.
           </p>
+          {older.length > 0 && (
+            <p className={help.note}>Starije GPT verzije troše isto ili više od novih, pa ih biraj samo ako ti neka baš više odgovara.</p>
+          )}
+          {list.length === 0 && <p className={help.note}>GPT modeli se ovde vide kad je ChatGPT povezan u Podešavanjima.</p>}
         </SettingsSection>
         <SettingsSection Icon={Globe} title="Internet" value="Pretraga, čitanje linka i istraživanje">
           <Rows rows={web} />
