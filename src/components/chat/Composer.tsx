@@ -120,7 +120,7 @@ export function Composer(props: Props) {
           aria-label="Poruka za Rajku"
           aria-describedby="chat-error"
           aria-invalid={isTooLong || undefined}
-          placeholder="Pitaj Rajku"
+          placeholder="Pitaj Rajku, Rajka zna"
           value={text}
           onChange={(event) => onText(event.target.value)}
           onPaste={(event) => {

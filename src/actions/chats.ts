@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { MAX_SUMMARY } from "@/lib/chat-memory";
-import { canSeeChat, runningAnswers } from "@/lib/chats";
+import { findEffort, type ModelChoice } from "@/lib/chat-models";
+import { findAvailableModel } from "@/lib/chatgpt";
+import { canSeeChat, runningAnswers, saveChoice } from "@/lib/chats";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
@@ -34,6 +36,16 @@ export async function setChatPrivate(id: string, isPrivate: boolean): Promise<Ac
     user.id, id, isPrivate !== false,
   ]);
   return finish(rowCount);
+}
+
+/** Model i razmišljanje za ovaj chat, na svim uređajima. */
+export async function setChatModel(id: string, input: ModelChoice): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!isId(id)) return { error: MISSING };
+  const model = await findAvailableModel(input?.model);
+  if (!model) return { error: "Izabrani model više nije dostupan. Izaberi drugi." };
+  const isSaved = await saveChoice(user, id, { model: model.id, effort: findEffort(model, input.effort), think: input.think === true });
+  return finish(isSaved ? 1 : 0);
 }
 
 export async function setChatPinned(id: string, isPinned: boolean): Promise<ActionResult> {

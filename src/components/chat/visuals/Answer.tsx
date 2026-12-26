@@ -11,7 +11,7 @@ import styles from "./visuals.module.css";
 const Drawing = ({ label = "Crtam prikaz…" }: { label?: string }) => <p className={styles.drawing}>{label}</p>;
 
 // Biblioteke za crtanje su velike, pa se učitavaju tek kad u odgovoru ima šta da se nacrta.
-const BarChart = dynamic(() => import("./BarChart").then((module) => module.BarChart), { ssr: false, loading: () => <Drawing /> });
+const ChartCard = dynamic(() => import("./ChartCard").then((module) => module.ChartCard), { ssr: false, loading: () => <Drawing /> });
 const Diagram = dynamic(() => import("./Diagram").then((module) => module.Diagram), { ssr: false, loading: () => <Drawing /> });
 
 /** Umesto prikaza koji ne može da se nacrta ostaju podaci iz njega. */
@@ -60,12 +60,14 @@ const Visual = memo(function Visual({ kind, code, isClosed, isLive }: VisualProp
   const { visual } = result;
   return (
     <Guard code={code}>
-      {visual.type === "bar" && <BarChart chart={visual} />}
-      {visual.type === "swot" && <SwotMatrix swot={visual} />}
-      {visual.type === "kpi" && (
+      {visual.type === "swot" ? (
+        <SwotMatrix swot={visual} />
+      ) : visual.type === "kpi" ? (
         <Dashboard kpi={visual}>
-          {visual.charts?.map((chart, index) => <BarChart key={index} chart={chart} />)}
+          {visual.charts?.map((chart, index) => <ChartCard key={index} chart={chart} />)}
         </Dashboard>
+      ) : (
+        <ChartCard chart={visual} />
       )}
     </Guard>
   );

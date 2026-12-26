@@ -5,18 +5,28 @@ import * as z from "zod";
 const name = z.string().trim().min(1).max(120);
 const amount = z.number();
 
+/** Sve vrste grafikona imaju ista polja, pa se razlikuju samo po „type“. */
+const CHART_TYPES = ["bar", "hbar", "line", "pie"] as const;
+const isChart = (shown: Visual): shown is Chart => CHART_TYPES.some((type) => type === shown.type);
+
 const chart = z
   .object({
-    type: z.literal("bar"),
+    type: z.enum(CHART_TYPES),
     title: name,
     unit: z.string().trim().max(12).optional(),
-    labels: z.array(z.coerce.string()).min(1).max(24),
+    labels: z.array(z.coerce.string()).min(1).max(40),
     series: z.array(z.object({ name, values: z.array(amount.nullable()) })).min(1).max(6),
   })
   .refine(({ labels, series }) => series.every(({ values }) => values.length === labels.length), {
     path: ["series"],
     message: "every series needs exactly one value for each label",
-  });
+  })
+  .refine(
+    ({ type, labels, series: [{ values }, ...others] }) =>
+      type !== "pie" ||
+      (others.length === 0 && labels.length <= 6 && values.every((value) => (value ?? 0) >= 0) && values.some((value) => value)),
+    { path: ["type"], message: "a pie needs exactly one series, at most 6 labels (merge the smallest), and no negative values" },
+  );
 
 const points = z.array(z.string().trim().min(1).max(240)).min(1).max(8);
 const swot = z.object({
@@ -97,7 +107,7 @@ export type Piece =
 
 const FENCE = /^\s*(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
 // Slabiji modeli izostave oznaku bloka, ili umesto „prikaz“ napišu „json“, pa se prikaz prepoznaje i po sadržaju.
-const VISUAL_START = /^\s*\{\s*"type"\s*:\s*"(?:bar|swot|kpi)"/;
+const VISUAL_START = new RegExp(`^\\s*\\{\\s*"type"\\s*:\\s*"(?:${[...CHART_TYPES, "swot", "kpi"].join("|")})"`);
 const DIAGRAM_START = /^\s*(?:flowchart|graph)\s+(?:TD|TB|BT|LR|RL)\s*;?\s*$/;
 const DIAGRAM_LINE = /-->|==>|-\.->|^\s*subgraph\b|^\s*end\s*$/;
 
@@ -193,7 +203,7 @@ const row = (cells: string[]) => `| ${cells.map(cell).join(" | ")} |`;
 
 function toMarkdown(shown: Visual): string {
   const title = `**${shown.title}**`;
-  if (shown.type === "bar") {
+  if (isChart(shown)) {
     return [
       title,
       "",

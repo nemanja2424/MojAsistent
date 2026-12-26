@@ -1,5 +1,5 @@
-import { findEffort, findModel, MODELS, type ChatModel } from "@/lib/chat-models";
-import { getChatGptModels } from "@/lib/chatgpt";
+import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
+import { findAvailableModel } from "@/lib/chatgpt";
 import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
 import {
@@ -18,7 +18,7 @@ const busySeconds = (model: ChatModel) => (answerTimeout(model) + FIX_TIMEOUT) /
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-type Asked = Omit<Question, "files"> & { modelId: unknown; think: boolean; effort: unknown; visuals: boolean };
+type Asked = Omit<Question, "files" | "choice"> & { modelId: unknown; think: boolean; effort: unknown; visuals: boolean };
 
 function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   let body: unknown;
@@ -49,11 +49,9 @@ export async function POST(request: Request) {
   const question = readQuestion(form?.get("question"), uploads.length > 0);
   if (!question) return new Response(`Poruka može imati najviše ${MAX_MESSAGE} znakova.`, { status: 400 });
 
-  const isGpt = typeof question.modelId === "string" && question.modelId.startsWith("gpt:");
-  const models = isGpt ? (await getChatGptModels()).list : MODELS;
-  const model = findModel(question.modelId, models);
+  const model = question.modelId === undefined ? MAIN_MODEL : await findAvailableModel(question.modelId);
   // Tiha zamena bi odgovor dala od modela koji nije izabran.
-  if (question.modelId !== undefined && model.id !== question.modelId) {
+  if (!model) {
     return new Response("Izabrani model više nije dostupan. Izaberi drugi, pa pošalji ponovo.", { status: 409 });
   }
 
@@ -66,9 +64,11 @@ export async function POST(request: Request) {
   }
 
   const today = await getToday(user);
+  const { think, visuals } = question;
+  const effort = findEffort(model, question.effort);
   let started: Started;
   try {
-    started = await startAnswer(user, { ...question, files }, model.contextLimit, busySeconds(model));
+    started = await startAnswer(user, { ...question, files, choice: { model: model.id, effort, think } }, model.contextLimit, busySeconds(model));
   } catch (error) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });
     throw error;
@@ -82,8 +82,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      const { think, visuals } = question;
-      void answer(started, today, { model, think, effort: findEffort(model, question.effort), visuals }, send).finally(() => {
+      void answer(started, today, { model, think, effort, visuals }, send).finally(() => {
         if (!isGone) output.close();
       });
     },

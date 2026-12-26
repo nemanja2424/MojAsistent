@@ -89,6 +89,10 @@ export type Chat = {
   ownerName: string;
   /** Dan poslednje poruke. */
   day: Day;
+  /** Izabrani model; prazno u starom chatu dok se u njemu ne izabere ili ne pošalje pitanje. */
+  model: string;
+  effort: string;
+  think: boolean;
 };
 
 export type ChatMessage = {

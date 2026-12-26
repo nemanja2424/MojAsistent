@@ -19,6 +19,9 @@ export type ChatModel = {
   reasoning?: { levels: string[]; initial: string };
 };
 
+/** Izbor koji pamti chat. `think` važi za NVIDIA modele, a `effort` za ChatGPT. */
+export type ModelChoice = { model: string; effort: string | null; think: boolean };
+
 /** Toliko sekundi model ima da počne da odgovara. */
 export const FIRST_WORD_SECONDS = 30;
 

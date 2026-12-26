@@ -22,7 +22,8 @@ import { Composer } from "./Composer";
 import { ContextSheet } from "./ContextSheet";
 import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
-import { ModelSheet, useChatModel, useVisuals, type ChatGptChoice } from "./ModelSheet";
+import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
+import { useChatModel, useVisuals } from "./useChatModel";
 import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
@@ -142,8 +143,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(0);
-  const [think, setThink] = useState(false);
-  const { model, chooseModel, effort, chooseEffort } = useChatModel(chatGpt.models);
+  const { model, chooseModel, effort, chooseEffort, think, chooseThink } = useChatModel(chat, chatGpt.models);
   const [visuals, setVisuals] = useVisuals();
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
@@ -514,7 +514,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             model={model}
             onModel={() => setIsModelOpen(true)}
             think={think}
-            onThink={setThink}
+            onThink={chooseThink}
             effort={effort}
             onEffort={() => setIsEffortOpen(true)}
             visuals={visuals}

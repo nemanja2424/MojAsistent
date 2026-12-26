@@ -3,7 +3,7 @@ import { createHash, createPublicKey, randomBytes, randomUUID, verify, type Json
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { ChatModel } from "./chat-models";
+import { MODELS, type ChatModel } from "./chat-models";
 import { MEDIA_LIMITS } from "./chat-memory";
 import { RajkaError } from "./rajka-error";
 
@@ -290,6 +290,13 @@ function toChatModel(model: CatalogModel): ChatModel {
       reasoning: { levels, initial: levels.includes(default_reasoning_level) ? default_reasoning_level : levels[0] },
     }),
   };
+}
+
+/** Izabrani model, ili null ako više nije dostupan. */
+export async function findAvailableModel(id: unknown): Promise<ChatModel | null> {
+  const isGpt = typeof id === "string" && id.startsWith("gpt:");
+  const models = isGpt ? (await getChatGptModels()).list : MODELS;
+  return models.find((model) => model.id === id) ?? null;
 }
 
 /** Modeli iz povezane pretplate. Pamte se pola sata, a posle greške minut. */

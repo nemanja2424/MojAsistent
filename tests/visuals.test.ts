@@ -58,6 +58,18 @@ test("zaboravljena zagrada se dodaje", () => {
   for (const end of ["]}", "}]", "}", "}]}}"]) assert.ok("visual" in parseVisual(kpi + end), end);
 });
 
+test("kružni grafikon prima jednu seriju i najviše šest delova", () => {
+  const pie = (values: number[], count = 1) =>
+    parseVisual(
+      JSON.stringify({ type: "pie", title: "Udeo", labels: values.map(String), series: Array.from({ length: count }, () => ({ name: "Udeo", values })) }),
+    );
+  assert.ok("visual" in pie([50, 30, 20]));
+  assert.ok("error" in pie([50, 30, 20], 2));
+  assert.ok("error" in pie([1, 2, 3, 4, 5, 6, 7]));
+  assert.ok("error" in pie([50, -10]));
+  assert.ok("error" in pie([0, 0]));
+});
+
 test("neispravan prikaz vraća opis greške", () => {
   assert.ok("visual" in parseVisual(BAR));
   assert.ok("error" in parseVisual("{"));

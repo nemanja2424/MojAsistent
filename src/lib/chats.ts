@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, summarizeAt, visibleMedia } from "./chat-memory";
-import type { ChatModel } from "./chat-models";
+import type { ChatModel, ModelChoice } from "./chat-models";
 import type { Attachment } from "./chat-upload";
 import { db } from "./db";
 import { summarize, type Turn, type TurnFile } from "./rajka";
@@ -16,7 +16,7 @@ export async function getChats(user: User): Promise<Chat[]> {
   const { rows } = await db().query<Chat>(
     `SELECT c.id, c.title, c.is_private AS "isPrivate", c.owner_id AS "ownerId", o.name AS "ownerName",
             (c.pinned_at IS NOT NULL AND c.owner_id = $1) AS "isPinned",
-            coalesce(c.busy_until > now(), false) AS "isAnswering",
+            coalesce(c.busy_until > now(), false) AS "isAnswering", c.model, c.effort, c.think,
             ((c.updated_at AT TIME ZONE z.timezone) - $2::time::interval)::date AS day,
             coalesce((SELECT left(m.content, 80) FROM chat_messages m WHERE m.chat_id = c.id ORDER BY m.id LIMIT 1), '') AS excerpt
      FROM chats c JOIN users o ON o.id = c.owner_id CROSS JOIN settings z
@@ -177,22 +177,25 @@ export type Question = {
   text: string;
   /** Samo uz „send“. Izmenjeno pitanje zadržava ranije priloge. */
   files: Attachment[];
+  /** Čime se odgovara; chat to pamti za sledeća pitanja. */
+  choice: ModelChoice;
 };
 export type Started = { chatId: string; questionId: string; title: string; summary: string; turns: Turn[] };
 
 /** Čuva pitanje i zauzima chat, da u njemu ne nastaju dva odgovora odjednom. */
-export const startAnswer = (user: User, { chatId, mode, text, files }: Question, contextLimit: number, seconds: number): Promise<Started> =>
+export const startAnswer = (user: User, { chatId, mode, text, files, choice }: Question, contextLimit: number, seconds: number): Promise<Started> =>
   transaction(async (client) => {
     const { rows: chats } = chatId
       ? await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
-          `UPDATE chats c SET busy_until = now() + make_interval(secs => $3), updated_at = now()
+          `UPDATE chats c SET busy_until = now() + make_interval(secs => $3), updated_at = now(), model = $4, effort = $5, think = $6
            WHERE c.id = $2 AND ${IS_VISIBLE} AND (c.busy_until IS NULL OR c.busy_until < now())
            RETURNING c.id, c.title, c.summary, c.summary_until`,
-          [user.id, chatId, seconds],
+          [user.id, chatId, seconds, choice.model, choice.effort ?? "", choice.think],
         )
       : await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
-          "INSERT INTO chats (owner_id, busy_until) VALUES ($1, now() + make_interval(secs => $2)) RETURNING id, title, summary, summary_until",
-          [user.id, seconds],
+          `INSERT INTO chats (owner_id, busy_until, model, effort, think) VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5)
+           RETURNING id, title, summary, summary_until`,
+          [user.id, seconds, choice.model, choice.effort ?? "", choice.think],
         );
     if (chats.length === 0) {
       const { rowCount } = await client.query(`SELECT 1 FROM chats c WHERE c.id = $2 AND ${IS_VISIBLE}`, [user.id, chatId]);
@@ -251,6 +254,14 @@ export const finishAnswer = (
 /** Ime koje predlaže AI. Ne menja ono koje je u međuvremenu upisano. */
 export async function setFirstTitle(chatId: string, title: string) {
   await db().query("UPDATE chats SET title = $2 WHERE id = $1 AND title = ''", [chatId, title]);
+}
+
+/** Model bira svako ko u chatu piše. Vraća false ako chat nije dostupan. */
+export async function saveChoice(user: User, chatId: string, { model, effort, think }: ModelChoice): Promise<boolean> {
+  const { rowCount } = await db().query(`UPDATE chats c SET model = $3, effort = $4, think = $5 WHERE c.id = $2 AND ${IS_VISIBLE}`, [
+    user.id, chatId, model, effort ?? "", think,
+  ]);
+  return rowCount === 1;
 }
 
 export async function canSeeChat(user: User, chatId: string): Promise<boolean> {
