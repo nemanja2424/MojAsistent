@@ -26,6 +26,8 @@ type Props = {
 export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props) {
   const { today, user, others } = useApp();
   const router = useRouter();
+  // Strana pamti odakle je otvorena, zbog povratka na chat.
+  const from = `?chat=${currentId ?? ""}`;
   const ref = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -150,10 +152,8 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
             iconSize={22}
             align="right"
             items={[
-              // Pomoć pamti odakle je otvorena, zbog dugmeta „Nazad na chat“.
-              { name: "Pomoć", Icon: CircleHelp, onSelect: () => router.push(`/agent/pomoc${currentId ? `?chat=${currentId}` : ""}`) },
-              // Šta ovo otvara još nije dogovoreno, pa za sada samo zatvara meni.
-              { name: "Podešavanja", Icon: Settings, onSelect: () => {} },
+              { name: "Pomoć", Icon: CircleHelp, onSelect: () => router.push(`/agent/pomoc${from}`) },
+              { name: "Podešavanja", Icon: Settings, onSelect: () => router.push(`/podesavanja/rajka${from}`) },
             ]}
           />
           <Link href="/agent" className={`button ${styles.newChat}`} aria-label="Novi chat" onClick={onNew}>

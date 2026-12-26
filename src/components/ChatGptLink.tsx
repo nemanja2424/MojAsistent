@@ -2,7 +2,7 @@ import { Link2 } from "lucide-react";
 import Link from "next/link";
 import styles from "./settings.module.css";
 
-/** Isto dugme u izboru modela i u Podešavanjima. */
+/** Otvara stranu na kojoj se ChatGPT povezuje. */
 export function ChatGptLink({ isConnected }: { isConnected: boolean }) {
   return (
     <Link href="/podesavanja/chatgpt" className={`button secondary ${styles.wide}`}>

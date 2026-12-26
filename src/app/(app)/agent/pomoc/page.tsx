@@ -1,6 +1,6 @@
 import {
   Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, ListChecks, MessageCircle,
-  Paperclip, Pencil, Plus, RefreshCw, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
+  Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -43,7 +43,7 @@ const CHAT: Row[] = [
   ["Nov chat", "Dugme na vrhu, ili zlatno dugme „Chat“ u listi. Za novu temu otvori nov chat, da se razgovori ne mešaju.", SquarePen],
   ["Lista chatova", "Tri crte na vrhu. Lupa traži po imenu, a zakačeni chatovi stoje prvi.", List],
   ["Ime", "Rajka ga sama upiše. Dodirni ga na vrhu da ga promeniš, zakačiš chat ili ga obrišeš.", Pencil],
-  ["Privatnost", "Nov chat vidiš samo ti. Kad isključiš „Privatan chat“, drugi nalog vidi ceo razgovor i može da piše u njemu.", Users],
+  ["Privatnost", "Nov chat vidiš samo ti, osim ako u podešavanjima izabereš drugačije. Kad isključiš „Privatan chat“, drugi nalog vidi ceo razgovor i može da piše u njemu.", Users],
   ["Zaustavi", "Dok Rajka piše, umesto strelice stoji kvadrat. Odgovor se piše i kad zaključaš telefon ili odeš na drugu stranu.", Square],
 ];
 
@@ -52,7 +52,7 @@ const TOOLS: Row[] = [
   ["Mozak", "Rajka duže razmišlja: sporije, ali tačnije za račun, kod i teža pitanja. Uz GPT modele biraš nivo klizačem.", Brain],
   ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
-  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model i razmišljanje.", RajkaIcon],
+  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet i grafikone.", RajkaIcon],
 ];
 
 const CHOOSING: Row[] = [
@@ -75,13 +75,22 @@ const UNDER_ANSWER: Row[] = [
 
 const AGENT: Row[] = [
   ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, istraživanje propisa. Izaberi „Rajka radi sama“ u meniju globusa."],
-  ["Plan", "Prvo ti pokaže šta je razumela i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni."],
+  ["Plan", "Prvo ti pokaže šta je razumela i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni. U podešavanjima možeš da ukineš ovaj korak."],
   ["Ulazak u stavke", "Sama izbaci ono što se ne uklapa, pa redom ulazi u sve ostalo. Ispod tabele piše šta je izbacila i zašto."],
   ["Prekid", "Dodirni „Zaustavi“, pa „Napiši šta je nađeno“ za tabelu od onoga što je do tada skupila, ili „Nastavi“."],
   ["Broj stavki", "Broj je cilj: ako ima još dobrih i ostane kredita, nastavlja i preko njega. Za tačnu granicu napiši „najviše 15“ ili „tačno 15“."],
   ["Granica kredita", "Ne prelazi ono što je na klizaču. Kad stigne dotle, napiše šta ima, a dugme „Nastavi“ radi dalje."],
   ["Trajanje", "Više minuta. Radi i kad zaključaš telefon, a računar na kome je aplikacija mora da bude upaljen."],
   ["Obaveze", "Napiši „ubaci mi u obaveze“ i na kraju dobijaš predlog. U plan ulazi samo ono što potvrdiš."],
+];
+
+const PREFERENCES: Row[] = [
+  ["Gde su", "Tri tačke u listi chatova, pa „Podešavanja“. Ti i drugi nalog imate svako svoja."],
+  ["Šta zna o meni", "Nekoliko rečenica koje Rajka ima u svakom chatu, da ih ne ponavljaš. Idu uz svako pitanje, pa ne upisuj ništa poverljivo."],
+  ["Moja pravila", "Kako da odgovara, na primer „Uvek mi daj i cenu“."],
+  ["Dužina odgovora", "Kratko, srednje ili detaljno. U pitanju uvek možeš da tražiš i drugačije."],
+  ["Novi chat počinje sa", "Model, razmišljanje, internet, grafikoni i privatnost. Važi za nove chatove, a stari zadržavaju svoje."],
+  ["Kad radi sama", "Najviše kredita po zadatku i da li prvo pokazuje plan."],
 ];
 
 const VISUALS: Row[] = [
@@ -195,6 +204,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
               ["Drugi chatovi", "Svaki chat je za sebe. Rajka ne zna šta piše u ostalima."],
             ]}
           />
+        </SettingsSection>
+        <SettingsSection Icon={Settings} title="Podešavanja" value="Šta zna o tebi, kako odgovara i novi chat">
+          <Rows rows={PREFERENCES} />
         </SettingsSection>
         <SettingsSection Icon={Hand} title="Pokreti prstom" value="Brže otvaranje i zatvaranje">
           <Rows rows={GESTURES} />

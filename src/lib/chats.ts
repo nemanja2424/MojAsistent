@@ -4,6 +4,7 @@ import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, summari
 import type { ChatModel, ModelChoice } from "./chat-models";
 import type { Attachment } from "./chat-upload";
 import { db } from "./db";
+import type { ChatOptions } from "./rajka-settings";
 import { summarize, type Turn, type TurnFile } from "./rajka";
 import type { User } from "./session";
 import type { AnswerInfo } from "./answer-info";
@@ -18,7 +19,7 @@ export async function getChats(user: User): Promise<Chat[]> {
   const { rows } = await db().query<Chat>(
     `SELECT c.id, c.title, c.is_private AS "isPrivate", c.owner_id AS "ownerId", o.name AS "ownerName",
             (c.pinned_at IS NOT NULL AND c.owner_id = $1) AS "isPinned",
-            coalesce(c.busy_until > now(), false) AS "isAnswering", c.model, c.effort, c.think,
+            coalesce(c.busy_until > now(), false) AS "isAnswering", c.model, c.effort, c.think, c.options,
             ((c.updated_at AT TIME ZONE z.timezone) - $2::time::interval)::date AS day,
             coalesce((SELECT left(m.content, 80) FROM chat_messages m WHERE m.chat_id = c.id ORDER BY m.id LIMIT 1), '') AS excerpt
      FROM chats c JOIN users o ON o.id = c.owner_id CROSS JOIN settings z
@@ -181,23 +182,28 @@ export type Question = {
   files: Attachment[];
   /** Čime se odgovara; chat to pamti za sledeća pitanja. */
   choice: ModelChoice;
+  /** null kad se nastavlja započet posao: tada ostaje ono što chat već pamti. */
+  options: ChatOptions | null;
+  /** Važi samo za nov chat. */
+  isPrivate: boolean;
 };
 export type Started = { chatId: string; questionId: string; title: string; summary: string; turns: Turn[] };
 
 /** Čuva pitanje i zauzima chat, da u njemu ne nastaju dva odgovora odjednom. */
-export const startAnswer = (user: User, { chatId, mode, text, files, choice }: Question, contextLimit: number, seconds: number): Promise<Started> =>
+export const startAnswer = (user: User, { chatId, mode, text, files, choice, options, isPrivate }: Question, contextLimit: number, seconds: number): Promise<Started> =>
   transaction(async (client) => {
     const { rows: chats } = chatId
       ? await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
-          `UPDATE chats c SET busy_until = now() + make_interval(secs => $3), updated_at = now(), model = $4, effort = $5, think = $6
+          `UPDATE chats c SET busy_until = now() + make_interval(secs => $3), updated_at = now(), model = $4, effort = $5, think = $6, options = coalesce($7, c.options)
            WHERE c.id = $2 AND ${IS_VISIBLE} AND (c.busy_until IS NULL OR c.busy_until < now())
            RETURNING c.id, c.title, c.summary, c.summary_until`,
-          [user.id, chatId, seconds, choice.model, choice.effort ?? "", choice.think],
+          [user.id, chatId, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options)],
         )
       : await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
-          `INSERT INTO chats (owner_id, busy_until, model, effort, think) VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5)
+          `INSERT INTO chats (owner_id, busy_until, model, effort, think, options, is_private)
+           VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5, $6, $7)
            RETURNING id, title, summary, summary_until`,
-          [user.id, seconds, choice.model, choice.effort ?? "", choice.think],
+          [user.id, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options), isPrivate],
         );
     if (chats.length === 0) {
       const { rowCount } = await client.query(`SELECT 1 FROM chats c WHERE c.id = $2 AND ${IS_VISIBLE}`, [user.id, chatId]);
@@ -258,10 +264,10 @@ export async function setFirstTitle(chatId: string, title: string) {
   await db().query("UPDATE chats SET title = $2 WHERE id = $1 AND title = ''", [chatId, title]);
 }
 
-/** Model bira svako ko u chatu piše. Vraća false ako chat nije dostupan. */
-export async function saveChoice(user: User, chatId: string, { model, effort, think }: ModelChoice): Promise<boolean> {
-  const { rowCount } = await db().query(`UPDATE chats c SET model = $3, effort = $4, think = $5 WHERE c.id = $2 AND ${IS_VISIBLE}`, [
-    user.id, chatId, model, effort ?? "", think,
+/** Model, internet i ostalo bira svako ko u chatu piše. Vraća false ako chat nije dostupan. */
+export async function saveChoice(user: User, chatId: string, { model, effort, think }: ModelChoice, options: ChatOptions): Promise<boolean> {
+  const { rowCount } = await db().query(`UPDATE chats c SET model = $3, effort = $4, think = $5, options = $6 WHERE c.id = $2 AND ${IS_VISIBLE}`, [
+    user.id, chatId, model, effort ?? "", think, JSON.stringify(options),
   ]);
   return rowCount === 1;
 }

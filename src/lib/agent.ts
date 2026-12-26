@@ -17,6 +17,7 @@ import { estimateTokens } from "./chat-memory";
 import { MAIN_MODEL } from "./chat-models";
 import type { Day } from "./day";
 import { formatCount } from "./format";
+import { describePersonal } from "./rajka-settings";
 import { askData, streamAnswer, type AnswerPart, type AnswerSettings, type Turn } from "./rajka";
 import { BusyError, RajkaError } from "./rajka-error";
 import { openPage } from "./read-site";
@@ -29,8 +30,6 @@ import { isDay } from "./validation";
 // Agent: Nemotron bira sledeći korak, a ovaj kod ga izvršava, pamti nađeno i čuva granicu kredita.
 // Radi samo za NVIDIA modele. Tekst rezultata piše model izabran u chatu.
 
-/** Dok se agent ne pokaže, plan prvo potvrđuje korisnik. Kad je false, posao kreće odmah. */
-const CONFIRM_PLAN = true;
 /** Kad je true, korisnik pregleda spisak pre ulaska u stavke. Kad je false, ulazi se u sve što se uklapa. */
 const CONFIRM_LIST = false;
 
@@ -72,6 +71,8 @@ type Input = {
   today: Day;
   log: AnswerLog;
   settings: AnswerSettings;
+  /** Da li plan prvo potvrđuje korisnik (Podešavanja > Rajka), ili posao kreće odmah. */
+  showPlan: boolean;
   /** Prazno za novo pitanje. */
   action: AgentAction | null;
 };
@@ -670,7 +671,7 @@ function applyAction(state: AgentState, status: AgentStatus, { dropped, added }:
  * sačuvano, a `onTask` ga je javio. Na pitanje koje ne traži istraživanje odgovara kao i bez agenta.
  */
 export async function* runAgent(input: Input, onTask: (task: AgentTask) => void, stop: AbortSignal): AsyncGenerator<AnswerPart> {
-  const { chatId, questionId, turns, summary, today, log, settings, action } = input;
+  const { chatId, questionId, turns, summary, today, log, settings, showPlan, action } = input;
   const signal = AbortSignal.any([stop, AbortSignal.timeout(AGENT_TIMEOUT)]);
   const heartbeat = setInterval(() => void keepBusy(chatId).catch((error) => console.error("Agent:", error)), 60_000);
   let agent: Agent | null = null;
@@ -684,7 +685,9 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
     } else {
       yield { type: "searching" };
       const previous = await readPreviousTask(chatId, questionId);
-      const rules = planRules(today, previous ? describePrevious(previous) : "") + (summary && `\n\nNotes about the earlier part of the conversation:\n${summary}`);
+      const rules = [
+        planRules(today, previous ? describePrevious(previous) : ""), describePersonal(settings), summary && `Notes about the earlier part of the conversation:\n${summary}`,
+      ].filter(Boolean).join("\n\n");
       const old = saved?.state;
       const note = old && action
         ? replanNote(JSON.stringify({ goal: old.goal, kind: old.kind, target: old.target, more_is_better: old.canExceed, columns: old.columns, steps: old.plan, done_when: old.doneWhen }), action.text)
@@ -704,7 +707,7 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
     }
 
     agent = new Agent(input, state, signal, onTask);
-    if (CONFIRM_PLAN && (!action || action.type === "replan")) return await agent.save("plan");
+    if (showPlan && (!action || action.type === "replan")) return await agent.save("plan");
     await agent.save("running");
     if (action?.type !== "write" && (await agent.work())) return await agent.save("review");
     for await (const part of agent.write()) {

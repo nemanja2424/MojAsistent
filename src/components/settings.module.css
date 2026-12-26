@@ -1,3 +1,22 @@
+/* Naslov i redovi koji idu zajedno. */
+.section {
+  margin-top: 2rem;
+}
+
+.section > h2 {
+  font-size: 1.125rem;
+}
+
+.section > p {
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.section > .group {
+  margin-top: 0.75rem;
+}
+
 /* Kratka lista: ime, trenutno stanje, a detalji tek na dodir. */
 .group {
   margin-top: 1.25rem;
@@ -14,8 +33,20 @@
   display: flex;
   align-items: center;
   gap: 0.875rem;
+  width: 100%;
   min-height: 4.25rem;
   padding: 0.625rem 0.875rem;
+}
+
+button.row {
+  border-width: 0;
+  background: transparent;
+  text-align: left;
+}
+
+:is(a, button, label).row {
+  border-radius: var(--radius);
+  cursor: pointer;
 }
 
 .row > svg {
@@ -32,17 +63,30 @@
   min-width: 0;
 }
 
-.text h2 {
+.text :is(h2, h3, strong) {
+  display: block;
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.35;
 }
 
-.text p {
+.text > :is(p, span) {
   overflow: hidden;
   color: var(--text-muted);
   font-size: 0.875rem;
   text-overflow: ellipsis;
+}
+
+.text > span {
+  display: block;
+}
+
+/* Duži upisan tekst se vidi u dva reda, a ceo kad se otvori. */
+button.row .text > span {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Jače od `select.input`, koji crta strelicu preko vremena. */
@@ -64,7 +108,7 @@ summary.row::-webkit-details-marker {
   display: none;
 }
 
-summary.row:active,
+:is(summary, a, button).row:active,
 .area:active {
   opacity: 0.7;
 }
@@ -79,6 +123,71 @@ summary.row > svg:last-child {
 
 details[open] > summary.row > svg:last-child {
   transform: rotate(180deg);
+}
+
+/* Podešavanje kome treba cela širina: naslov, izbor i objašnjenje. */
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.875rem;
+}
+
+.block h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.block label[for] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.block label strong {
+  color: var(--primary);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.block input[type="range"] {
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.block > p,
+.hint,
+.count,
+.note {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.note {
+  margin: 1.25rem 0 0.75rem;
+}
+
+.add {
+  margin: 0.75rem 0 1.5rem;
+}
+
+.warning {
+  padding: 0.75rem 0.875rem;
+  border-left: 3px solid var(--primary);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--raised);
+  font-size: 0.875rem;
 }
 
 .body {
@@ -130,10 +239,6 @@ details[open] > summary.row > svg:last-child {
   justify-content: center;
   gap: 0.5rem;
   width: 100%;
-}
-
-.body .wide {
-  margin-top: 0.75rem;
 }
 
 /* Strana sa jednim podešavanjem. */

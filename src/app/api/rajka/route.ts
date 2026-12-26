@@ -14,7 +14,7 @@ import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
 import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "@/lib/rajka";
 import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
-import { getToday } from "@/lib/settings";
+import { getRajkaSettings, getToday } from "@/lib/settings";
 import { AGENT_SOURCES, cleanLinks, toSources, type Source } from "@/lib/sources";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
 import { findCreditCap, findWebChoice, type WebMode } from "@/lib/web-modes";
@@ -25,7 +25,7 @@ const busySeconds = (model: ChatModel, web: WebMode) =>
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-type Asked = Omit<Question, "files" | "choice"> & { action: AgentAction | null; modelId: unknown; think: boolean; effort: unknown; visuals: boolean; web: WebMode; creditCap: number };
+type Asked = Omit<Question, "files" | "choice" | "options"> & { action: AgentAction | null; modelId: unknown; think: boolean; effort: unknown; visuals: boolean; web: WebMode; creditCap: number };
 
 /** Izbor sa kartice agenta. */
 function readAction(input: unknown): AgentAction | null {
@@ -49,7 +49,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think, effort, visuals, web, creditCap, action: choice } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort, visuals, web, creditCap, isPrivate, action: choice } = body as Record<string, unknown>;
   // Nastavak posla agenta je nov odgovor na isto pitanje.
   const action = body && "action" in body ? readAction(choice) : null;
   if ("action" in body && (!action || mode !== "retry")) return null;
@@ -62,7 +62,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
   return {
     chatId, mode, text: question, action, modelId: model, think: think === true, effort, visuals: visuals === true,
-    web: action ? "agent" : findWebChoice(web).id, creditCap: findCreditCap(creditCap),
+    web: findWebChoice(web).id, creditCap: findCreditCap(creditCap), isPrivate: isPrivate !== false,
   };
 }
 
@@ -90,15 +90,16 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  const today = await getToday(user);
+  const [today, settings] = await Promise.all([getToday(user), getRajkaSettings(user)]);
   const { think, visuals, creditCap, action } = question;
   // Agent radi samo sa NVIDIA modelima. Započet posao se nastavlja i kad je u chatu u međuvremenu izabran drugi.
   const worker = action && model.provider !== "nvidia" ? MAIN_MODEL : model;
-  const web = question.web === "agent" && worker.provider !== "nvidia" ? "search" : question.web;
+  // ChatGPT modeli imaju samo svoju pretragu, a chat i dalje pamti način izabran za NVIDIA modele.
+  const web = action ? "agent" : worker.provider === "nvidia" || question.web === "off" ? question.web : "search";
   const effort = findEffort(model, question.effort);
   let started: Started;
   try {
-    started = await startAnswer(user, { ...question, files, choice: { model: model.id, effort, think } }, model.contextLimit, busySeconds(model, web));
+    started = await startAnswer(user, { ...question, files, choice: { model: model.id, effort, think }, options: action ? null : { web: question.web, creditCap, visuals } }, model.contextLimit, busySeconds(model, web));
   } catch (error) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });
     throw error;
@@ -114,7 +115,8 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap }, action, send).finally(() => {
+      const { about, rules, answerLength, showPlan } = settings;
+      void answer(started, today, { model: worker, think, effort, visuals, web, creditCap, about, rules, answerLength }, { action, showPlan }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -136,7 +138,7 @@ async function answer(
   started: Started,
   today: Day,
   options: AnswerSettings,
-  action: AgentAction | null,
+  task: { action: AgentAction | null; showPlan: boolean },
   send: (event: ChatEvent) => void,
 ) {
   const { chatId, questionId, turns, summary } = started;
@@ -161,7 +163,7 @@ async function answer(
       };
       const parts =
         options.web === "agent"
-          ? runAgent({ ...talk, questionId, settings: options, action }, onTask, controller.signal)
+          ? runAgent({ ...talk, questionId, settings: options, ...task }, onTask, controller.signal)
           : streamAnswer({ ...talk, ...options }, controller.signal);
       for await (const part of parts) {
         if (part.type === "thinking" || part.type === "searching") send({ type: part.type });

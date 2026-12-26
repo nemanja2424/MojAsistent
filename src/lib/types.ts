@@ -95,6 +95,8 @@ export type Chat = {
   model: string;
   effort: string;
   think: boolean;
+  /** Internet, granica kredita i prikazi (`readOptions`). null u starom chatu dok se u njemu nešto ne izabere. */
+  options: unknown;
 };
 
 export type ChatMessage = {

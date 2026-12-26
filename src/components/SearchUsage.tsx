@@ -14,7 +14,7 @@ export function SearchUsage({ month, monthLimit, monthStop, keys }: Usage) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
-      <div className={`${styles.usage} ${styles.apart}`}>
+      <div className={styles.usage}>
         <div className={styles.opener}>
           <Meter title="Internet, ovaj mesec" value={month} max={monthLimit} unit="Tavily kredita" stop={monthStop} />
           <button type="button" aria-haspopup="dialog" onClick={() => setIsOpen(true)}>
@@ -23,7 +23,7 @@ export function SearchUsage({ month, monthLimit, monthStop, keys }: Usage) {
           </button>
         </div>
         <p className={ui.muted}>
-          Zajedno za sve naloge, a svakog prvog u mesecu kreće od nule. Broji se samo internet za Nemotron i Qwen. ChatGPT modeli
+          Svakog prvog u mesecu kreće od nule. Broji se samo internet za Nemotron i Qwen. ChatGPT modeli
           pretražuju preko svoje pretplate.
         </p>
       </div>

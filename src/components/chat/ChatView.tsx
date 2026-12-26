@@ -11,6 +11,7 @@ import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
 import { listSources } from "@/lib/sources";
+import { capAfter, type RajkaSettings } from "@/lib/rajka-settings";
 import type { SearchUsage } from "@/lib/tavily";
 import { findWebChoice, type WebMode } from "@/lib/web-modes";
 import { readAnswer } from "@/lib/speech";
@@ -31,7 +32,7 @@ import { CopyButton } from "./Markdown";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
 import { Sources } from "./Sources";
 import { useSwipeOpen } from "./useSwipeOpen";
-import { useChatModel, useCreditCap, useVisuals, useWeb, useWebMode } from "./useChatModel";
+import { useChatChoice } from "./useChatChoice";
 import { WebSheet } from "./WebSheet";
 import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
@@ -147,9 +148,10 @@ type Props = {
   tasks: AgentTask[];
   /** Krediti za internet uz NVIDIA modele, ili null ako nije podešen. */
   searchUsage: SearchUsage | null;
+  settings: RajkaSettings;
 };
 
-export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage }: Props) {
+export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage, settings }: Props) {
   const { user, others } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
@@ -161,12 +163,14 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Draft[]>([]);
   const [preparing, setPreparing] = useState(0);
-  const { model, chooseModel, effort, chooseEffort, think, chooseThink } = useChatModel(chat, chatGpt.models);
-  const [visuals, setVisuals] = useVisuals();
-  const [gptWeb, setGptWeb] = useWeb();
-  const [webMode, setWebMode] = useWebMode();
-  const [creditCap, setCreditCap] = useCreditCap();
-  const webFor = ({ provider }: ChatModel): WebMode => (provider === "nvidia" ? webMode : gptWeb ? "search" : "off");
+  const { model, chooseModel, effort, think, visuals, web, creditCap, choose } = useChatChoice(chat, settings, chatGpt.models);
+  /** ChatGPT modeli imaju samo svoju pretragu, pa je za njih svaki način isti. */
+  const webFor = ({ provider }: ChatModel): WebMode => (provider === "nvidia" || web === "off" ? web : "search");
+  const setWeb = (mode: WebMode) => choose({ web: mode, creditCap: capAfter(mode, { web, creditCap }, settings) });
+  /** Granica za posao koji Rajka vodi sama, i kad je u međuvremenu izabran drugi način. */
+  const taskCap = web === "agent" ? creditCap : settings.taskCredits;
+  /** Nov chat koji bi po podešavanjima bio zajednički može da se zaključa pre prvog pitanja. */
+  const [isNewPrivate, setIsNewPrivate] = useState(settings.isPrivate);
   const [isWebOpen, setIsWebOpen] = useState(false);
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
@@ -227,6 +231,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
   };
 
   const startNew = () => {
+    setIsNewPrivate(settings.isPrivate);
     request.current?.abort();
     setLive(null);
     setProblem(null);
@@ -280,7 +285,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web: webFor(asked), creditCap, ...(action && { action }) }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, ...(action && { action }) }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -374,7 +379,9 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
           <p>
             {chat && (chat.isPrivate ? <Lock size={13} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />)}
             {!chat
-              ? "AI asistent"
+              ? isNewPrivate
+                ? "AI asistent"
+                : `Rajka, AI · videće i ${others.join(", ") || "drugi nalozi"}`
               : chat.isPrivate
                 ? "Rajka, AI · privatno"
                 : `Rajka, AI · ${isOwner ? `vidi i ${others.join(", ")}` : `deli ${chat.ownerName}`}`}
@@ -411,6 +418,12 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
             <div className={styles.empty}>
               <h2>Zdravo, {user.name}. Šta te zanima?</h2>
               <p>Ja sam Rajka, AI asistent. Umem da pogrešim, pa važne stvari proveri.</p>
+              {!settings.isPrivate && (
+                <label className={ui.checkLabel}>
+                  Privatan chat
+                  <input type="checkbox" role="switch" checked={isNewPrivate} onChange={(event) => setIsNewPrivate(event.target.checked)} />
+                </label>
+              )}
               <ul>
                 {SUGGESTIONS.map((suggestion) => (
                   <li key={suggestion}>
@@ -489,7 +502,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
                     task={task}
                     isRunning={isAnsweringElsewhere && task === lastTask}
                     onAction={!isBusy && task === lastTask ? continueTask : null}
-                    cap={creditCap}
+                    cap={taskCap}
                   />
                 ))}
               {memory?.summary && message.id === memory.until && (
@@ -503,7 +516,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
           {active && (
             <>
               <Question question={active.question} showAuthor={showAuthors} userId={user.id} />
-              {active.task && <AgentCard task={active.task} isRunning onAction={null} cap={creditCap} />}
+              {active.task && <AgentCard task={active.task} isRunning onAction={null} cap={taskCap} />}
               <article className={styles.answer} aria-label="Rajka" aria-busy="true" hidden={active.task !== null && !active.text}>
                 {active.text && <Answer text={active.text} isLive />}
                 {(!active.text || active.status === "searching") && (
@@ -564,16 +577,16 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
             }}
             isPreparing={preparing > 0}
             web={webFor(model)}
-            onWeb={() => (model.provider === "nvidia" ? setIsWebOpen(true) : setGptWeb(!gptWeb))}
-            onWebOff={() => (model.provider === "nvidia" ? setWebMode("off") : setGptWeb(false))}
+            onWeb={() => (model.provider === "nvidia" ? setIsWebOpen(true) : setWeb(web === "off" ? "search" : "off"))}
+            onWebOff={() => setWeb("off")}
             model={model}
             onModel={() => setIsModelOpen(true)}
             think={think}
-            onThink={chooseThink}
+            onThink={(next) => choose({ think: next })}
             effort={effort}
             onEffort={() => setIsEffortOpen(true)}
             visuals={visuals}
-            onVisuals={setVisuals}
+            onVisuals={(next) => choose({ visuals: next })}
             isBusy={isBusy}
             onStop={stop}
             onSend={send}
@@ -610,15 +623,15 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage 
         />
       )}
       {isEffortOpen && effort && (
-        <EffortSheet model={model} current={effort} onChoose={chooseEffort} onClose={() => setIsEffortOpen(false)} />
+        <EffortSheet model={model} current={effort} onChoose={(next) => choose({ effort: next })} onClose={() => setIsEffortOpen(false)} />
       )}
       {isWebOpen && (
         <WebSheet
-          current={webMode}
-          cap={creditCap}
+          web={web}
+          creditCap={creditCap}
+          settings={settings}
           usage={searchUsage}
-          onChoose={setWebMode}
-          onCap={setCreditCap}
+          onChoose={choose}
           onClose={() => setIsWebOpen(false)}
         />
       )}

@@ -12,9 +12,11 @@ import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "ChatGPT" };
 
+const BACK = { href: "/podesavanja/rajka", label: "Rajka" };
+
 export default async function ChatGptPage({ searchParams }: { searchParams: Promise<{ greska?: string | string[] }> }) {
   const user = await requireSession();
-  if (!user.isAdmin) redirect("/podesavanja");
+  if (!user.isAdmin) redirect(BACK.href);
   const [{ isConnected, email }, { greska }, host] = await Promise.all([
     getChatGptStatus(), searchParams, headers().then((list) => list.get("host") ?? ""),
   ]);
@@ -24,7 +26,7 @@ export default async function ChatGptPage({ searchParams }: { searchParams: Prom
     const { list, error } = await getChatGptModels();
     return (
       <>
-        <PageHeader title="ChatGPT" subtitle={email ? `Povezan: ${email}` : "Povezan"} />
+        <PageHeader title="ChatGPT" subtitle={email ? `Povezan: ${email}` : "Povezan"} back={BACK} />
         <section className={settings.panel}>
           <p>Kad u chatu izabereš neki od ovih modela, pitanja troše ChatGPT pretplatu. Važi za sve naloge u aplikaciji.</p>
           {error ? (
@@ -53,7 +55,7 @@ export default async function ChatGptPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="ChatGPT" subtitle="Nije povezan" />
+      <PageHeader title="ChatGPT" subtitle="Nije povezan" back={BACK} />
       {typeof greska === "string" && (
         <p role="alert" className={styles.error}>
           {greska}

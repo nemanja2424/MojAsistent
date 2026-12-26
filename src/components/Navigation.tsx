@@ -19,7 +19,7 @@ const MORE = [
   { href: "/juce", label: "Jučerašnji izveštaj", hint: "Šta je juče završeno, a šta je ostalo", Icon: Newspaper },
   { href: "/vremeplov", label: "Vremeplov", hint: "Prethodnih 7 dana, i ono što si zaboravio da obeležiš", Icon: History },
   { href: "/nedelja", label: "Pregled nedelje", hint: "Šta je završeno, a šta je ostalo", Icon: ClipboardCheck },
-  { href: "/podesavanja", label: "Podešavanja", hint: "Kraj dana, oblasti, odjava", Icon: Settings },
+  { href: "/podesavanja", label: "Podešavanja", hint: "Nalog, oblasti i Rajka", Icon: Settings },
 ];
 
 /** Koliko prst treba da pređe nadole da zatvori meni. */

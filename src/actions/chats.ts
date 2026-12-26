@@ -6,6 +6,7 @@ import { findEffort, type ModelChoice } from "@/lib/chat-models";
 import { findAvailableModel } from "@/lib/chatgpt";
 import { canSeeChat, runningAnswers, saveChoice } from "@/lib/chats";
 import { db } from "@/lib/db";
+import { DEFAULT_SETTINGS, readOptions, startOptions, type ChatOptions } from "@/lib/rajka-settings";
 import { requireSession } from "@/lib/session";
 import type { ActionResult } from "@/lib/types";
 import { checkName, isId } from "@/lib/validation";
@@ -38,13 +39,15 @@ export async function setChatPrivate(id: string, isPrivate: boolean): Promise<Ac
   return finish(rowCount);
 }
 
-/** Model i razmišljanje za ovaj chat, na svim uređajima. */
-export async function setChatModel(id: string, input: ModelChoice): Promise<ActionResult> {
+/** Model, razmišljanje, internet i prikazi za ovaj chat, na svim uređajima. */
+export async function setChatChoice(id: string, input: ModelChoice & ChatOptions): Promise<ActionResult> {
   const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
   const model = await findAvailableModel(input?.model);
   if (!model) return { error: "Izabrani model više nije dostupan. Izaberi drugi." };
-  const isSaved = await saveChoice(user, id, { model: model.id, effort: findEffort(model, input.effort), think: input.think === true });
+  const isSaved = await saveChoice(user, id, { model: model.id, effort: findEffort(model, input.effort), think: input.think === true }, {
+    ...startOptions(DEFAULT_SETTINGS), ...readOptions(input),
+  });
   return finish(isSaved ? 1 : 0);
 }
 

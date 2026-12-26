@@ -1,0 +1,225 @@
+"use client";
+
+import { useOptimistic, useRef, useState } from "react";
+import { saveRajkaSettings } from "@/actions/settings";
+import { describeEffort, findEffort, findModel, MODELS } from "@/lib/chat-models";
+import { formatCount } from "@/lib/format";
+import { ANSWER_LENGTHS, MAX_ABOUT, MAX_RULES, startOptions, TASK_CREDITS, type RajkaSettings as Settings } from "@/lib/rajka-settings";
+import type { SearchUsage } from "@/lib/tavily";
+import { findWebChoice } from "@/lib/web-modes";
+import { useAction, useApp } from "./AppProvider";
+import { EffortSheet } from "./chat/EffortSheet";
+import { ModelSheet, type ChatGptChoice } from "./chat/ModelSheet";
+import { WebSheet } from "./chat/WebSheet";
+import { Segmented } from "./fields";
+import { SettingsButton, SettingsGroup, SettingsSwitch } from "./SettingsRow";
+import settingsStyles from "./settings.module.css";
+import { Sheet } from "./Sheet";
+import styles from "./ui.module.css";
+
+const TEXTS = {
+  about: {
+    title: "Šta zna o meni",
+    label: "Napiši nekoliko rečenica o sebi",
+    hint: "Na primer čime se baviš, gde živiš i šta Rajka ne mora svaki put da pita.",
+    empty: "Još ništa nije upisano",
+    max: MAX_ABOUT,
+  },
+  rules: {
+    title: "Moja pravila",
+    label: "Kako Rajka treba da odgovara",
+    hint: "Na primer: „Uvek mi daj i cenu“ ili „Mejlove piši bez uvoda“.",
+    empty: "Još nijedno nije upisano",
+    max: MAX_RULES,
+  },
+};
+type TextKey = keyof typeof TEXTS;
+
+const LENGTH_NOTES: Record<Settings["answerLength"], string> = {
+  short: "Odmah odgovor, a detalji samo kad ih tražiš.",
+  medium: "Odgovor, pa glavni razlozi i primer.",
+  detailed: "Odgovor, pa celo objašnjenje sa koracima. Duže se piše.",
+};
+
+/** Sve se čuva čim se izabere, osim teksta, koji ima svoje dugme. */
+export function RajkaSettings({ saved, chatGpt, searchUsage }: { saved: Settings; chatGpt: ChatGptChoice; searchUsage: SearchUsage | null }) {
+  const { others, showToast } = useApp();
+  const { run } = useAction();
+  const [settings, apply] = useOptimistic(saved, (current, change: Partial<Settings>) => ({ ...current, ...change }));
+  const [open, setOpen] = useState<TextKey | "model" | "effort" | "web" | null>(null);
+  const close = () => setOpen(null);
+  const save = (change: Partial<Settings>, onDone?: () => void) =>
+    run(() => saveRajkaSettings(change), {
+      optimistic: () => apply(change),
+      onSuccess: onDone,
+      onError: (message) => {
+        showToast({ message });
+        onDone?.();
+      },
+    });
+
+  const model = findModel(settings.model, [...MODELS, ...chatGpt.models]);
+  const effort = findEffort(model, settings.effort);
+  const { web, creditCap } = startOptions(settings);
+  const isNvidia = model.provider === "nvidia";
+  const everyone = others.join(", ") || "drugi nalozi";
+
+  return (
+    <>
+      <SettingsGroup id="answers-title" title="Kako odgovara" note="Važi u svim chatovima.">
+        <SettingsButton title={TEXTS.about.title} value={settings.about || TEXTS.about.empty} onClick={() => setOpen("about")} />
+        <SettingsButton title={TEXTS.rules.title} value={settings.rules || TEXTS.rules.empty} onClick={() => setOpen("rules")} />
+        <div className={settingsStyles.block}>
+          <h3>Dužina odgovora</h3>
+          <Segmented
+            label="Dužina odgovora"
+            options={[...ANSWER_LENGTHS]}
+            value={settings.answerLength}
+            onChange={(answerLength) => save({ answerLength })}
+          />
+          <p>{LENGTH_NOTES[settings.answerLength]}</p>
+        </div>
+      </SettingsGroup>
+
+      <SettingsGroup id="start-title" title="Novi chat počinje sa" note="U samom chatu i dalje sve možeš da promeniš.">
+        <SettingsButton title="Model" value={model.name} onClick={() => setOpen("model")} />
+        {effort ? (
+          <SettingsButton title="Razmišljanje" value={describeEffort(effort).name} onClick={() => setOpen("effort")} />
+        ) : (
+          <SettingsSwitch title="Razmišljanje" value="Sporije, ali tačnije" isOn={settings.think} onChange={(think) => save({ think })} />
+        )}
+        {isNvidia ? (
+          <SettingsButton title="Internet" value={findWebChoice(web).name} onClick={() => setOpen("web")} />
+        ) : (
+          <SettingsSwitch title="Internet" value="Traži kad joj zatreba" isOn={web !== "off"} onChange={(isOn) => save({ web: isOn ? "search" : "off" })} />
+        )}
+        <SettingsSwitch title="Grafikoni i dijagrami" value="Troše više tokena uz svako pitanje" isOn={settings.visuals} onChange={(visuals) => save({ visuals })} />
+        <SettingsSwitch
+          title="Privatan chat"
+          value={settings.isPrivate ? "Vidiš ga samo ti" : `Vide ga i ${everyone}`}
+          isOn={settings.isPrivate}
+          onChange={(isPrivate) => save({ isPrivate })}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup id="task-title" title="Kad radi sama" note="Za opciju „Rajka radi sama“ u meniju globusa, uz Nemotron i Qwen.">
+        <TaskCredits value={settings.taskCredits} onSave={(taskCredits, onDone) => save({ taskCredits }, onDone)} />
+        <SettingsSwitch
+          title="Prvo mi pokaži plan"
+          value={settings.showPlan ? "Kreće tek kad dodirneš „Kreni“" : "Kreće odmah, bez pitanja"}
+          isOn={settings.showPlan}
+          onChange={(showPlan) => save({ showPlan })}
+        />
+      </SettingsGroup>
+
+      {(open === "about" || open === "rules") && <TextSheet name={open} saved={settings[open]} onClose={close} />}
+      {open === "model" && <ModelSheet current={model} chatGpt={chatGpt} onChoose={({ id }) => save({ model: id, effort: null })} onClose={close} />}
+      {open === "effort" && effort && <EffortSheet model={model} current={effort} onChoose={(next) => save({ effort: next })} onClose={close} />}
+      {open === "web" && (
+        <WebSheet
+          web={web}
+          creditCap={creditCap}
+          settings={settings}
+          usage={searchUsage}
+          onChoose={(next) =>
+            // Kad radi sama ima svoju granicu, istu kao na klizaču ispod.
+            save(next.web === "agent" ? { web: next.web, taskCredits: Math.max(next.creditCap, TASK_CREDITS[0]) } : next)
+          }
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}
+
+/** Koliko se čeka posle poslednjeg pomeraja klizača, da se ne čuva svaki podeok. */
+const SAVE_DELAY = 500;
+
+function TaskCredits({ value, onSave }: { value: number; onSave: (credits: number, onDone: () => void) => void }) {
+  const [draft, setDraft] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const shown = draft ?? value;
+  return (
+    <div className={settingsStyles.block}>
+      <label htmlFor="task-credits">
+        Najviše kredita po zadatku
+        <strong>{formatCount(shown)}</strong>
+      </label>
+      <input
+        id="task-credits"
+        type="range"
+        min={0}
+        max={TASK_CREDITS.length - 1}
+        value={TASK_CREDITS.indexOf(shown)}
+        aria-valuetext={`${shown}`}
+        aria-describedby="task-credits-note"
+        onChange={(event) => {
+          const next = TASK_CREDITS[Number(event.target.value)];
+          setDraft(next);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => onSave(next, () => setDraft((current) => (current === next ? null : current))), SAVE_DELAY);
+        }}
+      />
+      <p id="task-credits-note">Kad stigne do granice, napiše šta je našla, a ti biraš da li nastavlja.</p>
+    </div>
+  );
+}
+
+function TextSheet({ name, saved, onClose }: { name: TextKey; saved: string; onClose: () => void }) {
+  const { showToast } = useApp();
+  const { pending, run } = useAction();
+  const [text, setText] = useState(saved);
+  const [error, setError] = useState("");
+  const { title, label, hint, max } = TEXTS[name];
+  const isDirty = text.trim() !== saved;
+  return (
+    <Sheet title={title} isDirty={isDirty} onClose={onClose}>
+      <form
+        noValidate
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError("");
+          run(() => saveRajkaSettings({ [name]: text }), {
+            onError: setError,
+            onSuccess: () => {
+              onClose();
+              showToast({ message: `Sačuvano: ${title}` });
+            },
+          });
+        }}
+      >
+        <div className={styles.field}>
+          <label htmlFor="rajka-text">{label}</label>
+          <p id="rajka-text-hint" className={settingsStyles.hint}>
+            {hint}
+          </p>
+          <textarea
+            id="rajka-text"
+            className={styles.input}
+            rows={7}
+            maxLength={max}
+            aria-describedby="rajka-text-hint rajka-text-warning rajka-text-error"
+            aria-invalid={error ? true : undefined}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <p className={settingsStyles.count}>
+            {formatCount(text.length)} / {formatCount(max)}
+          </p>
+        </div>
+        <p id="rajka-text-warning" className={settingsStyles.warning}>
+          Ovo ide uz svako tvoje pitanje, i NVIDIA-i, koja sme da ga koristi za svoje modele. Ne upisuj lozinke ni podatke klijenata.
+        </p>
+        <div className={styles.saveBar}>
+          <p id="rajka-text-error" role="alert" className={styles.error}>
+            {error}
+          </p>
+          <button type="submit" className="button" disabled={pending || !isDirty}>
+            {pending ? "Čuvam…" : "Sačuvaj"}
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

@@ -8,7 +8,6 @@ import { VoiceReset } from "./VoiceReset";
 export function VoiceUsage({ used, limit, month, monthLimit, monthStop, canManage }: Usage & { canManage: boolean }) {
   return (
     <>
-      <p>Zajedno za sve naloge.</p>
       <div className={styles.usage}>
         <Meter title="Naš brojač" value={used} max={limit} unit="znakova" />
         <p className={ui.muted}>Ne kreće sam od nule, resetuje ga samo Nemanja.</p>

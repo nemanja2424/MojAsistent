@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { findEffort } from "@/lib/chat-models";
+import { findAvailableModel } from "@/lib/chatgpt";
 import { db } from "@/lib/db";
 import { canManageVoice, resetVoiceUsage, saveVoiceLimit } from "@/lib/google-voice";
+import { readChanges, type RajkaSettings } from "@/lib/rajka-settings";
 import { requireSession } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 import type { ActionResult } from "@/lib/types";
@@ -104,6 +107,24 @@ export async function setDayEnd(time: string): Promise<ActionResult> {
   const user = await requireSession();
   if (!isTime(time) || time > "08:00") return { error: "Izaberi vreme od 00:00 do 08:00." };
   await db().query("UPDATE users SET day_ends_at = $1 WHERE id = $2", [time, user.id]);
+  return done();
+}
+
+/** Menja samo ono što je poslato, pa se izmene sa dva uređaja ne poništavaju. */
+export async function saveRajkaSettings(input: Partial<RajkaSettings>): Promise<ActionResult> {
+  const user = await requireSession();
+  const changes = readChanges(input);
+  if (!changes) return { error: "Podešavanje nije sačuvano. Osveži stranu, pa pokušaj ponovo." };
+  if (changes.model !== undefined) {
+    const model = await findAvailableModel(changes.model);
+    if (!model) return { error: "Izabrani model više nije dostupan. Izaberi drugi." };
+    changes.effort = findEffort(model, changes.effort);
+  }
+  await db().query(
+    `INSERT INTO rajka_settings AS r (user_id, data) VALUES ($1, $2)
+     ON CONFLICT (user_id) DO UPDATE SET data = r.data || EXCLUDED.data, updated_at = now()`,
+    [user.id, JSON.stringify(changes)],
+  );
   return done();
 }
 

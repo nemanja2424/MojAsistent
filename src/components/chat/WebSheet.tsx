@@ -1,30 +1,34 @@
 "use client";
 
+import { useState } from "react";
 import { formatCount } from "@/lib/format";
+import { capAfter, type ChatOptions, type RajkaSettings } from "@/lib/rajka-settings";
 import type { SearchUsage } from "@/lib/tavily";
-import { CREDIT_CAPS, describeSpending, leastCredits, WEB_CHOICES, type WebMode } from "@/lib/web-modes";
+import { CREDIT_CAPS, describeSpending, leastCredits, WEB_CHOICES } from "@/lib/web-modes";
 import { Sheet } from "../Sheet";
 import styles from "./chat.module.css";
 import { ChoiceList } from "./ChoiceList";
 
-/** Kako NVIDIA modeli koriste internet. ChatGPT modeli imaju svoju pretragu, pa za njih globus samo uključuje i isključuje. */
+/** Kako NVIDIA modeli koriste internet. ChatGPT modeli imaju svoju pretragu, pa za njih globus samo uključuje i isključuje. Izbor se čuva tek kad se prozor zatvori. */
 export function WebSheet({
-  current,
-  cap,
+  web,
+  creditCap,
+  settings,
   usage,
   onChoose,
-  onCap,
   onClose,
 }: {
-  current: WebMode;
-  /** Najviše kredita po pitanju */
-  cap: number;
+  settings: Pick<RajkaSettings, "creditCap" | "taskCredits">;
   /** null kad Tavily nije podešen */
   usage: SearchUsage | null;
-  onChoose: (mode: WebMode) => void;
-  onCap: (cap: number) => void;
+  onChoose: (next: Pick<ChatOptions, "web" | "creditCap">) => void;
   onClose: () => void;
-}) {
+} & Pick<ChatOptions, "web" | "creditCap">) {
+  const [{ web: current, creditCap: cap }, setDraft] = useState({ web, creditCap });
+  const finish = (next = { web: current, creditCap: cap }) => {
+    if (next.web !== web || next.creditCap !== creditCap) onChoose(next);
+    onClose();
+  };
   // Pitanje koristi samo jedan ključ, pa opcija mora da stane u onaj sa najviše kredita.
   const free = usage && usage.keys.map(({ used, stop, problem }) => (problem ? 0 : Math.max(0, stop - used)));
   const left = free && free.reduce((sum, credits) => sum + credits, 0);
@@ -34,11 +38,11 @@ export function WebSheet({
       free !== null && choice.needs > Math.max(...free)
         ? `Nema dovoljno kredita: potrebno je ${choice.needs}.`
         : leastCredits(choice.id) > cap
-          ? `Diže granicu na ${leastCredits(choice.id)} kredita po pitanju.`
+          ? `Diže granicu na ${capAfter(choice.id, { web: current, creditCap: cap }, settings)} kredita po pitanju.`
           : choice.warning,
   }));
   return (
-    <Sheet title="Internet" isDirty={false} onClose={onClose}>
+    <Sheet title="Internet" isDirty={false} onClose={() => finish()}>
       <p className={styles.sheetHint}>
         {left === null
           ? "Internet nije podešen. Nedostaje TAVILY_API_KEY_ime."
@@ -57,7 +61,7 @@ export function WebSheet({
           value={CREDIT_CAPS.indexOf(cap)}
           aria-valuetext={`${cap}`}
           aria-describedby="credit-spending"
-          onChange={(event) => onCap(CREDIT_CAPS[Number(event.target.value)])}
+          onChange={(event) => setDraft({ web: current, creditCap: CREDIT_CAPS[Number(event.target.value)] })}
         />
         <p id="credit-spending">
           {WEB_CHOICES.find(({ id }) => id === current)!.name}: {describeSpending(current, cap)}
@@ -67,11 +71,10 @@ export function WebSheet({
         choices={choices}
         currentId={current}
         onChoose={({ id }) => {
-          onChoose(id);
+          const next = { web: id, creditCap: capAfter(id, { web: current, creditCap: cap }, settings) };
           // Kad opcija traži veću granicu, meni ostaje otvoren da se vidi koliko sada može da potroši.
-          const least = leastCredits(id);
-          if (least > cap) onCap(CREDIT_CAPS.find((value) => value >= least)!);
-          else onClose();
+          if (leastCredits(id) > cap) setDraft(next);
+          else finish(next);
         }}
       />
     </Sheet>
