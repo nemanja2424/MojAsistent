@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keepIncognito, stopAnswer } from "@/actions/chats";
 import type { AgentAction, AgentTask } from "@/lib/agent-state";
-import type { ChatPlace } from "@/lib/app-guide";
+import { findLinkToOpen, type ChatPlace, type OpenedLink } from "@/lib/app-guide";
 import { MAX_FILES } from "@/lib/chat-files";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
@@ -32,7 +32,7 @@ import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { MemoryNotes } from "./MemoryNote";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
-import { OpenHere } from "./OpenHere";
+import { OpenHere, pageHref } from "./OpenHere";
 import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
 import { useIncognito } from "./useIncognito";
@@ -191,6 +191,8 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const [optionsId, setOptionsId] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const lastRun = useRef(0);
+  /** Otvara link iz upravo završenog odgovora, sa stanjem chata koje tada važi. */
+  const openLink = useRef<(link: OpenedLink) => void>(() => {});
   const request = useRef<AbortController | null>(null);
   const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId);
   const { isReading, start: startReading, stop: stopReading, player } = useReadAloud();
@@ -335,6 +337,12 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             // „done“, „title“, „summary“ i „memory“
             isFinished = true;
             startTransition(() => router.refresh());
+            const link = event.type === "done" && !event.isPartial ? findLinkToOpen(content, answer) : null;
+            // Ako je u međuvremenu otvoreno nešto drugo, ostaje samo link.
+            const isWatching =
+              document.visibilityState === "visible" && !document.querySelector("dialog[open]") &&
+              new URLSearchParams(window.location.search).get("chat") === savedIn;
+            if (link && isWatching) openLink.current(link);
           }
         }
         if (hasText) update({ text: answer, status: null });
@@ -405,6 +413,13 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
         return showToast({ message: "Grafikoni i dijagrami su uključeni u ovom chatu." });
     }
   };
+  useEffect(() => {
+    openLink.current = (link) => {
+      if ("place" in link) openHere(link.place, link.text);
+      // Odlazak na drugu stranu bi obrisao započetu poruku.
+      else if (!text.trim() && files.length === 0) router.push(pageHref(link, chatId));
+    };
+  });
 
   return (
     <div ref={root} className={styles.chat} data-chat>

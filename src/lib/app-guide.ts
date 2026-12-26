@@ -1,3 +1,4 @@
+import { plainText } from "./quick-entry.ts";
 import { ANSWER_LENGTHS, type RajkaSettings } from "./rajka-settings.ts";
 import { START_PAGES, type StartPage } from "./start-page.ts";
 
@@ -96,6 +97,21 @@ export function readAppLink(href: string): OpenedLink | null {
   return { path, query: value ? { [name]: value } : {}, option: HREFS.has(`${path}#${option}`) ? option : "" };
 }
 
+const OPEN_REQUEST = /\b(otvori|otvorite|otvoris|odvedi me|vodi me|prebaci me|idi na|open|take me to|go to)\b/;
+/** „Kako se otvori…“ traži objašnjenje, a ne otvaranje. */
+const QUESTION = /^\W*(kako|gde|zasto|sta|kad|kada|koliko|how|where|why|what|when)\b/;
+
+/** Šta da se otvori samo, bez dodira: prvi link iz odgovora, ali samo kad je u poruci traženo da se nešto otvori. */
+export function findLinkToOpen(message: string, answer: string): OpenedLink | null {
+  const plain = plainText(message);
+  if (!OPEN_REQUEST.test(plain) || QUESTION.test(plain)) return null;
+  for (const [, href] of answer.matchAll(/\]\((\/[^\s)]*)\)/g)) {
+    const link = readAppLink(href);
+    if (link) return link;
+  }
+  return null;
+}
+
 const GUIDE = `Screens and navigation
 - Bottom bar: Danas, Plan, Rajka, Još. "Još" opens Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right is search; on Rajka's screen the list of chats is there instead.
 
@@ -140,9 +156,10 @@ const onOff = (isOn: boolean) => (isOn ? "on" : "off");
 export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, settings }: AppState): string {
   const links = APP_LINKS.filter(({ isAdminOnly }) => isAdmin || !isAdminOnly);
   return `Help with the app:
-The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. When they ask you to open something, answer with only its link: they tap it and it opens. For any other question ignore the guide and do not mention it.
+The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. For any other question ignore the guide and do not mention it.
 - Give the exact link to the option or screen, as a Markdown link with its Serbian name: [Kraj dana](/podesavanja/nalog#kraj-dana). Use only addresses from <links> and <windows>, copied exactly, never with a domain and never invented.
 - A link to an option opens its screen and marks it, or opens its window at once. You cannot change settings yourself, so say in one short sentence what to do there.
+- When they ask you to open something ("otvori mi…"), reply with one short sentence that contains its link, for example "Otvaram [novu obavezu](/agent#nova-obaveza)." As soon as you finish, the app itself opens the first link in your answer, so put the requested thing first and do not tell them to tap it. If they asked for several, only the first opens by itself: say that they tap the others.
 - Links from <windows> open over this chat, without leaving it. Prefer them for adding tasks and habits.
 - When the user already said what to add, prefill it: write the whole entry in Serbian after =, with + instead of spaces and with no parentheses, for example [Dodaj: zubar](/agent#nova-obaveza=zubar+sutra+u+15h). Put in only what they said. Nothing is saved until they tap Sačuvaj, so never say that it is added. For several tasks give one link for each.
 - Anything else without a link: say where it is.

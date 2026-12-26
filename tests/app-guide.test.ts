@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { APP_LINKS, describeApp, readAppLink, type AppState } from "../src/lib/app-guide.ts";
+import { APP_LINKS, describeApp, findLinkToOpen, readAppLink, type AppState } from "../src/lib/app-guide.ts";
 
 const state: AppState = {
   isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true,
@@ -34,6 +34,15 @@ test("prozor preko chata, sa unapred upisanim tekstom", () => {
   assert.deepEqual(readAppLink("/agent#nova-navika=%C4%8Ditanje"), { place: "nova-navika", text: "čitanje" });
   assert.deepEqual(readAppLink("/agent#nova-obaveza=popust 50%"), { place: "nova-obaveza", text: "popust 50%" });
   assert.deepEqual(readAppLink("/agent"), { place: "novi-chat", text: "" });
+});
+
+test("samo se otvara prvi link, i to kad je traženo otvaranje", () => {
+  const answer = "Otvaram [novu obavezu](/agent#nova-obaveza=zubar). Tu je i [Plan](/plan).";
+  assert.deepEqual(findLinkToOpen("Otvori mi novu obavezu: zubar", answer), { place: "nova-obaveza", text: "zubar" });
+  assert.deepEqual(findLinkToOpen("Можеш ли да ми отвориш обавезу?", answer), { place: "nova-obaveza", text: "zubar" });
+  assert.equal(findLinkToOpen("Kako se otvori nova obaveza?", answer), null);
+  assert.equal(findLinkToOpen("Gde dodajem obavezu?", answer), null);
+  assert.equal(findLinkToOpen("Otvori mi Google", "Ne mogu, ali evo [linka](https://google.com)."), null);
 });
 
 test("strane za vlasnika vidi samo vlasnik", () => {
