@@ -565,6 +565,25 @@ button.rowMain:active,
   background: var(--surface);
 }
 
+/* Crtica koja pokazuje da se prozor na telefonu spušta povlačenjem. */
+@media (max-width: 47.99rem) {
+  .sheetHeader {
+    padding-top: 1.125rem;
+  }
+
+  .sheetHeader::before {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    left: calc(50% - 0.3125rem); /* zaglavlje je desno šire od sadržaja */
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 0.125rem;
+    background: var(--border-strong);
+    transform: translateX(-50%);
+  }
+}
+
 .sheetHeader h2 {
   min-width: 0;
   overflow-wrap: anywhere;

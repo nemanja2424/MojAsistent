@@ -3,8 +3,9 @@
 import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef } from "react";
 import styles from "./ui.module.css";
+import { useSwipeDown } from "./useSwipeDown";
 
-/** Prozor koji na telefonu izlazi odozdo, a na računaru stoji na sredini. */
+/** Prozor koji na telefonu izlazi odozdo i zatvara se povlačenjem nadole, a na računaru stoji na sredini. */
 export function Sheet({
   title,
   isDirty,
@@ -12,7 +13,7 @@ export function Sheet({
   children,
 }: {
   title: string;
-  /** Kad ima nesačuvanih izmena, dodir pored prozora ga ne zatvara. */
+  /** Kad ima nesačuvanih izmena, prozor se zatvara samo dugmetom, a ne dodirom pored njega ni povlačenjem. */
   isDirty: boolean;
   onClose: () => void;
   children: React.ReactNode;
@@ -21,6 +22,7 @@ export function Sheet({
   const titleId = useId();
   /** Povlačenje klizača koje se završi pored prozora ne sme da ga zatvori. */
   const isPressedOutside = useRef(false);
+  useSwipeDown(ref, !isDirty);
 
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -46,7 +48,7 @@ export function Sheet({
       }}
     >
       <div className={styles.sheetBody}>
-        <header className={styles.sheetHeader}>
+        <header className={styles.sheetHeader} data-sheet-header>
           <h2 id={titleId}>{title}</h2>
           <button
             type="button"
