@@ -113,7 +113,7 @@ export async function POST(request: Request) {
   const planner = settings.seesPlanner
     ? await openPlanner(
         user, today, !started.isPrivate,
-        settings.changesPlanner ? { questionId: started.questionId, mode: question.mode, turns: started.turns, confirmsEdits: worker.provider === "nvidia" } : null,
+        settings.changesPlanner ? { questionId: started.questionId, mode: question.mode, turns: started.turns } : null,
       )
     : null;
 

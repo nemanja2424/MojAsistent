@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  asksForChange, changeFunctions, describeAdded, describeEdited, editTask, readChange, type Change, type ChangeContext, type ChangeTool, type TaskRow,
+  asksForChange, changeFunctions, countTasksText, describeAdded, describeBulk, describeEdited, editTask, needsConfirm, readChange, type Change, type ChangeContext, type ChangeTool, type TaskRow,
 } from "../src/lib/change-tools.ts";
 
 const TODAY = "2026-12-26"; // subota
@@ -9,7 +9,10 @@ const END = "05:00";
 const context: ChangeContext = {
   today: TODAY, dayEndsAt: END, defaultAreaId: null, newItemsPrivate: true, question: "",
   areas: [{ id: "7", name: "Posao", archived: false, isPrivate: false }],
-  labels: new Map([["T1", { kind: "task", id: "41", name: "Zubar" }], ["H1", { kind: "habit", id: "5", name: "Čitanje" }]]),
+  labels: new Map([
+    ["T1", { kind: "task", id: "41", name: "Zubar", ids: ["41"] }], ["T2", { kind: "task", id: "50", name: "Trening", ids: ["50", "51", "52"] }],
+    ["H1", { kind: "habit", id: "5", name: "Čitanje", ids: ["5"] }],
+  ]),
 };
 const change = <Tool extends ChangeTool>(tool: Tool, input: unknown, other: Partial<ChangeContext> = {}) => {
   const read = readChange(tool, input, { ...context, ...other });
@@ -65,7 +68,7 @@ test("pogrešan obrazac i nepoznata oznaka vraćaju grešku", () => {
 });
 
 test("pomeranje menja samo ono što je traženo", () => {
-  const row: TaskRow = { title: "Zubar", note: "Knjižica", area_id: 7, due_date: "2026-12-28", due_time: "10:00:00", end_time: "11:30:00" };
+  const row: TaskRow = { kind: "task", is_private: true, title: "Zubar", note: "Knjižica", area_id: 7, due_date: "2026-12-28", due_time: "10:00:00", end_time: "11:30:00" };
   const next = (set: Parameters<typeof editTask>[1], from = row) => {
     const edited = editTask(from, set, TODAY, END);
     assert.ok("next" in edited);
@@ -86,6 +89,47 @@ test("pomeranje menja samo ono što je traženo", () => {
 
 test("svaki alat ima samo svoja polja", () => {
   const tools = changeFunctions(["Posao"]);
-  assert.deepEqual(tools.map(({ name }) => name), ["add_task", "edit_task", "set_task_status", "check_habit"]);
-  assert.deepEqual(Object.keys((tools[3].parameters as { properties: object }).properties), ["habit", "status", "day"]);
+  assert.equal(tools.length, 10);
+  assert.deepEqual(Object.keys((tools.find(({ name }) => name === "check_habit")!.parameters as { properties: object }).properties), ["habit", "status", "day"]);
+});
+
+test("potvrdu traže samo trajno brisanje i više obaveza odjednom", () => {
+  assert.ok(needsConfirm(change("delete_task", { task: "T1" })));
+  assert.ok(needsConfirm(change("change_tasks", { tasks: ["T1", "T2"], action: "finish" })));
+  assert.ok(needsConfirm(change("manage_habit", { habit: "H1", habit_action: "delete" })));
+  for (const free of [
+    change("set_task_status", { task: "T1", status: "dropped" }), change("edit_task", { task: "T2", scope: "following", time: "19:00" }),
+    change("stop_repeat", { task: "T2" }), change("add_habit", { title: "Šetnja" }), change("manage_habit", { habit: "H1", habit_action: "archive" }),
+  ]) assert.ok(!needsConfirm(free), free.tool);
+});
+
+test("više obaveza odjednom, sa ostalim terminima ili bez njih", () => {
+  const input = { tasks: ["T1", "T2"], action: "move", day: "2026-12-28" };
+  assert.deepEqual(change("change_tasks", input).ids, ["41", "50"]);
+  const all = change("change_tasks", { ...input, all_dates: true });
+  assert.deepEqual(all.ids, ["41", "50", "51", "52"]);
+  assert.equal(describeBulk(all, ["Zubar", "Trening", "Trening"], 1, TODAY), "na pon, 28. dec: Zubar, Trening (bez 1 koje nisu tvoje)");
+  for (const wrong of [{ ...input, day: "" }, { ...input, day: "2026-12-20" }, { ...input, tasks: [] }, { ...input, tasks: ["T1", "T9"] }, { ...input, action: "" }, { tasks: ["T1"], action: "area", area: "Posao" }]) {
+    fails("change_tasks", wrong);
+  }
+  assert.deepEqual([1, 3, 5, 12, 21, 22].map(countTasksText), ["1 obaveza", "3 obaveze", "5 obaveza", "12 obaveza", "21 obaveza", "22 obaveze"]);
+});
+
+test("ovaj i naredni, ponavljanje i beleška", () => {
+  fails("edit_task", { task: "T2", scope: "following", day: "2026-12-29" });
+  fails("edit_task", { task: "T1", repeat: "days" });
+  assert.deepEqual(change("edit_task", { task: "T1", repeat: "weekly" }).repeat, { kind: "weekly", days: [], monthDay: null, endsOn: null });
+  assert.deepEqual(change("edit_task", { task: "T1", note: "remove" }).set, { note: "", replacesNote: true });
+  assert.deepEqual(change("edit_task", { task: "T1", visibility: "shared", kind: "decision" }).set, { kind: "decision", isPrivate: false });
+});
+
+test("navika: izmena menja samo ono što je popunjeno", () => {
+  assert.equal(change("add_habit", { title: "Šetnja" }).habit.schedule, "daily");
+  assert.equal(change("add_habit", { title: "Šetnja", schedule: "times_a_week", times: "3" }).habit.weeklyTarget, 3);
+  assert.deepEqual(change("edit_habit", { habit: "H1", schedule: "days", weekdays: ["mon", "fri"] }).set, { schedule: "weekdays", weekdays: [1, 5], weeklyTarget: null });
+  assert.deepEqual(change("edit_habit", { habit: "H1", title: "Knjiga" }).set, { name: "Knjiga" });
+  fails("add_habit", { title: "" });
+  fails("add_habit", { title: "A", schedule: "times_a_week" });
+  fails("edit_habit", { habit: "H1" });
+  fails("manage_habit", { habit: "H1" });
 });

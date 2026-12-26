@@ -195,6 +195,8 @@ export type FoundTask = Item & {
   finishedOn: Day | null;
   /** Još toliko termina iste stalne obaveze. */
   more: number;
+  /** Ova i ti ostali termini. */
+  ids: string[];
 };
 
 const withDay = (day: Day) => `${day} (${formatDay(day).split(",")[0]})`;

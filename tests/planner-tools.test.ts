@@ -57,7 +57,7 @@ test("ispod odgovora piše šta je gledano", () => {
 
 const task = (change: Partial<FoundTask>): FoundTask => ({
   id: "1", kind: "task", title: "Poslati ponudu", note: "", status: "open", areaId: null, areaName: null, dueDate: null, dueTime: null, endTime: null,
-  isPrivate: true, ownerId: "1", ownerName: "Ana", closedById: null, closedByName: null, series: null, occurrenceDate: null, day: null, finishedOn: null, more: 0, ...change,
+  isPrivate: true, ownerId: "1", ownerName: "Ana", closedById: null, closedByName: null, series: null, occurrenceDate: null, day: null, finishedOn: null, more: 0, ids: ["1"], ...change,
 });
 
 test("spisak kaže šta kasni i da nije ceo", () => {

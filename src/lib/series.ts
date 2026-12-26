@@ -1,8 +1,11 @@
 import "server-only";
 import { cache } from "react";
+import type { PoolClient } from "pg";
+import type { Day } from "./day";
 import { db } from "./db";
+import type { RepeatRule } from "./repeat";
 import type { User } from "./session";
-import type { Series } from "./types";
+import type { ItemInput, Series } from "./types";
 
 /** Koliko dana unapred postoje termini stalnih obaveza. */
 export const SERIES_DAYS = 92;
@@ -52,4 +55,79 @@ export async function getSeries(user: User): Promise<Series[]> {
     [user.id],
   );
   return rows;
+}
+
+// --- izmene, iste kad ih radi korisnik i kad ih radi Rajka ---
+
+type Client = Pick<PoolClient, "query">;
+
+/** Od otvorene sopstvene obaveze pravi stalnu, a ona ostaje kao prvi termin. Vraća id ponavljanja, ili null kad ne može. */
+export async function startRepeating(client: Client, userId: string, itemId: string, item: ItemInput, rule: RepeatRule, startsOn: Day, yesterday: Day): Promise<string | null> {
+  const { kind, title, note, isPrivate, areaId, dueDate, dueTime, endTime } = item;
+  const { freq, weekdays, monthDay, endsOn } = rule;
+  const { rows } = await client.query<{ id: string }>(
+    `WITH target AS (
+       SELECT id FROM items WHERE id = $2 AND owner_id = $1 AND status = 'open' AND series_id IS NULL FOR UPDATE
+     ), rule AS (
+       INSERT INTO series (owner_id, kind, title, note, is_private, area_id, "time", end_time,
+                           freq, weekdays, month_day, starts_on, ends_on, generated_until)
+       SELECT $1, $3, $4, $5, $6::boolean,
+              (SELECT a.id FROM areas a WHERE a.id = $7 AND (a.owner_id IS NULL OR a.owner_id = $1)),
+              $8::time, $9::time, $10, $11::int[], $12::int, $13::date, $14::date, greatest($13::date, $15::date)
+       FROM target
+       RETURNING id, area_id
+     )
+     UPDATE items i SET kind = $3, title = $4, note = $5, is_private = $6, area_id = rule.area_id,
+       due_date = $16, due_time = $8, end_time = $9, series_id = rule.id, occurrence_date = $13::date
+     FROM target, rule WHERE i.id = target.id
+     RETURNING i.series_id AS id`,
+    [
+      userId, itemId, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, startsOn, endsOn,
+      yesterday, dueDate,
+    ],
+  );
+  return rows[0]?.id ?? null;
+}
+
+/** Menja ovaj termin, pravilo i sve naredne otvorene termine. Datum se menja samo ovom terminu. Vraća broj promenjenih. */
+export async function changeFollowing(client: Client, userId: string, itemId: string, item: ItemInput): Promise<number> {
+  const { rowCount } = await client.query(
+    `WITH target AS (
+       SELECT i.id, i.series_id, i.occurrence_date, o.day_ends_at,
+              CASE WHEN s.owner_id = $1 THEN $9::boolean ELSE s.is_private END AS is_private,
+              CASE
+                WHEN $10::bigint IS NULL AND EXISTS (SELECT 1 FROM areas x WHERE x.id = i.area_id AND x.owner_id <> $1)
+                  THEN i.area_id
+                ELSE (SELECT a.id FROM areas a WHERE a.id = $10::bigint AND (a.owner_id IS NULL OR a.owner_id = $1))
+              END AS area_id
+       FROM items i JOIN series s ON s.id = i.series_id JOIN users o ON o.id = s.owner_id
+       WHERE i.id = $2 AND (i.owner_id = $1 OR NOT i.is_private) AND (s.owner_id = $1 OR NOT s.is_private)
+     ), rule AS (
+       UPDATE series s SET kind = $3, title = $4, note = $5, "time" = $7::time, end_time = $8::time,
+                           is_private = t.is_private, area_id = t.area_id
+       FROM target t WHERE s.id = t.series_id
+     )
+     UPDATE items i SET kind = $3, title = $4, note = $5, due_time = $7::time, end_time = $8::time,
+       is_private = t.is_private, area_id = t.area_id,
+       due_date = CASE
+         WHEN i.id = t.id THEN $6::date
+         -- Termin koji je ranije pomeren zadržava svoj datum.
+         WHEN i.due_date IS NULL
+              OR i.due_date = i.occurrence_date + CASE WHEN i.due_time < t.day_ends_at THEN 1 ELSE 0 END
+           THEN i.occurrence_date + CASE WHEN $7::time < t.day_ends_at THEN 1 ELSE 0 END
+         ELSE i.due_date
+       END
+     FROM target t
+     WHERE i.series_id = t.series_id AND (i.owner_id = $1 OR NOT i.is_private)
+       AND (i.id = t.id OR (i.occurrence_date > t.occurrence_date AND i.status = 'open'))`,
+    [userId, itemId, item.kind, item.title, item.note, item.dueDate, item.dueTime, item.endTime, item.isPrivate, item.areaId],
+  );
+  return rowCount ?? 0;
+}
+
+/** Prekida ponavljanje posle dana `lastDay` i briše otvorene termine posle njega. Završeni ostaju. */
+export async function endSeries(client: Client, id: string, lastDay: Day): Promise<void> {
+  await client.query("DELETE FROM items WHERE series_id = $1 AND occurrence_date > $2 AND status = 'open'", [id, lastDay]);
+  await client.query("DELETE FROM series WHERE id = $1 AND starts_on > $2", [id, lastDay]);
+  await client.query("UPDATE series SET ends_on = least(coalesce(ends_on, $2::date), $2::date) WHERE id = $1", [id, lastDay]);
 }

@@ -48,6 +48,9 @@ type Props = {
   error: string;
 };
 
+/** Dugme koje samo nešto uključi ne uzima fokus polju za pisanje, pa tastatura na telefonu ostaje otvorena. */
+const keepKeyboard = { onMouseDown: (event: React.MouseEvent) => event.preventDefault() };
+
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
   const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
@@ -175,6 +178,7 @@ export function Composer(props: Props) {
               aria-pressed={think}
               aria-label="Razmisli duže"
               title="Razmisli duže: sporije, ali tačnije kod računanja, koda i težih pitanja"
+              {...keepKeyboard}
               onClick={() => onThink(!think)}
             >
               <Brain size={20} aria-hidden="true" />
@@ -205,6 +209,7 @@ export function Composer(props: Props) {
             aria-pressed={visuals}
             aria-label="Grafikoni i dijagrami"
             title={visuals ? "Rajka može da crta grafikone i dijagrame" : "Uključi grafikone i dijagrame"}
+            {...keepKeyboard}
             onClick={() => onVisuals(!visuals)}
           >
             <ChartColumn size={20} aria-hidden="true" />
@@ -213,6 +218,7 @@ export function Composer(props: Props) {
             type="button"
             className={`${styles.tool} ${styles.holdable}`}
             {...globe}
+            {...(model.provider !== "nvidia" && keepKeyboard)}
             {...(model.provider === "nvidia"
               ? { "aria-haspopup": "dialog", "aria-label": `Internet: ${findWebChoice(web).name}`, title: `Internet: ${findWebChoice(web).name}` }
               : {
@@ -230,6 +236,7 @@ export function Composer(props: Props) {
             aria-pressed={guide}
             aria-label="Upravljanje aplikacijom"
             title={guide ? "Rajka zna kako radi aplikacija i otvara ono što tražiš" : "Uključi upravljanje aplikacijom"}
+            {...keepKeyboard}
             onClick={() => onGuide(!guide)}
           >
             <AppWindow size={20} aria-hidden="true" />

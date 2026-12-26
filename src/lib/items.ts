@@ -193,7 +193,7 @@ export async function findTasks(
          AND ($10::date IS NULL OR CASE $8::text WHEN 'finished' THEN t.finished ELSE t.planned END <= $10)
      ), numbered AS (
        SELECT found.*, row_number() OVER (PARTITION BY key ORDER BY day, id) AS place,
-              (count(*) OVER (PARTITION BY key) - 1)::int AS more, (count(*) OVER ())::int AS total
+              (count(*) OVER (PARTITION BY key) - 1)::int AS more, array_agg(id::text) OVER (PARTITION BY key) AS ids, (count(*) OVER ())::int AS total
        FROM found
      )
      SELECT * FROM numbered WHERE place = 1

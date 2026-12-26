@@ -37,7 +37,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#pamcenje", about: "Sama pamti o meni: memory on or off" },
   { href: "/podesavanja/rajka#zapamceno", about: "Rajka je zapamtila: list of remembered things, edit or delete" },
   { href: "/podesavanja/rajka#vidi-obaveze", about: "Vidi obaveze i navike: whether Rajka may look at tasks and habits" },
-  { href: "/podesavanja/rajka#menja-obaveze", about: "Sme da menja obaveze i navike: whether Rajka may add, move, edit and finish tasks and check off habits when asked" },
+  { href: "/podesavanja/rajka#menja-obaveze", about: "Sme da menja obaveze i navike: whether Rajka may add, change, finish, drop and delete tasks and habits when asked" },
   { href: "/podesavanja/rajka#novi-model", about: "Model for new chats" },
   { href: "/podesavanja/rajka#novi-razmisljanje", about: "Razmišljanje for new chats" },
   { href: "/podesavanja/rajka#novi-internet", about: "Internet for new chats" },
@@ -136,7 +136,7 @@ Chat with Rajka
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
 - Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
-- Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she adds, moves, edits and finishes tasks and checks off habits when the user asks. Every change is written under her answer with "Poništi"; some wait for "Potvrdi". She cannot delete or drop tasks, or add and change habits and repetitions. Tapping an underlined task name in her answer opens it.
+- Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she does with tasks and habits everything the user can: adds, edits, moves, finishes, drops, deletes, makes them repeat or stops that, changes the following dates, checks off, archives and restores habits. Every change is written under her answer with "Poništi". Only permanent deletion and changes of several tasks at once first wait for a tap ("Obriši zauvek" or "Potvrdi"). She cannot change areas, accounts or settings. Tapping an underlined task name in her answer opens it.
 
 Other
 - The speaker icon on Danas reads the day aloud.

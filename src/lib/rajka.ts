@@ -314,7 +314,7 @@ const lastQuestions = (turns: Turn[]) => turns.filter(({ role }) => role === "us
 
 const PLAN_TIMEOUT = 15_000;
 /** Obrazac za izmenu je duži, pa mu treba više. */
-const CHANGE_TIMEOUT = 30_000;
+const CHANGE_TIMEOUT = 45_000;
 /** Za dopunska pitanja, kao „a u Nišu?“, dovoljan je kraj razgovora. */
 const PLAN_TURNS = 9;
 
@@ -356,7 +356,7 @@ async function* askNvidia(describe: Describe, turns: Turn[], options: AnswerOpti
           planner,
           lastQuestions(turns),
           (rules, request, schema) =>
-            askData(rules, request, { schema, think: false, maxTokens: planner.changes ? 2500 : 800, signal: AbortSignal.any([signal, AbortSignal.timeout(planner.changes ? CHANGE_TIMEOUT : PLAN_TIMEOUT)]), log }, turns.slice(-PLAN_TURNS)),
+            askData(rules, request, { schema, think: false, maxTokens: planner.changes ? 4000 : 800, signal: AbortSignal.any([signal, AbortSignal.timeout(planner.changes ? CHANGE_TIMEOUT : PLAN_TIMEOUT)]), log }, turns.slice(-PLAN_TURNS)),
           log,
           signal,
         )
@@ -488,10 +488,7 @@ async function* talkToGpt(system: string, turns: Turn[], { chatId, model, effort
     let needsGap = length > 0;
     // Uz pretragu najniži nivo razmišljanja ne radi.
     for await (const part of streamGpt(model, { ...request, input }, web !== "off" && effort === "minimal" ? "low" : effort, signal, log, (item) => items.push(item))) {
-      if (part.type === "searching") {
-        hasSearched = true;
-        if (planner?.changes) planner.changes.hasOutsideText = true;
-      }
+      if (part.type === "searching") hasSearched = true;
       // Pročitane strane i obaveze ulaze u potrošnju, ali ne ostaju u razgovoru, pa ne pune kontekst.
       if (part.type === "usage" && (hasSearched || round > 0)) {
         yield { type: "usage", tokens: Math.min(part.tokens, estimateContext(system, messages) + estimateTokens(length)) };
