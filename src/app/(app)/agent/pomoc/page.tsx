@@ -1,5 +1,5 @@
 import {
-  AppWindow, Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
+  AppWindow, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle,
   Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -90,6 +90,7 @@ const AGENT: Row[] = [
 const PREFERENCES: Row[] = [
   ["Gde su", "Tri tačke u listi chatova, pa „Podešavanja“. Ti i drugi nalog imate svako svoja."],
   ["Vidi obaveze i navike", "Kad uključiš, pitaj na primer „Šta mi kasni?“ ili „Koju naviku zapostavljam?“. Ispod odgovora piše šta je pogledala. U zajedničkom chatu vidi samo zajedničke obaveze, bez navika. U inkognito chatu radi isto kao u privatnom."],
+  ["Sme da menja obaveze i navike", "Kad uključiš, Rajka dodaje, pomera, menja i završava obaveze i štiklira navike kad joj to kažeš. Radi u privatnom i inkognito chatu."],
   ["Šta zna o meni", "Nekoliko rečenica koje Rajka ima u svakom chatu, da ih ne ponavljaš. Idu uz svako pitanje, pa ne upisuj ništa poverljivo."],
   ["Rajka pamti", "Kad u privatnom chatu pomeneš nešto trajno, npr. čime se baviš, sama to zapamti i napiše ispod odgovora, sa dugmetom „Poništi“. Ceo spisak je u podešavanjima. Kaži „zapamti da…“ ili „zaboravi da…“ kad želiš da budeš siguran."],
   ["Šta ne pamti", "Lozinke i brojeve kartica nikad, a zdravlje i novac samo kad kažeš „zapamti“. U inkognito i zajedničkom chatu ne pamti ništa."],
@@ -99,6 +100,17 @@ const PREFERENCES: Row[] = [
   ["Rajka istražuje", "Najviše kredita po istraživanju i da li prvo pokazuje plan."],
 ];
 
+const CHANGES: Row[] = [
+  ["Dodaj", "„Dodaj zubara sutra u 15h“, „Upiši odluku: naziv firme“ ili „Dodaj trening svakog utorka u 18h“. Može i više obaveza u jednoj poruci, do 10."],
+  ["Završi", "„Ponuda za Marka je gotova“, ili „Vrati ponudu u plan“ ako je to bila greška. Radi i za prethodnih 7 dana: „Ponuda je završena juče“."],
+  ["Navike", "„Štikliraj čitanje“ ili „Štikliraj trening za juče“."],
+  ["Pomeri i izmeni", "„Pomeri zubara na petak u 10h“, „Stavi ponudu u oblast Posao“ ili „Dopiši u belešku: poneti ugovor“. Kod stalne obaveze menja samo taj termin."],
+  ["Poništi", "Ispod odgovora piše šta je promenjeno. Dodirni „Poništi“ i sve je kao pre, osim ako je ta obaveza u međuvremenu menjana."],
+  ["Potvrdi", "Uz Nemotron i Qwen pomeranje i izmena čekaju da dodirneš „Potvrdi“. Uz sve modele čeka i ono što nije izričito traženo, i sve kad uz poruku ide fajl ili je Rajka tražila na internetu."],
+  ["Kad nije sigurna", "Ako dve obaveze liče, pita koju. Na „Trebalo bi da…“ ništa ne menja, samo ti ponudi."],
+  ["Šta ne može", "Ne briše i ne otkazuje obaveze, i ne dodaje i ne menja navike ni ponavljanje. U zajedničkom chatu ništa ne menja."],
+];
+
 const CONTROL: Row[] = [
   ["Uključivanje", "Dodirni ikonicu prozora uz polje za pisanje. Svaki chat to pamti za sebe."],
   ["Otvori mi…", "Na primer „Otvori mi promenu lozinke“ ili „Otvori mi kalendar za januar“. Otvara se samo, čim Rajka završi odgovor. Ako tražiš više stvari, otvori se prva, a ostale dodirneš."],
@@ -106,7 +118,7 @@ const CONTROL: Row[] = [
   ["Gde i kako", "Na „Gde menjam kraj dana?“ dobijaš objašnjenje i link. Kad ga dodirneš, opcija se otvori ili kratko označi zlatnim okvirom."],
   ["Preko chata", "Nova obaveza, nova navika, plan nedelje, lista i podešavanja chata, model, razmišljanje i internet otvaraju se bez odlaska iz razgovora."],
   ["Kad se ne otvori samo", "Ako si zaustavio odgovor, već nešto otvorio ili počeo novu poruku, ostaje link koji možeš da dodirneš."],
-  ["Šta ne može", "Ne dodaje, ne menja i ne završava obaveze i navike sama. Ni podešavanja naloga ne menja, samo ti ih otvori."],
+  ["Šta ne može", "Podešavanja ne menja, samo ti ih otvori. Za izmenu obaveza nije potrebna ova ikonica, nego „Sme da menja obaveze i navike“ u podešavanjima."],
 ];
 
 const VISUALS: Row[] = [
@@ -131,7 +143,7 @@ const GESTURES: Row[] = [
 ];
 
 const PRIVACY: Row[] = [
-  ["Tvoje obaveze", "Vidi ih samo ako to uključiš u podešavanjima. Tada ono što pogleda ide NVIDIA-i, a uz GPT modele i OpenAI-ju. Ne može da ih menja, a upisuje samo predlog koji potvrdiš."],
+  ["Tvoje obaveze", "Vidi ih samo ako to uključiš u podešavanjima. Tada ono što pogleda ide NVIDIA-i, a uz GPT modele i OpenAI-ju. Menja ih samo ako uključiš i to, i samo kad tražiš."],
   ["Ume da pogreši", "Važne brojeve, zdravlje, pravo i novac uvek proveri."],
   ["Nemotron i Qwen", "Razgovor i fajlovi idu NVIDIA-i, koja sme da ih koristi za svoje modele. Ne šalji lozinke ni poverljive podatke."],
   ["GPT modeli", "Razgovor i fajlovi idu OpenAI-ju, preko povezane ChatGPT pretplate."],
@@ -200,6 +212,10 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={ListChecks} title="Rajka istražuje" value="Veći posao u više koraka">
           <Rows rows={AGENT} />
           <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
+        </SettingsSection>
+        <SettingsSection Icon={CalendarPlus} title="Izmena obaveza i navika" value="Dodaje, pomera, završava i štiklira">
+          <Rows rows={CHANGES} />
+          <p className={help.note}>Prvo uključi „Sme da menja obaveze i navike“ u podešavanjima Rajke.</p>
         </SettingsSection>
         <SettingsSection Icon={AppWindow} title="Upravljanje aplikacijom" value="Otvara prozore i opcije umesto tebe">
           <Rows rows={CONTROL} />

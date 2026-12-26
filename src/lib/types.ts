@@ -1,6 +1,7 @@
 import type { Day, Time } from "./day";
 import type { RepeatRule } from "./repeat";
 import type { AnswerInfo } from "./answer-info";
+import type { ChangeNote } from "./change-tools";
 import type { MemoryChange } from "./memory-rules";
 import type { ShownRef } from "./planner-refs";
 import type { Source } from "./sources";
@@ -121,6 +122,8 @@ export type ChatMessage = {
   refs: ShownRef[];
   /** Šta je Rajka posle ovog odgovora zapamtila o ovom nalogu. */
   memory: MemoryChange[];
+  /** Šta je Rajka promenila u obavezama i navikama. Stoji uz odgovor, a uz pitanje samo kad odgovora nema. */
+  changes: ChangeNote[];
   createdAt: Date;
 };
 

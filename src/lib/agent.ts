@@ -33,6 +33,9 @@ import { isDay } from "./validation";
 /** Kad je true, korisnik pregleda spisak pre ulaska u stavke. Kad je false, ulazi se u sve što se uklapa. */
 const CONFIRM_LIST = false;
 
+/** Zašto uz rezultat istraživanja nema izmena u planu. */
+const FROM_RESULTS = "this answer only presents the research; tasks from it are offered separately, below the answer, when the user asked for them";
+
 const AGENT_TIMEOUT = 120 * 60_000;
 /** Najviše odluka u jednom nastavku: više kredita traži i više koraka. */
 const maxSteps = (credits: number) => 25 + Math.floor(credits / 20);
@@ -595,7 +598,7 @@ class Agent {
     }
     for (const model of settings.model.id === MAIN_MODEL.id ? [MAIN_MODEL] : [settings.model, MAIN_MODEL]) {
       try {
-        for await (const part of streamAnswer({ ...settings, model, chatId, turns, summary, today, log, findings }, this.signal)) {
+        for await (const part of streamAnswer({ ...settings, planner: settings.planner && { ...settings.planner, changes: null, whyNoChanges: FROM_RESULTS }, model, chatId, turns, summary, today, log, findings }, this.signal)) {
           if (part.type === "text") length += part.text.length;
           if (part.type === "usage") tokens = part.tokens;
           else yield part.type === "text" ? { ...part, text: toLatin(part.text) } : part;

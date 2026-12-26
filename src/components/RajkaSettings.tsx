@@ -101,14 +101,21 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
       <SettingsGroup
         id="planner-title"
         title="Moje obaveze"
-        note="Samo gleda, ništa ne menja. Ono što pogleda ide NVIDIA-i, koja sme da ga koristi za svoje modele, a uz GPT modele i OpenAI-ju."
+        note="Ono što pogleda ide NVIDIA-i, koja sme da ga koristi za svoje modele, a uz GPT modele i OpenAI-ju. Menja samo ono što tražiš, u privatnim chatovima, i sve može da se poništi."
       >
         <SettingsSwitch
           id="vidi-obaveze"
           title="Vidi obaveze i navike"
           value={settings.seesPlanner ? "Pogleda ih kad joj zatrebaju za odgovor" : "Isključeno"}
           isOn={settings.seesPlanner}
-          onChange={(seesPlanner) => save({ seesPlanner })}
+          onChange={(seesPlanner) => save(seesPlanner ? { seesPlanner } : { seesPlanner, changesPlanner: false })}
+        />
+        <SettingsSwitch
+          id="menja-obaveze"
+          title="Sme da menja obaveze i navike"
+          value={settings.seesPlanner && settings.changesPlanner ? "Dodaje, pomera, završava i štiklira kad joj kažeš" : "Isključeno"}
+          isOn={settings.seesPlanner && settings.changesPlanner}
+          onChange={(changesPlanner) => save(changesPlanner ? { seesPlanner: true, changesPlanner } : { changesPlanner })}
         />
       </SettingsGroup>
 

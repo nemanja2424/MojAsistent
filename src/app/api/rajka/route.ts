@@ -110,7 +110,12 @@ export async function POST(request: Request) {
   // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi.
   if (question.mode !== "send" && web !== "agent") await deleteTask(started.questionId);
 
-  const planner = settings.seesPlanner ? await openPlanner(user, today, !started.isPrivate) : null;
+  const planner = settings.seesPlanner
+    ? await openPlanner(
+        user, today, !started.isPrivate,
+        settings.changesPlanner ? { questionId: started.questionId, mode: question.mode, turns: started.turns, confirmsEdits: worker.provider === "nvidia" } : null,
+      )
+    : null;
 
   // Zajednički chat čitaju i drugi, a inkognito ne ostavlja trag.
   const canRemember = settings.remembers && started.isPrivate && !started.isIncognito;
@@ -179,7 +184,7 @@ async function answer(
           ? runAgent({ ...talk, questionId, settings: options, ...task }, onTask, controller.signal)
           : streamAnswer({ ...talk, ...options }, controller.signal);
       for await (const part of parts) {
-        if (part.type === "thinking" || part.type === "searching" || part.type === "looking") send({ type: part.type });
+        if (part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "changing") send({ type: part.type });
         else if (part.type === "sources") sources = toSources([...sources, ...part.sources], agent.task ? AGENT_SOURCES : undefined);
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;

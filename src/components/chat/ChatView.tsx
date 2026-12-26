@@ -30,6 +30,7 @@ import { Composer } from "./Composer";
 import { ContextButton, ContextSheet } from "./ContextSheet";
 import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
+import { ChangeNotes } from "./ChangeNotes";
 import { MemoryNotes } from "./MemoryNote";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
 import { OpenHere, pageHref } from "./OpenHere";
@@ -66,7 +67,7 @@ type Live = {
   replacedId: string | null;
   text: string;
   /** Šta radi dok ne piše. */
-  status: "thinking" | "searching" | "looking" | null;
+  status: "thinking" | "searching" | "looking" | "changing" | null;
   /** Šta piše dok koristi internet. */
   searching: string;
   /** Šta piše dok se čeka prva reč. */
@@ -321,7 +322,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             const isStillHere = !new URLSearchParams(window.location.search).has("chat");
             if (!isStillHere && chatId === null && isNewIncognito) incognito.discard();
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
-          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking") update({ status: event.type });
+          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "changing") update({ status: event.type });
           else if (event.type === "task") update({ task: event.task, status: null });
           else if (event.type === "paused") {
             isFinished = true;
@@ -517,6 +518,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           {shown.map((message) => (
             <Fragment key={message.id}>
               {message.role === "user" ? (
+                <>
                 <Question question={toQuestion(message)} showAuthor={showAuthors} userId={user.id}>
                   {message.content && <CopyButton label="Kopiraj poruku" getText={() => message.content} />}
                   {!isBusy && !isEditing && message.id === lastQuestion?.id && message.authorId === user.id && (
@@ -535,10 +537,14 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                     </button>
                   )}
                 </Question>
+                {/* Odgovora nema, a izmena je ipak upisana. */}
+                <ChangeNotes changes={message.changes} />
+                </>
               ) : (
                 <article className={styles.answer} aria-label="Rajka">
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
+                  <ChangeNotes changes={message.changes} />
                   <Looked message={message} />
                   <MemoryNotes changes={message.memory} />
                   <div className={styles.actions}>
@@ -599,10 +605,10 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               {active.task && <AgentCard task={active.task} isRunning onAction={null} cap={taskCap} />}
               <article className={styles.answer} aria-label="Rajka" aria-busy="true" hidden={active.task !== null && !active.text}>
                 {active.text && <Answer text={active.text} isLive />}
-                {(!active.text || active.status === "searching" || active.status === "looking") && (
+                {(!active.text || active.status === "searching" || active.status === "looking" || active.status === "changing") && (
                   <Writing
                     label={
-                      active.status === "searching" ? active.searching : active.status === "looking" ? "Gledam obaveze…" : active.status ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
+                      active.status === "searching" ? active.searching : active.status === "looking" ? "Gledam obaveze…" : active.status === "changing" ? "Upisujem izmenu…" : active.status ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
                     }
                   />
                 )}

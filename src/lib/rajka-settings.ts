@@ -32,6 +32,8 @@ export type RajkaSettings = ModelChoice &
     showPlan: boolean;
     /** Da li sme da pogleda obaveze i navike. */
     seesPlanner: boolean;
+    /** Da li sme i da ih menja. Važi samo uz `seesPlanner`. */
+    changesPlanner: boolean;
     /** Da li sama pamti trajne stvari o korisniku i koristi zapamćeno. */
     remembers: boolean;
   };
@@ -46,7 +48,7 @@ export const MAX_RULES = 1000;
 
 export const DEFAULT_SETTINGS: RajkaSettings = {
   model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false, guide: false,
-  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false, remembers: true,
+  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false, changesPlanner: false, remembers: true,
 };
 
 const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined);
@@ -69,6 +71,7 @@ const READERS: { [Key in keyof RajkaSettings]: (value: unknown) => RajkaSettings
   taskCredits: oneOf(AGENT_CAPS),
   showPlan: flag,
   seesPlanner: flag,
+  changesPlanner: flag,
   remembers: flag,
 };
 

@@ -20,6 +20,8 @@ export type PlannerCall = {
   found: number | null;
   problem: string;
   ms: number;
+  /** Samo za izmenu: šta je aplikacija uradila. */
+  result?: string;
 };
 export type PlannerLog = {
   isShared: boolean;
@@ -91,7 +93,7 @@ export function summarizeLog({ calls, credits, keys, lookups, planner }: AnswerL
     credits,
     keys: [...new Set(keys)],
     lookups: [...new Set(lookups.map((lookup) => lookup.trim().slice(0, 300)).filter(Boolean))].slice(0, MAX_LOOKUPS),
-    looks: [...new Set(planner?.calls.map(({ name }) => name).filter(Boolean))],
+    looks: [...new Set(planner?.calls.filter(({ result }) => result === undefined).map(({ name }) => name).filter(Boolean))],
     planner,
   };
 }

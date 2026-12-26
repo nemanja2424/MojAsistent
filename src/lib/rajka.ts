@@ -6,7 +6,8 @@ import { findEffort, FIRST_WORD_SECONDS, GPT_SUMMARIZER, MAIN_MODEL, type ChatMo
 import { cleanTitle, detectLanguage, type Language } from "./chat-text";
 import { askChatGpt, getChatGptModels, toChatGptError } from "./chatgpt";
 import { formatDay, type Day } from "./day";
-import { look, lookUp, MAX_ROUNDS, plannerFunctions, plannerRules, startLog, type Planner } from "./planner";
+import { isChangeTool } from "./change-tools";
+import { change, look, lookUp, MAX_ROUNDS, plannerFunctions, plannerRules, startLog, timeNote, type Planner } from "./planner";
 import { BusyError, RajkaError, ToolsError } from "./rajka-error";
 import { describePersonal, LENGTH_RULES, type Personal } from "./rajka-settings";
 import { citePages } from "./search-text";
@@ -211,6 +212,7 @@ export type AnswerPart =
   | { type: "thinking" }
   | { type: "searching" }
   | { type: "looking" }
+  | { type: "changing" }
   | { type: "text"; text: string }
   | { type: "cut" }
   | { type: "sources"; sources: Source[] }
@@ -311,6 +313,8 @@ function addNote(turns: Turn[], note: string): Turn[] {
 const lastQuestions = (turns: Turn[]) => turns.filter(({ role }) => role === "user").slice(-3).map(({ content }) => content).join("\n");
 
 const PLAN_TIMEOUT = 15_000;
+/** Obrazac za izmenu je duži, pa mu treba više. */
+const CHANGE_TIMEOUT = 30_000;
 /** Za dopunska pitanja, kao „a u Nišu?“, dovoljan je kraj razgovora. */
 const PLAN_TURNS = 9;
 
@@ -352,7 +356,7 @@ async function* askNvidia(describe: Describe, turns: Turn[], options: AnswerOpti
           planner,
           lastQuestions(turns),
           (rules, request, schema) =>
-            askData(rules, request, { schema, think: false, maxTokens: 800, signal: AbortSignal.any([signal, AbortSignal.timeout(PLAN_TIMEOUT)]), log }, turns.slice(-PLAN_TURNS)),
+            askData(rules, request, { schema, think: false, maxTokens: planner.changes ? 2500 : 800, signal: AbortSignal.any([signal, AbortSignal.timeout(planner.changes ? CHANGE_TIMEOUT : PLAN_TIMEOUT)]), log }, turns.slice(-PLAN_TURNS)),
           log,
           signal,
         )
@@ -430,7 +434,8 @@ async function* askGpt(describe: Describe, turns: Turn[], options: AnswerOptions
   if (planner && !refusesTools.has(model.id)) {
     let hasStarted = false;
     try {
-      for await (const part of talkToGpt(describe(true), turns, options, planner)) {
+      const time = timeNote(planner);
+      for await (const part of talkToGpt(describe(true), time ? addNote(turns, time) : turns, options, planner)) {
         hasStarted = true;
         yield part;
       }
@@ -452,7 +457,7 @@ async function* askGpt(describe: Describe, turns: Turn[], options: AnswerOptions
 }
 
 type OutputItem = { type: string; name?: string; call_id?: string; arguments?: string };
-const NO_MORE_LOOKUPS = "No more lookups for this answer. Answer from what you have and say what is missing.";
+const NO_MORE_CALLS = "Error: this call was not made, there are no more calls for this answer. Answer from what you have and say what is missing or not done.";
 
 const readArguments = (input: string | undefined): unknown => {
   try {
@@ -483,7 +488,10 @@ async function* talkToGpt(system: string, turns: Turn[], { chatId, model, effort
     let needsGap = length > 0;
     // Uz pretragu najniži nivo razmišljanja ne radi.
     for await (const part of streamGpt(model, { ...request, input }, web !== "off" && effort === "minimal" ? "low" : effort, signal, log, (item) => items.push(item))) {
-      if (part.type === "searching") hasSearched = true;
+      if (part.type === "searching") {
+        hasSearched = true;
+        if (planner?.changes) planner.changes.hasOutsideText = true;
+      }
       // Pročitane strane i obaveze ulaze u potrošnju, ali ne ostaju u razgovoru, pa ne pune kontekst.
       if (part.type === "usage" && (hasSearched || round > 0)) {
         yield { type: "usage", tokens: Math.min(part.tokens, estimateContext(system, messages) + estimateTokens(length)) };
@@ -495,13 +503,21 @@ async function* talkToGpt(system: string, turns: Turn[], { chatId, model, effort
     }
     const calls = items.filter(({ type }) => type === "function_call");
     if (!planner || !plannerLog || calls.length === 0 || round > MAX_ROUNDS) return;
-    yield { type: "looking" };
-    const outputs = await Promise.all(
-      calls.map(async ({ name, call_id, arguments: filled }) => ({
-        type: "function_call_output", call_id,
-        output: round < MAX_ROUNDS ? (await look(planner, name, readArguments(filled), { log: plannerLog, round: round + 1, question: null })).text : NO_MORE_LOOKUPS,
-      })),
-    );
+    const outputs: object[] = [];
+    // Jedan za drugim, jer izmene moraju redom. Posle „Zaustavi“ se ništa više ne menja.
+    for (const { name, call_id, arguments: filled } of calls) {
+      signal.throwIfAborted();
+      const step = { log: plannerLog, round: round + 1 };
+      let output = NO_MORE_CALLS;
+      if (round < MAX_ROUNDS && isChangeTool(name)) {
+        yield { type: "changing" };
+        output = await change(planner, name, readArguments(filled), { ...step, question: lastQuestions(turns) });
+      } else if (round < MAX_ROUNDS) {
+        yield { type: "looking" };
+        output = (await look(planner, name, readArguments(filled), { ...step, question: null })).text;
+      }
+      outputs.push({ type: "function_call_output", call_id, output });
+    }
     input.push(...items, ...outputs);
     yield { type: "thinking" };
   }
@@ -585,7 +601,7 @@ export async function* streamAnswer(
     const ask = model.provider === "chatgpt" ? askGpt : askNvidia;
     for await (const part of ask((isDirect) => instructions(turns, summary, today, settings, isDirect), turns, { chatId, today, log, ...settings, signal })) {
       // Servis se javi i pre prve reči, praznim delom. Odgovor počinje tek razmišljanjem, pretragom ili tekstom.
-      hasStarted ||= part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "text";
+      hasStarted ||= part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "changing" || part.type === "text";
       if (hasStarted) {
         clearTimeout(timer);
         timer = setTimeout(() => silence.abort(), model.provider === "chatgpt" ? CHATGPT_SILENCE_TIMEOUT : SILENCE_TIMEOUT);

@@ -1,4 +1,4 @@
-import { isValidDay } from "./day";
+import { isValidDay } from "./day.ts";
 import type { RepeatRule } from "./repeat";
 import type { HabitInput, ItemInput } from "./types";
 

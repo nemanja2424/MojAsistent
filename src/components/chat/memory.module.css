@@ -1,4 +1,4 @@
-/* Šta je Rajka zapamtila posle odgovora. */
+/* Redovi ispod odgovora: šta je Rajka zapamtila i šta je promenila u obavezama. */
 
 .notes {
   margin-top: 0.25rem;
@@ -33,7 +33,7 @@
   text-decoration: line-through;
 }
 
-.notes button {
+.notes li > button {
   flex: none;
   min-height: 2.75rem;
   margin-left: auto;
@@ -46,11 +46,39 @@
   cursor: pointer;
 }
 
-.notes button:active {
+.notes li > button:active {
   opacity: 0.7;
 }
 
-.notes button:disabled {
+.notes li > button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* Čeka potvrdu: dugmad su u svom redu, da i dug naziv stane. */
+.notes li[data-waiting] {
+  flex-wrap: wrap;
+  margin-block: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.notes li[data-waiting] > span {
+  flex: 1;
+}
+
+.notes li > div {
+  display: flex;
+  flex: 1 0 100%;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.notes button[data-main] {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
 }

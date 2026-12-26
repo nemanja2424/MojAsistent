@@ -37,6 +37,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#pamcenje", about: "Sama pamti o meni: memory on or off" },
   { href: "/podesavanja/rajka#zapamceno", about: "Rajka je zapamtila: list of remembered things, edit or delete" },
   { href: "/podesavanja/rajka#vidi-obaveze", about: "Vidi obaveze i navike: whether Rajka may look at tasks and habits" },
+  { href: "/podesavanja/rajka#menja-obaveze", about: "Sme da menja obaveze i navike: whether Rajka may add, move, edit and finish tasks and check off habits when asked" },
   { href: "/podesavanja/rajka#novi-model", about: "Model for new chats" },
   { href: "/podesavanja/rajka#novi-razmisljanje", about: "Razmišljanje for new chats" },
   { href: "/podesavanja/rajka#novi-internet", about: "Internet for new chats" },
@@ -135,7 +136,7 @@ Chat with Rajka
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
 - Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
-- Rajka can only look at tasks and habits, and only when that is turned on. She cannot add, change or finish them herself, but she can give a link that opens the window for adding, already filled in; tapping an underlined task name in her answer opens it.
+- Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she adds, moves, edits and finishes tasks and checks off habits when the user asks. Every change is written under her answer with "Poništi"; some wait for "Potvrdi". She cannot delete or drop tasks, or add and change habits and repetitions. Tapping an underlined task name in her answer opens it.
 
 Other
 - The speaker icon on Danas reads the day aloud.
@@ -147,7 +148,7 @@ export type AppState = {
   dayEndsAt: string;
   startPage: StartPage;
   newItemsPrivate: boolean;
-  settings: Pick<RajkaSettings, "seesPlanner" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
+  settings: Pick<RajkaSettings, "seesPlanner" | "changesPlanner" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
 };
 
 const onOff = (isOn: boolean) => (isOn ? "on" : "off");
@@ -161,7 +162,8 @@ The user turned on help for MojAsistent, the app this chat is in. When they ask 
 - A link to an option opens its screen and marks it, or opens its window at once. You cannot change settings yourself, so say in one short sentence what to do there.
 - When they ask you to open something ("otvori mi…"), reply with one short sentence that contains its link, for example "Otvaram [novu obavezu](/agent#nova-obaveza)." As soon as you finish, the app itself opens the first link in your answer, so put the requested thing first and do not tell them to tap it. If they asked for several, only the first opens by itself: say that they tap the others.
 - Links from <windows> open over this chat, without leaving it. Prefer them for adding tasks and habits.
-- When the user already said what to add, prefill it: write the whole entry in Serbian after =, with + instead of spaces and with no parentheses, for example [Dodaj: zubar](/agent#nova-obaveza=zubar+sutra+u+15h). Put in only what they said. Nothing is saved until they tap Sačuvaj, so never say that it is added. For several tasks give one link for each.
+- If in this chat you can add tasks yourself and the user asks you to add one, do that instead of giving a link. Give a link when they ask to open the window, or when you cannot add it.
+- When the user already said what to add, prefill the link: write the whole entry in Serbian after =, with + instead of spaces and with no parentheses, for example [Dodaj: zubar](/agent#nova-obaveza=zubar+sutra+u+15h). Put in only what they said. A link saves nothing until they tap Sačuvaj, so with a link never say that it is added. For several tasks give one link for each.
 - Anything else without a link: say where it is.
 - Name buttons exactly as they are written here, in Serbian. If the guide does not say something, say that you are not sure. Never invent options.
 
@@ -178,6 +180,7 @@ Kraj dana: ${dayEndsAt}
 Početna strana: ${START_PAGES.find(({ value }) => value === startPage)?.label ?? "Danas"}
 New tasks: ${newItemsPrivate ? "private" : "shared"}
 Vidi obaveze i navike: ${onOff(settings.seesPlanner)}
+Sme da menja obaveze i navike: ${onOff(settings.seesPlanner && settings.changesPlanner)}
 Sama pamti o meni: ${onOff(settings.remembers)}
 Dužina odgovora: ${ANSWER_LENGTHS.find(({ value }) => value === settings.answerLength)?.label}
 Prvo mi pokaži plan: ${onOff(settings.showPlan)}

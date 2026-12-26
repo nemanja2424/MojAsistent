@@ -63,20 +63,24 @@ const shapeOf = (tool: PlannerTool, areas: string[]) => {
   return z.object(Object.fromEntries(TOOLS[tool].fields.map((name) => [name, all[name]])));
 };
 
-/** Alati u obliku koji prima OpenAI. Preko pretplate prolaze samo kad su u zajedničkoj grupi. */
-export const toFunctions = (tools: PlannerTool[], areas: string[]) => ({
+export function toFunction(name: string, about: string, shape: z.ZodType) {
+  const { type, properties, required, additionalProperties } = z.toJSONSchema(shape);
+  return { type: "function", name, description: about, parameters: { type, properties, required, additionalProperties } };
+}
+
+/** Alati u obliku koji prima OpenAI. Preko pretplate prolaze samo kad su u zajedničkoj grupi. `changes` su alati za izmene, kad su dozvoljene. */
+export const toFunctions = (tools: PlannerTool[], areas: string[], changes: ReturnType<typeof toFunction>[] = []) => ({
   type: "namespace",
   name: "planner",
-  description: "Look into the user's tasks and habits. Nothing can be changed.",
-  tools: tools.map((name) => {
-    const { type, properties, required, additionalProperties } = z.toJSONSchema(shapeOf(name, areas));
-    return { type: "function", name, description: TOOLS[name].about, parameters: { type, properties, required, additionalProperties } };
-  }),
+  description: `Look into the user's tasks and habits${changes.length > 0 ? ", and change them when the user asks for it." : ". Nothing can be changed."}`,
+  tools: [...tools.map((name) => toFunction(name, TOOLS[name].about, shapeOf(name, areas))), ...changes],
 });
 
 /** Isto u jednom obrascu, za modele koji pre odgovora vraćaju JSON. */
-export const lookupSchema = (tools: PlannerTool[], areas: string[]) =>
-  z.toJSONSchema(z.object({ lookups: z.array(z.object({ tool: z.enum(tools), ...fields(areas) })), more: z.boolean() }));
+export const lookupSchema = (tools: PlannerTool[], areas: string[], change: z.ZodType | null = null) =>
+  z.toJSONSchema(
+    z.object({ lookups: z.array(z.object({ tool: z.enum(tools), ...fields(areas) })), ...(change && { changes: z.array(change) }), more: z.boolean() }),
+  );
 
 export const describeTools = (tools: PlannerTool[]) =>
   tools.map((tool) => `- ${tool} (${TOOLS[tool].fields.join(", ")}): ${TOOLS[tool].about}`).join("\n");
@@ -131,7 +135,8 @@ export function readLookup(tool: unknown, input: unknown, tools: PlannerTool[], 
 const stems = (word: string) =>
   word.length <= 3 ? [word] : word.endsWith("ao") ? [word.slice(0, -1), `${word.slice(0, -2)}l`] : [word.slice(0, -1)];
 
-function isNamed(area: string, question: string): boolean {
+/** Da li je oblast pomenuta u pitanju, u bilo kom padežu. */
+export function isNamed(area: string, question: string): boolean {
   const words = plainText(question).split(/[^\p{L}\p{N}]+/u);
   const names = area === WITHOUT_AREA ? ["oblast"] : plainText(area).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
   return names.length === 0 || names.some((name) => stems(name).some((stem) => words.some((word) => word.startsWith(stem))));
@@ -153,7 +158,7 @@ export function fitToQuestion(lookup: Lookup, question: string): { lookup: Looku
 
 /** Obrazac kako ga je model popunio, bez praznih polja: tasks(area: "Lično", from: "2026-12-26") */
 export function printCall(tool: unknown, input: unknown): string {
-  const given = Object.entries(typeof input === "object" && input !== null ? input : {}).filter(([name, value]) => name !== "tool" && value !== "");
+  const given = Object.entries(typeof input === "object" && input !== null ? input : {}).filter(([name, value]) => name !== "tool" && value !== "" && !(Array.isArray(value) && value.length === 0));
   return `${String(tool)}(${given.map(([name, value]) => `${name}: ${JSON.stringify(value)}`).join(", ")})`.slice(0, 500);
 }
 
@@ -198,15 +203,18 @@ const oneLine = (text: string, max: number) => {
   return line.length > max ? `${line.slice(0, max)}…` : line;
 };
 
+/** Kratka oznaka ispred naziva, po kojoj model kaže šta da se menja. Bez nje izmene nisu dozvoljene. */
+type LabelOf = (kind: "task" | "habit", id: string, name: string) => string;
+
 /** Kad je nađeno malo, beleške idu skoro cele. */
 const noteLimit = (count: number) => (count <= 5 ? 1000 : 150);
 
-export function describeTasks(tasks: FoundTask[], total: number, userId: string, today: Day): string {
+export function describeTasks(tasks: FoundTask[], total: number, userId: string, today: Day, labelOf?: LabelOf): string {
   if (tasks.length === 0) return "No matching tasks.";
   const lines = tasks.map((task) => {
-    const { title, kind, status, day, dueTime, endTime, finishedOn, more, areaName, isPrivate, ownerId, ownerName, closedById, closedByName, note } = task;
+    const { id, title, kind, status, day, dueTime, endTime, finishedOn, more, areaName, isPrivate, ownerId, ownerName, closedById, closedByName, note } = task;
     return [
-      `- ${oneLine(title, 300)}`,
+      `- ${labelOf ? `[${labelOf("task", id, title)}] ` : ""}${oneLine(title, 300)}`,
       kind === "decision" && "a decision, not a task",
       day ? `planned for ${withDay(day)}${dueTime ? ` at ${dueTime}${endTime ? `-${endTime}` : ""}` : ""}` : "no date",
       status === "open" ? (day && day < today ? "open, LATE" : "open")
@@ -240,10 +248,10 @@ const MAX_MISSED = 10;
 /** Duži period se za naviku sa nedeljnim ciljem ne ispisuje po nedeljama. */
 const MAX_WEEKS = 13;
 
-function describeHabit(habit: Habit, from: Day, to: Day, today: Day): string {
+function describeHabit(habit: Habit, from: Day, to: Day, today: Day, labelOf?: LabelOf): string {
   const done = habit.days.filter((day) => day >= from && day <= to);
   const last = habit.days.at(-1);
-  const parts = [`- ${oneLine(habit.name, 100)}`, `${describeSchedule(habit).toLowerCase()}, since ${habit.startedOn}`];
+  const parts = [`- ${labelOf ? `[${labelOf("habit", habit.id, habit.name)}] ` : ""}${oneLine(habit.name, 100)}`, `${describeSchedule(habit).toLowerCase()}, since ${habit.startedOn}`];
   const start = from > habit.startedOn ? from : habit.startedOn;
   const end = to < today ? to : today;
   if (habit.schedule === "weekly_count") {
@@ -285,7 +293,7 @@ export const habitPeriod = ({ from, to }: Pick<Lookup, "from" | "to">, today: Da
   return { from: from ?? addDays(startOfWeek(last), -21), to: last };
 };
 
-export function describeHabits(habits: Habit[], from: Day, to: Day, today: Day): string {
+export function describeHabits(habits: Habit[], from: Day, to: Day, today: Day, labelOf?: LabelOf): string {
   if (habits.length === 0) return "No matching habits.";
-  return `Period: ${from} to ${to}.\n${habits.map((habit) => describeHabit(habit, from, to, today)).join("\n")}`;
+  return `Period: ${from} to ${to}.\n${habits.map((habit) => describeHabit(habit, from, to, today, labelOf)).join("\n")}`;
 }

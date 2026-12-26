@@ -11,6 +11,7 @@ import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
 import { getHabitNames } from "./habits";
 import { getItemStates } from "./items";
+import { getChanges } from "./changes";
 import { getMemoryChanges } from "./memory";
 import type { PlannerRef, ShownRef } from "./planner-refs";
 import type { Chat, ChatMemory, ChatMessage } from "./types";
@@ -47,7 +48,7 @@ export async function getChats(user: User): Promise<Chat[]> {
 }
 
 export async function getMessages(user: User, chatId: string): Promise<ChatMessage[]> {
-  const messages = db().query<Omit<ChatMessage, "refs" | "memory">>(
+  const messages = db().query<Omit<ChatMessage, "refs" | "memory" | "changes">>(
     `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.sources, m.info, m.created_at AS "createdAt",
             coalesce((SELECT json_agg(json_build_object('id', f.id::text, 'name', f.name, 'kind', f.kind) ORDER BY f.id)
                       FROM chat_files f WHERE f.message_id = m.id), '[]') AS files
@@ -55,8 +56,12 @@ export async function getMessages(user: User, chatId: string): Promise<ChatMessa
      WHERE m.chat_id = $2 AND ${IS_VISIBLE} ORDER BY m.id`,
     [user.id, chatId],
   );
-  const [{ rows }, changes] = await Promise.all([messages, getMemoryChanges(user, chatId)]);
-  return withRefs(user, rows.map((message) => ({ ...message, memory: changes.get(message.id) ?? [] })));
+  const [{ rows }, memory, changes] = await Promise.all([messages, getMemoryChanges(user, chatId), getChanges(user, chatId)]);
+  const changesOf = ({ id, role }: (typeof rows)[number], index: number) => {
+    const isAnswered = rows[index + 1]?.role === "assistant";
+    return (role === "assistant" ? changes.get(rows[index - 1]?.id) : isAnswered ? undefined : changes.get(id)) ?? [];
+  };
+  return withRefs(user, rows.map((message, index) => ({ ...message, memory: memory.get(message.id) ?? [], changes: changesOf(message, index) })));
 }
 
 /** Uz svaki odgovor stavlja nađene obaveze i navike kakve su sada, bez obrisanih i tuđih privatnih. */

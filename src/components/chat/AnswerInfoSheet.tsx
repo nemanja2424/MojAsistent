@@ -36,24 +36,27 @@ function Group({ title, rows, children }: { title: string; rows: Row[]; children
 function PlannerCalls({ planner, model }: { planner: PlannerLog | null; model: string }) {
   if (!planner) return <Group title="Obaveze i navike" rows={[["Pristup", "Nije bio uključen"]]} />;
   const { isShared, isDirect, isBroken, calls } = planner;
+  const changes = calls.filter(({ result }) => result !== undefined).length;
+  const looks = calls.length - changes;
   return (
     <Group
       title="Obaveze i navike"
       rows={[
         ["Pristup", isShared ? "Samo zajedničke" : "Sve tvoje i zajedničke"],
         ["Šta se traži bira", isDirect ? model : model.startsWith("GPT") ? `${model}, pre odgovora` : `${MAIN_MODEL.label}, pre odgovora`],
-        ["Traženo", calls.length > 0 ? calls.length : isBroken ? "Izbor nije uspeo" : "Nije bilo potrebno"],
+        ["Traženo", looks > 0 ? looks : isBroken ? "Izbor nije uspeo" : "Nije bilo potrebno"],
+        ["Izmene", changes || null],
       ]}
     >
       {calls.length > 0 && (
         <ol className={styles.plannerCalls}>
-          {calls.map(({ round, asked, name, ignored, found, problem, ms }, index) => (
+          {calls.map(({ round, asked, name, ignored, found, problem, ms, result }, index) => (
             <li key={index}>
               <strong>{name || "Neispravan zahtev"}</strong>
               <code>{asked}</code>
               {ignored.length > 0 && <span>Izostavljeno, jer nije u pitanju: {ignored.join(", ")}</span>}
               <span>
-                {problem || `Nađeno: ${formatCount(found ?? 0)}`} · krug {round} · {ms} ms
+                {problem || result || `Nađeno: ${formatCount(found ?? 0)}`} · krug {round} · {ms} ms
               </span>
             </li>
           ))}

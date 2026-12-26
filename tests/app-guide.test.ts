@@ -5,7 +5,7 @@ import { APP_LINKS, describeApp, findLinkToOpen, readAppLink, type AppState } fr
 
 const state: AppState = {
   isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true,
-  settings: { seesPlanner: true, remembers: true, answerLength: "short", showPlan: true, taskCredits: 50 },
+  settings: { seesPlanner: true, changesPlanner: true, remembers: true, answerLength: "short", showPlan: true, taskCredits: 50 },
 };
 
 test("svaki link iz uputstva ima svoju stranu i svoj red", () => {
