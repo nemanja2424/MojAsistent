@@ -28,6 +28,7 @@ import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
 import { Sources } from "./Sources";
+import { useSwipeOpen } from "./useSwipeOpen";
 import { useChatModel, useCreditCap, useVisuals, useWeb, useWebMode } from "./useChatModel";
 import { WebSheet } from "./WebSheet";
 import { Answer } from "./visuals/Answer";
@@ -165,6 +166,9 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const openList = useCallback(() => setIsListOpen(true), []);
+  useSwipeOpen(root, openList);
   const [isContextOpen, setIsContextOpen] = useState(false);
   const [optionsId, setOptionsId] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -333,7 +337,7 @@ export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Prop
   const isEmpty = !active && !isMissing && messages.length === 0;
 
   return (
-    <div className={styles.chat} data-chat>
+    <div ref={root} className={styles.chat} data-chat>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1>

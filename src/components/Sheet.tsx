@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef } from "react";
 import styles from "./ui.module.css";
-import { useSwipeDown } from "./useSwipeDown";
+import { useSwipeClose } from "./useSwipeClose";
 
 /** Prozor koji na telefonu izlazi odozdo i zatvara se povlačenjem nadole, a na računaru stoji na sredini. */
 export function Sheet({
@@ -22,7 +22,7 @@ export function Sheet({
   const titleId = useId();
   /** Povlačenje klizača koje se završi pored prozora ne sme da ga zatvori. */
   const isPressedOutside = useRef(false);
-  useSwipeDown(ref, !isDirty);
+  useSwipeClose(ref, "down", !isDirty);
 
   useLayoutEffect(() => {
     const dialog = ref.current!;

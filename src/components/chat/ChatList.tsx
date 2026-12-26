@@ -9,6 +9,7 @@ import type { Chat } from "@/lib/types";
 import { MAX_SEARCH } from "@/lib/validation";
 import { useApp } from "../AppProvider";
 import ui from "../ui.module.css";
+import { useSwipeClose } from "../useSwipeClose";
 import styles from "./chat.module.css";
 
 type Props = {
@@ -19,11 +20,13 @@ type Props = {
   onClose: () => void;
 };
 
-/** Svi chatovi, u prozoru koji izlazi sa desne strane. */
+/** Svi chatovi, u prozoru koji izlazi sa desne strane i zatvara se povlačenjem udesno. */
 export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props) {
   const { today, user, others } = useApp();
   const ref = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
+  const isPressedOutside = useRef(false);
+  useSwipeClose(ref, "right");
 
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -47,8 +50,11 @@ export function ChatList({ chats, currentId, onNew, onOptions, onClose }: Props)
         // U razvoju React dva puta pokreće efekat, pa „close“ može da stigne i dok je prozor otvoren.
         if (!ref.current?.open) onClose();
       }}
+      onPointerDown={(event) => {
+        isPressedOutside.current = event.target === ref.current;
+      }}
       onClick={(event) => {
-        if (event.target === ref.current) ref.current?.close();
+        if (event.target === ref.current && isPressedOutside.current) ref.current?.close();
       }}
     >
       <div className={styles.drawerBody}>

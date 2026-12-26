@@ -1,29 +1,33 @@
 import { useEffect, type RefObject } from "react";
 
-/** Prst mora ovoliko da se pomeri da bi se znalo da li spušta prozor ili radi nešto drugo. */
+/** Prst mora ovoliko da se pomeri da bi se znalo da li pomera prozor ili radi nešto drugo. */
 const START = 6;
-/** Prozor se zatvara posle ovolikog spuštanja, ili posle kraćeg ali brzog pokreta (piksela u milisekundi). */
+/** Prozor se zatvara posle ovolikog pomeraja, ili posle kraćeg ali brzog pokreta (piksela u milisekundi). */
 const CLOSE_DISTANCE = 110;
 const CLOSE_SPEED = 0.5;
 const DURATION = 200;
 
 /**
- * Na telefonu se prozor zatvara povlačenjem nadole: za zaglavlje uvek, a za sadržaj kad je skrolovan na vrh.
+ * Prozor se zatvara povlačenjem prstom, i kad pokret krene pored njega.
+ * - „down“: prozor koji izlazi odozdo. Za zaglavlje uvek, a za sadržaj kad je skrolovan na vrh.
+ * - „right“: prozor koji izlazi sa desne strane.
  * Dok je `isOn` netačno, povlačenje ne radi ništa.
  */
-export function useSwipeDown(ref: RefObject<HTMLDialogElement | null>, isOn: boolean) {
+export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, direction: "down" | "right", isOn = true) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || !isOn) return;
+    const isDown = direction === "down";
+    const axis = isDown ? "translateY" : "translateX";
     let start: { x: number; y: number } | null = null;
     let isDragging = false;
     let isClosing = false;
     let distance = 0;
     let speed = 0;
-    let last = { y: 0, time: 0 };
+    let last = { position: 0, time: 0 };
 
     const slide = (from: number, to: string) =>
-      dialog.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${to})` }], {
+      dialog.animate([{ transform: `${axis}(${from}px)` }, { transform: `${axis}(${to})` }], {
         duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : DURATION,
         easing: "ease-out",
         fill: "forwards",
@@ -33,14 +37,15 @@ export function useSwipeDown(ref: RefObject<HTMLDialogElement | null>, isOn: boo
       start = null;
       if (isDragging || isClosing || event.touches.length !== 1) return;
       // Na širokom ekranu prozor stoji na sredini, pa nema gde da se spusti.
-      if (window.matchMedia("(min-width: 48rem)").matches) return;
+      if (isDown && window.matchMedia("(min-width: 48rem)").matches) return;
       const target = event.target as Element;
-      // Pored prozora se zatvara dodirom, a klizač i polje za tekst imaju svoje pokrete.
-      if (target === dialog || target.closest('input[type="range"], textarea')) return;
-      if (dialog.scrollTop > 0 && !target.closest("[data-sheet-header]")) return;
+      // Klizač i polje za tekst imaju svoje pokrete.
+      if (target.closest(isDown ? 'input[type="range"], textarea' : "input, textarea")) return;
+      // Kad pokret krene pored prozora, meta je sam dialog.
+      if (isDown && dialog.scrollTop > 0 && target !== dialog && !target.closest("[data-sheet-header]")) return;
       const { clientX, clientY } = event.touches[0];
       start = { x: clientX, y: clientY };
-      last = { y: clientY, time: event.timeStamp };
+      last = { position: isDown ? clientY : clientX, time: event.timeStamp };
       distance = 0;
       speed = 0;
     };
@@ -48,21 +53,22 @@ export function useSwipeDown(ref: RefObject<HTMLDialogElement | null>, isOn: boo
     const onMove = (event: TouchEvent) => {
       if (!start) return;
       const { clientX, clientY } = event.touches[0];
-      const down = clientY - start.y;
+      const position = isDown ? clientY : clientX;
+      const moved = isDown ? clientY - start.y : clientX - start.x;
       if (!isDragging) {
-        const aside = Math.abs(clientX - start.x);
-        if (Math.max(Math.abs(down), aside) < START) return;
-        if (down <= aside || event.touches.length !== 1 || !event.cancelable) {
+        const aside = Math.abs(isDown ? clientX - start.x : clientY - start.y);
+        if (Math.max(Math.abs(moved), aside) < START) return;
+        if (moved <= aside || event.touches.length !== 1 || !event.cancelable) {
           start = null;
           return;
         }
         isDragging = true;
       }
       event.preventDefault();
-      speed = (clientY - last.y) / Math.max(1, event.timeStamp - last.time);
-      last = { y: clientY, time: event.timeStamp };
-      distance = Math.max(0, down);
-      dialog.style.transform = `translateY(${distance}px)`;
+      speed = (position - last.position) / Math.max(1, event.timeStamp - last.time);
+      last = { position, time: event.timeStamp };
+      distance = Math.max(0, moved);
+      dialog.style.transform = `${axis}(${distance}px)`;
     };
 
     const finish = async (event: TouchEvent) => {
@@ -91,5 +97,5 @@ export function useSwipeDown(ref: RefObject<HTMLDialogElement | null>, isOn: boo
       dialog.removeEventListener("touchcancel", finish);
       dialog.style.transform = "";
     };
-  }, [ref, isOn]);
+  }, [ref, direction, isOn]);
 }
