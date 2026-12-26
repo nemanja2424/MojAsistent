@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { citePages, describePages, parseSearches, readPage, type Page } from "../src/lib/search-text.ts";
+import { citePages, describePages, isNone, parseLinks, parseSearches, readPage, titleOf, type Page } from "../src/lib/search-text.ts";
+import { crawlCredits, describeSpending, findCreditCap, findWebChoice, mapCredits, pagesWithin, WEB_CREDITS } from "../src/lib/web-modes.ts";
 
 const page = (url: string): Page => ({ url, title: "Naslov", text: "tekst", published: null });
 const pages = [page("https://www.nbs.rs/kurs"), page("https://sr.wikipedia.org/wiki/Evro_(valuta)")];
@@ -48,4 +49,43 @@ test("strana je bez adresa, sa tekstom oko nađenog mesta", () => {
 test("model dobija numerisane strane, ili da ništa nije nađeno", () => {
   assert.match(describePages(pages), /\[S1\] Naslov\nhttps:\/\/www\.nbs\.rs\/kurs\ntekst\n\n\[S2\]/);
   assert.match(describePages([]), /Nothing was found/);
+});
+
+test("linkovi se čitaju iz odgovora modela", () => {
+  assert.deepEqual(parseLinks("https://nbs.rs/kurs | kursna lista.\n- https://rts.rs/vesti, https://nbs.rs/kurs", 5), ["https://nbs.rs/kurs", "https://rts.rs/vesti"]);
+  assert.deepEqual(parseLinks("(https://nbs.rs) https://sr.wikipedia.org/wiki/Evro_(valuta)", 5), ["https://nbs.rs", "https://sr.wikipedia.org/wiki/Evro_(valuta)"]);
+  assert.deepEqual(parseLinks("MISSING", 5), []);
+  assert.ok(isNone("NONE.") && isNone(" none") && !isNone("None of the shops in Niš"));
+});
+
+test("naslov strane je iz teksta, pa iz adrese", () => {
+  assert.equal(titleOf("https://nbs.rs/a", "uvod\n# **Kursna** lista"), "Kursna lista");
+  assert.equal(titleOf("https://nbs.rs/sr/kursna-lista.html"), "kursna lista");
+  assert.equal(titleOf("https://nbs.rs/"), "");
+  assert.equal(titleOf("https://nbs.rs/%E0%A4%A"), "");
+});
+
+test("izveštaj stoji pre izvora, a strana bez teksta je samo adresa", () => {
+  const result = describePages([{ ...pages[0], text: "" }], "Nalaz [1]");
+  assert.equal(result, "<search_results>\nResearch report:\nNalaz [1]\n\nSources:\n\n[S1] Naslov\nhttps://www.nbs.rs/kurs\n</search_results>");
+  assert.equal(readPage("", "ceo tekst", 3), "ceo");
+});
+
+test("nepoznat način je isključen, a cene su po cenovniku", () => {
+  assert.equal(findWebChoice(true).id, "off");
+  assert.equal(findWebChoice("crawl").id, "crawl");
+  assert.deepEqual(WEB_CREDITS, { search: 1, advanced: 2, extract: 1, map: 3, crawl: 4, research: 110, deep: 250 });
+});
+
+test("granica smanjuje broj strana, a premala ne pušta nijednu", () => {
+  assert.equal(pagesWithin(Infinity, 30, mapCredits), 30);
+  assert.equal(pagesWithin(1, 30, mapCredits), 10);
+  assert.equal(pagesWithin(3, 10, crawlCredits), 5);
+  assert.equal(pagesWithin(2, 10, crawlCredits), 0);
+  assert.equal(findCreditCap(10), 10);
+  assert.equal(findCreditCap(0), 250);
+  assert.equal(findCreditCap("10"), 250);
+  assert.equal(describeSpending("advanced", 5), "Troši najviše 4 po pitanju. Pretraga: 2.");
+  assert.equal(describeSpending("crawl", 3), "Troši najviše 3 po pitanju, do 5 strana.");
+  assert.match(describeSpending("deep", 200), /potrebno je 250/);
 });

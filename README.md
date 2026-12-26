@@ -25,7 +25,7 @@ Rajka radi preko NVIDIA servisa, sa ključem `NVIDIA_API_KEY` u `.env.local`. Te
 
 Modeli koji mogu da se izaberu u chatu su u `src/lib/chat-models.ts`, zajedno sa napomenama i rokom za prvu reč. Adresa servisa se menja u `.env.local`, kao `AI_URL` (podrazumevano `https://integrate.api.nvidia.com/v1`); servis mora da prima isti oblik zahteva kao OpenAI.
 
-Internet za NVIDIA modele pretražuje Tavily, sa ključem `TAVILY_API_KEY` u `.env.local`. Tekst pretrage ide njima. Besplatno je 1.000 pretraga mesečno, bez kartice. Aplikacija ih broji u tabeli `search_usage` i staje na `STOP_MONTHLY` (`src/lib/tavily.ts`). ChatGPT modeli pretražuju preko OpenAI-ja i tu se ne broje.
+Internet za NVIDIA modele daje Tavily, sa ključem `TAVILY_API_KEY` u `.env.local`. Tekst pretrage i linkovi idu njima. Usluge i ograničenja po pitanju su u `src/lib/web-modes.ts`. Besplatno je 1.000 kredita mesečno, bez kartice. Aplikacija ih broji u tabeli `search_usage` i staje na `STOP_MONTHLY` (`src/lib/tavily.ts`). ChatGPT modeli pretražuju preko OpenAI-ja i tu se ne broje.
 
 ChatGPT modeli rade preko pretplate vlasnika aplikacije, bez API ključa. Povezuje se u chatu, ispod spiska modela, ili u Podešavanjima > Rajka. Propusnica se čuva na serveru, u `.mojasistent/chatgpt.json` u folderu naloga koji ga pokreće, a druga putanja se zadaje kao `CHATGPT_FILE`. Taj fajl čuvaj kao lozinku. Pri selidbi na drugi server ChatGPT poveži ponovo.
 

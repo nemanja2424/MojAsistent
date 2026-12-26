@@ -6,10 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stopAnswer } from "@/actions/chats";
 import { MAX_FILES } from "@/lib/chat-files";
-import { findEffort, MAIN_MODEL } from "@/lib/chat-models";
+import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
 import { listSources } from "@/lib/sources";
+import type { SearchUsage } from "@/lib/tavily";
+import { findWebChoice, type WebMode } from "@/lib/web-modes";
 import { readAnswer } from "@/lib/speech";
 import type { Chat, ChatMemory, ChatMessage } from "@/lib/types";
 import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
@@ -25,7 +27,8 @@ import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
 import { Sources } from "./Sources";
-import { useChatModel, useVisuals, useWeb } from "./useChatModel";
+import { useChatModel, useCreditCap, useVisuals, useWeb, useWebMode } from "./useChatModel";
+import { WebSheet } from "./WebSheet";
 import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
@@ -54,11 +57,11 @@ type Live = {
   text: string;
   /** Šta radi dok ne piše. */
   status: "thinking" | "searching" | null;
+  /** Šta piše dok koristi internet. */
+  searching: string;
   /** Šta piše dok se čeka prva reč. */
   waiting: string;
 };
-
-const STATUS = { thinking: "Razmišlja…", searching: "Pretražujem internet…" };
 
 /** Posle neuspeha je pitanje ili sačuvano, ili vraćeno u polje. */
 type Problem = { chatId: string | null; message: string; isSaved: boolean };
@@ -134,9 +137,11 @@ type Props = {
   /** null u novom chatu */
   memory: ChatMemory | null;
   chatGpt: ChatGptChoice;
+  /** Krediti za internet uz NVIDIA modele, ili null ako nije podešen. */
+  searchUsage: SearchUsage | null;
 };
 
-export function ChatView({ chats, messages, memory, chatGpt }: Props) {
+export function ChatView({ chats, messages, memory, chatGpt, searchUsage }: Props) {
   const { user, others } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
@@ -150,7 +155,11 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
   const [preparing, setPreparing] = useState(0);
   const { model, chooseModel, effort, chooseEffort, think, chooseThink } = useChatModel(chat, chatGpt.models);
   const [visuals, setVisuals] = useVisuals();
-  const [web, setWeb] = useWeb();
+  const [gptWeb, setGptWeb] = useWeb();
+  const [webMode, setWebMode] = useWebMode();
+  const [creditCap, setCreditCap] = useCreditCap();
+  const webFor = ({ provider }: ChatModel): WebMode => (provider === "nvidia" ? webMode : gptWeb ? "search" : "off");
+  const [isWebOpen, setIsWebOpen] = useState(false);
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
@@ -242,7 +251,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
       question: mode === "retry" ? toQuestion(target!) : ownQuestion,
       replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
-      text: "", status: null, waiting: asked.warning ? `Čekam da se ${asked.label} javi…` : "",
+      text: "", status: null, searching: findWebChoice(webFor(asked)).working, waiting: asked.warning ? `Čekam da se ${asked.label} javi…` : "",
     });
     toBottom();
 
@@ -256,7 +265,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, web: webFor(asked), creditCap }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -466,7 +475,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
                 {(!active.text || active.status === "searching") && (
                   <Writing
                     label={
-                      active.status ? STATUS[active.status] : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
+                      active.status === "searching" ? active.searching : active.status ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
                     }
                   />
                 )}
@@ -518,8 +527,8 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
               setFiles((current) => current.filter(({ key }) => key !== file.key));
             }}
             isPreparing={preparing > 0}
-            web={web}
-            onWeb={setWeb}
+            web={webFor(model)}
+            onWeb={() => (model.provider === "nvidia" ? setIsWebOpen(true) : setGptWeb(!gptWeb))}
             model={model}
             onModel={() => setIsModelOpen(true)}
             think={think}
@@ -565,6 +574,16 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       )}
       {isEffortOpen && effort && (
         <EffortSheet model={model} current={effort} onChoose={chooseEffort} onClose={() => setIsEffortOpen(false)} />
+      )}
+      {isWebOpen && (
+        <WebSheet
+          current={webMode}
+          cap={creditCap}
+          usage={searchUsage}
+          onChoose={setWebMode}
+          onCap={setCreditCap}
+          onClose={() => setIsWebOpen(false)}
+        />
       )}
       {isModelOpen && (
         <ModelSheet current={model} chatGpt={chatGpt} onChoose={chooseModel} onClose={() => setIsModelOpen(false)} />

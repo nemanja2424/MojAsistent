@@ -3,6 +3,7 @@ import { ChatView } from "@/components/chat/ChatView";
 import { getChatGptModels, getChatGptStatus } from "@/lib/chatgpt";
 import { getChats, getMemory, getMessages } from "@/lib/chats";
 import { requireSession } from "@/lib/session";
+import { getSearchUsage } from "@/lib/tavily";
 import { isId } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Rajka" };
@@ -10,9 +11,9 @@ export const metadata: Metadata = { title: "Rajka" };
 export default async function RajkaPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   const user = await requireSession();
   const { chat: id } = await searchParams;
-  const [chats, messages, memory, chatGpt, { isConnected }] = await Promise.all([
+  const [chats, messages, memory, chatGpt, { isConnected }, searchUsage] = await Promise.all([
     getChats(user), isId(id) ? getMessages(user, id) : [], isId(id) ? getMemory(user, id) : null,
-    getChatGptModels(), getChatGptStatus(),
+    getChatGptModels(), getChatGptStatus(), getSearchUsage(),
   ]);
   return (
     <ChatView
@@ -20,6 +21,7 @@ export default async function RajkaPage({ searchParams }: { searchParams: Promis
       messages={messages}
       memory={memory}
       chatGpt={{ isConnected, models: chatGpt.list, error: chatGpt.error, canManage: user.isAdmin }}
+      searchUsage={searchUsage}
     />
   );
 }

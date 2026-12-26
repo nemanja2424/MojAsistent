@@ -6,6 +6,7 @@ import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
 import { MAX_MESSAGE } from "@/lib/validation";
+import { findWebChoice, type WebMode } from "@/lib/web-modes";
 import ui from "../ui.module.css";
 import type { Draft } from "./attachments";
 import styles from "./chat.module.css";
@@ -27,9 +28,9 @@ type Props = {
   /** Uz pitanje ide i uputstvo za crtanje. */
   visuals: boolean;
   onVisuals: (visuals: boolean) => void;
-  /** Uz pitanje ide i dozvola za pretragu interneta. */
-  web: boolean;
-  onWeb: (web: boolean) => void;
+  /** Kako Rajka koristi internet uz ovo pitanje. Uz NVIDIA modele se bira u meniju, a uz ChatGPT samo uključuje. */
+  web: WebMode;
+  onWeb: () => void;
   model: ChatModel;
   onModel: () => void;
   isBusy: boolean;
@@ -204,10 +205,15 @@ export function Composer(props: Props) {
           <button
             type="button"
             className={styles.tool}
-            aria-pressed={web}
-            aria-label="Pretraga interneta"
-            title={web ? "Rajka sme da pretražuje internet" : "Uključi pretragu interneta"}
-            onClick={() => onWeb(!web)}
+            {...(model.provider === "nvidia"
+              ? { "aria-haspopup": "dialog", "aria-label": `Internet: ${findWebChoice(web).name}`, title: `Internet: ${findWebChoice(web).name}` }
+              : {
+                  "aria-pressed": web !== "off",
+                  "aria-label": "Pretraga interneta",
+                  title: web !== "off" ? "Rajka sme da pretražuje internet" : "Uključi pretragu interneta",
+                })}
+            data-on={web !== "off" || undefined}
+            onClick={onWeb}
           >
             <Globe size={20} aria-hidden="true" />
           </button>

@@ -4,12 +4,15 @@ import { useOptimistic, useState, useSyncExternalStore } from "react";
 import { setChatModel } from "@/actions/chats";
 import { findEffort, findModel, MODELS, type ChatModel, type ModelChoice } from "@/lib/chat-models";
 import type { Chat } from "@/lib/types";
+import { findCreditCap, findWebChoice, type WebMode } from "@/lib/web-modes";
 import { useAction } from "../AppProvider";
 
 const MODEL_KEY = "rajka-model";
 const EFFORT_KEY = "rajka-razmisljanje:";
 const VISUALS_KEY = "rajka-prikazi";
 const WEB_KEY = "rajka-internet";
+const WEB_MODE_KEY = "rajka-internet-nacin";
+const CREDIT_CAP_KEY = "rajka-internet-granica";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
@@ -71,5 +74,15 @@ function useStoredFlag(key: string): [boolean, (isOn: boolean) => void] {
 // Osnovno je isključeno, jer uputstva za crtanje i pretragu troše tokene uz svako pitanje.
 /** Da li Rajka sme da crta. */
 export const useVisuals = () => useStoredFlag(VISUALS_KEY);
-/** Da li Rajka sme da pretražuje internet. */
+/** Da li ChatGPT modeli smeju da pretražuju internet. */
 export const useWeb = () => useStoredFlag(WEB_KEY);
+/** Kako NVIDIA modeli koriste internet. */
+export function useWebMode(): [WebMode, (mode: WebMode) => void] {
+  const [value, store] = useStored(WEB_MODE_KEY);
+  return [findWebChoice(value).id, store];
+}
+/** Najviše kredita koje jedno pitanje sme da potroši. */
+export function useCreditCap(): [number, (cap: number) => void] {
+  const [value, store] = useStored(CREDIT_CAP_KEY);
+  return [findCreditCap(Number(value)), (cap) => store(String(cap))];
+}

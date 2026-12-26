@@ -34,28 +34,53 @@ const cleanPage = (text: string) =>
     .replace(/\s*\n\s*/g, "\n")
     .trim();
 
+/** Model je rekao da ništa nije potrebno. */
+export const isNone = (reply: string) => /^\W*none\W*$/i.test(reply);
+
+/** Adrese iz odgovora, svaka jednom. */
+export function parseLinks(reply: string, max: number): string[] {
+  const links = (reply.match(/https?:\/\/[^\s|<>"'`\]]+/gi) ?? []).map((link) => link.replace(link.includes("(") ? /[.,;:!?]+$/ : /[.,;:!?)]+$/, ""));
+  return [...new Set(links.filter((link) => URL.canParse(link)))].slice(0, max);
+}
+
+/** Naslov strane iz njenog teksta, a ako ga nema, iz kraja adrese. */
+export function titleOf(url: string, text = ""): string {
+  const heading = /^#{1,2}\s+(.+)$/m.exec(text)?.[1].replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim();
+  if (heading) return heading;
+  if (!URL.canParse(url)) return "";
+  const end = new URL(url).pathname.split("/").filter(Boolean).at(-1) ?? "";
+  try {
+    return decodeURIComponent(end).replace(/\.\w{2,5}$/, "").replace(/[-_+]+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
 const PAGE_LENGTH = 3500;
 /** Toliko teksta stoji i pre nađenog mesta, zbog naslova i zaglavlja tabele. */
 const BEFORE_MATCH = 600;
 
 /** Najbolji delovi strane, a uz njih i širi tekst oko prvog, jer tačan broj često stoji odmah pored. */
-export function readPage(snippets: string, whole: string): string {
+export function readPage(snippets: string, whole: string, length = PAGE_LENGTH): string {
   const best = cleanPage(snippets);
   const page = cleanPage(whole);
   if (!page) return best;
+  if (!best) return page.slice(0, length);
   const found = page.indexOf(best.slice(0, 50));
   const start = Math.max(0, found - BEFORE_MATCH);
-  return `${best}\n---\n${page.slice(start, start + PAGE_LENGTH)}`;
+  return `${best}\n---\n${page.slice(start, start + length)}`;
 }
 
 const MAX_RESULTS_LENGTH = 45_000;
+const MAX_REPORT_LENGTH = 30_000;
 
-/** Nađene strane za model. Redni broj strane je i njena oznaka. */
-export function describePages(pages: Page[]): string {
-  let length = 0;
-  const blocks: string[] = [];
+/** Nađene strane za model, a kod istraživanja i izveštaj. Redni broj strane je i njena oznaka. */
+export function describePages(pages: Page[], report = ""): string {
+  const summary = report.replace(/<\/?search_results>/gi, "").trim().slice(0, MAX_REPORT_LENGTH);
+  let length = summary.length;
+  const blocks = summary ? [`Research report:\n${summary}`, "Sources:"] : [];
   for (const [index, { title, url, text, published }] of pages.entries()) {
-    const block = `[S${index + 1}] ${title}\n${url}${published ? `\nPublished: ${published}` : ""}\n${text}`;
+    const block = `[S${index + 1}] ${title}\n${url}${published ? `\nPublished: ${published}` : ""}${text && `\n${text}`}`;
     length += block.length;
     if (length > MAX_RESULTS_LENGTH) break;
     blocks.push(block);
