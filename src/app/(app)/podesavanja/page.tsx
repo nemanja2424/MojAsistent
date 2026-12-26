@@ -4,6 +4,7 @@ import { logout } from "@/app/prijava/actions";
 import { Accounts } from "@/components/Accounts";
 import { ChatGptLink } from "@/components/ChatGptLink";
 import { PageHeader } from "@/components/PageHeader";
+import { SearchUsage } from "@/components/SearchUsage";
 import { Collapsed } from "@/components/Section";
 import settings from "@/components/settings.module.css";
 import { AddArea, ArchivedAreaRow, AreaRow, DayEndForm } from "@/components/SettingsForms";
@@ -15,14 +16,15 @@ import { formatCount } from "@/lib/format";
 import { canManageVoice, getVoiceUsage } from "@/lib/google-voice";
 import { requireSession } from "@/lib/session";
 import { getAreas } from "@/lib/settings";
+import { getSearchUsage } from "@/lib/tavily";
 import { getAccounts } from "@/lib/users";
 
 export const metadata: Metadata = { title: "Podešavanja" };
 
 export default async function SettingsPage() {
   const user = await requireSession();
-  const [areas, accounts, voiceUsage, chatGpt] = await Promise.all([
-    getAreas(user), user.isAdmin ? getAccounts() : [], getVoiceUsage(), getChatGptStatus(),
+  const [areas, accounts, voiceUsage, chatGpt, searchUsage] = await Promise.all([
+    getAreas(user), user.isAdmin ? getAccounts() : [], getVoiceUsage(), getChatGptStatus(), getSearchUsage(),
   ]);
   const active = areas.filter((area) => !area.archived);
   const archived = areas.filter((area) => area.archived);
@@ -60,6 +62,7 @@ export default async function SettingsPage() {
         <SettingsSection Icon={Bot} title="Rajka" value={chatGpt.isConnected ? "ChatGPT je povezan" : "ChatGPT nije povezan"}>
           <p>{chatGpt.isConnected ? "ChatGPT modeli su u izboru modela u chatu." : "Uz ChatGPT pretplatu dobijaš još modela u chatu."}</p>
           {user.isAdmin ? <ChatGptLink isConnected={chatGpt.isConnected} /> : <p>Vezom upravlja vlasnik aplikacije.</p>}
+          {searchUsage && <SearchUsage {...searchUsage} />}
         </SettingsSection>
         {voiceUsage && (
           <SettingsSection

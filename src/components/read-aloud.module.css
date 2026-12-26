@@ -84,7 +84,8 @@
   gap: 0.625rem;
 }
 
-.usage + .usage {
+.usage + .usage,
+.apart {
   margin-top: 1.25rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--border);

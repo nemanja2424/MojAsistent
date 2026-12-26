@@ -65,8 +65,7 @@ export async function POST(request: Request) {
   }
 
   const today = await getToday(user);
-  const { think, visuals } = question;
-  const web = question.web && model.provider === "chatgpt"; // za sada samo oni umeju da pretražuju
+  const { think, visuals, web } = question;
   const effort = findEffort(model, question.effort);
   let started: Started;
   try {

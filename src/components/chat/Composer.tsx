@@ -201,18 +201,16 @@ export function Composer(props: Props) {
           >
             <ChartColumn size={20} aria-hidden="true" />
           </button>
-          {model.provider === "chatgpt" && (
-            <button
-              type="button"
-              className={styles.tool}
-              aria-pressed={web}
-              aria-label="Pretraga interneta"
-              title={web ? "Rajka sme da pretražuje internet" : "Uključi pretragu interneta"}
-              onClick={() => onWeb(!web)}
-            >
-              <Globe size={20} aria-hidden="true" />
-            </button>
-          )}
+          <button
+            type="button"
+            className={styles.tool}
+            aria-pressed={web}
+            aria-label="Pretraga interneta"
+            title={web ? "Rajka sme da pretražuje internet" : "Uključi pretragu interneta"}
+            onClick={() => onWeb(!web)}
+          >
+            <Globe size={20} aria-hidden="true" />
+          </button>
           <button
             type="button"
             className={styles.modelButton}
