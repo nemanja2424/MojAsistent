@@ -9,6 +9,7 @@ import {
   describeCalendar, describeFields, describeHabits, describeOverview, describeTasks, describeTools, fitToQuestion, habitPeriod, lookupSchema,
   nameLookup, printCall, readLookup, toFunctions, WITHOUT_AREA, type Lookup, type PlannerTool,
 } from "./planner-tools";
+import type { PlannerRef } from "./planner-refs";
 import { plainText } from "./quick-entry";
 import type { User } from "./session";
 import { getAreas } from "./settings";
@@ -43,7 +44,7 @@ export async function openPlanner(user: User, today: Day, isShared: boolean): Pr
 
 export const plannerFunctions = ({ tools, areaNames }: Planner) => toFunctions(tools, areaNames);
 
-async function run({ user, today, isShared, areas }: Planner, lookup: Lookup): Promise<{ text: string; count: number }> {
+async function run({ user, today, isShared, areas }: Planner, lookup: Lookup): Promise<{ text: string; count: number; refs: PlannerRef[] }> {
   const { tool, text, from, to, area, group } = lookup;
   if (tool === "habits") {
     const period = habitPeriod(lookup, today);
@@ -51,7 +52,7 @@ async function run({ user, today, isShared, areas }: Planner, lookup: Lookup): P
     const habits = await getHabits(user, today, period.from < start ? period.from : start);
     const words = plainText(text).split(/\s+/).filter(Boolean);
     const wanted = habits.filter(({ name }) => words.every((word) => plainText(name).includes(word)));
-    return { text: describeHabits(wanted, period.from, period.to, today), count: wanted.length };
+    return { text: describeHabits(wanted, period.from, period.to, today), count: wanted.length, refs: wanted.map(({ id, name }) => ({ kind: "habit", id, name })) };
   }
   const withoutArea = area === WITHOUT_AREA;
   const scope = {
@@ -61,15 +62,23 @@ async function run({ user, today, isShared, areas }: Planner, lookup: Lookup): P
   };
   if (tool === "overview") {
     const rows = await countTasks(user, scope, group, today);
-    return { text: describeOverview(rows, group), count: rows.reduce((sum, { finished, open, dropped }) => sum + finished + open + dropped, 0) };
+    return { text: describeOverview(rows, group), count: rows.reduce((sum, { finished, open, dropped }) => sum + finished + open + dropped, 0), refs: [] };
   }
   const { tasks, total } = await findTasks(user, { ...scope, query: text, date: lookup.date, status: lookup.status });
-  return { text: describeTasks(tasks, total, user.id, today), count: total };
+  return { text: describeTasks(tasks, total, user.id, today), count: total, refs: tasks.map(({ id, title }) => ({ kind: "task", id, name: title })) };
 }
 
 /** Počinje evidenciju za jedan odgovor. */
 export const startLog = (log: AnswerLog, { isShared }: Planner, isDirect: boolean): PlannerLog =>
-  (log.planner = { isShared, isDirect, isBroken: false, calls: [] });
+  (log.planner = { isShared, isDirect, isBroken: false, calls: [], refs: [] });
+
+/** Koliko se najviše pamti uz jedan odgovor. */
+const MAX_REFS = 200;
+
+function remember(log: PlannerLog, found: PlannerRef[]) {
+  const refs = [...(log.refs ?? []), ...found];
+  log.refs = refs.filter(({ kind, id }, index) => refs.findIndex((other) => other.kind === kind && other.id === id) === index).slice(0, MAX_REFS);
+}
 
 /**
  * Jedan popunjen obrazac. `question` su poslednje korisnikove poruke, kad treba proveriti da model nije dodao svoje filtere.
@@ -94,8 +103,9 @@ export async function look(
   if (ignored.text) call.ignored.push(`reči „${ignored.text}“`);
   call.name = nameLookup(lookup, planner.today);
   try {
-    const { text, count } = await run(planner, lookup);
+    const { text, count, refs } = await run(planner, lookup);
     call.found = count;
+    remember(log, refs);
     const note = ignored.area ? `The area "${ignored.area}" was not used as a filter, because the user did not name it. This covers all areas.\n` : "";
     return { text: `${note}${text}`, isUseful: count > 0 };
   } catch (error) {

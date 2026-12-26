@@ -1,3 +1,4 @@
+import type { PlannerRef } from "./planner-refs.ts";
 import type { WebMode } from "./web-modes.ts";
 
 // Podaci o tome kako je odgovor nastao. Sve beleži kod dok odgovor nastaje, a ništa ne piše model.
@@ -27,6 +28,8 @@ export type PlannerLog = {
   /** Izbor pre odgovora nije uspeo. */
   isBroken: boolean;
   calls: PlannerCall[];
+  /** Šta je sve dala modelu. Ne šalje se pregledaču, nego se svakom nalogu nađe ono što sme da vidi (`ChatMessage.refs`). */
+  refs?: PlannerRef[];
 };
 
 export type AnswerLog = {

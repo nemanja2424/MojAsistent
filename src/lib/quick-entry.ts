@@ -33,7 +33,7 @@ export type QuickEntry = {
 const PLAIN: Record<string, string> = { č: "c", ć: "c", š: "s", ž: "z", đ: "d" };
 
 /** Mala slova bez kvačica. Dužina ostaje ista, pa se pronađeno mesto može iseći i iz originala. */
-function toPlain(text: string): string {
+export function toPlain(text: string): string {
   let plain = "";
   for (let index = 0; index < text.length; index++) {
     const lower = text[index].toLowerCase();

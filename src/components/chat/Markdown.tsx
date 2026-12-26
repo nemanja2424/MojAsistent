@@ -1,11 +1,13 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { splitByRefs, type RefGroup } from "@/lib/planner-refs";
 import ui from "../ui.module.css";
 import styles from "./chat.module.css";
+import { RefLink, usePlannerRefs } from "./PlannerRefs";
 
 /** Preko http-a na lokalnoj mreži nema navigator.clipboard, pa tu radi stariji način. */
 async function copyText(text: string): Promise<boolean> {
@@ -59,6 +61,42 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
   );
 }
 
+const REF_LINK = "#obaveza-";
+
+type TextNode = { type: "text"; value: string };
+type TreeNode = { type: string; tagName?: string; value?: string; properties?: object; children?: TreeNode[] };
+
+/** Nazive obaveza u tekstu pretvara u linkove koje niže crta `Anchor`. Kod i pravi linkovi ostaju kakvi jesu. */
+const linkRefs = (groups: RefGroup[]) => () => (tree: TreeNode) => {
+  const toNode = (value: string): TextNode => ({ type: "text", value });
+  const visit = (node: TreeNode) => {
+    if (!node.children || ["a", "code", "pre"].includes(node.tagName ?? "")) return;
+    node.children = node.children.flatMap((child): TreeNode[] => {
+      if (child.type !== "text" || !child.value) {
+        visit(child);
+        return [child];
+      }
+      return splitByRefs(child.value, groups).map(({ text, group }) =>
+        group
+          ? { type: "element", tagName: "a", properties: { href: `${REF_LINK}${groups.indexOf(group)}` }, children: [toNode(text)] }
+          : toNode(text),
+      );
+    });
+  };
+  visit(tree);
+};
+
+function Anchor({ href, children }: { href?: string; children?: React.ReactNode }) {
+  const { groups } = usePlannerRefs();
+  const group = href?.startsWith(REF_LINK) ? groups[Number(href.slice(REF_LINK.length))] : undefined;
+  if (group) return <RefLink group={group}>{children}</RefLink>;
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
 const COMPONENTS: Components = {
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   table: ({ children }) => (
@@ -66,11 +104,7 @@ const COMPONENTS: Components = {
       <table>{children}</table>
     </div>
   ),
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) => <Anchor href={href}>{children}</Anchor>,
   // Slika iz odgovora bi pregledač naterala da pozove tuđu adresu.
   img: ({ alt }) => <>{alt}</>,
 };
@@ -78,9 +112,11 @@ const PLUGINS = [remarkGfm];
 
 /** Rajkin odgovor. HTML iz teksta se ne izvršava, nego se preskače. */
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const { groups } = usePlannerRefs();
+  const linking = useMemo(() => (groups.length > 0 ? [linkRefs(groups)] : []), [groups]);
   return (
     <div className={styles.markdown}>
-      <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS} skipHtml>
+      <ReactMarkdown remarkPlugins={PLUGINS} rehypePlugins={linking} components={COMPONENTS} skipHtml>
         {text}
       </ReactMarkdown>
     </div>

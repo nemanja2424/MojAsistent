@@ -6,7 +6,7 @@ import { toConditions, type SearchFilters } from "./search";
 import { MAX_TASKS, type FoundTask, type Lookup, type OverviewRow } from "./planner-tools";
 import { ensureOccurrences } from "./series";
 import type { User } from "./session";
-import type { Item, Suggestion } from "./types";
+import type { Item, ItemStatus, Suggestion } from "./types";
 
 // U svakom upitu je $1 nalog koji gleda. Tuđa privatna oblast se ne otkriva ni na zajedničkoj stavci.
 const selectItem = (seesOwnArea: string) => `
@@ -138,7 +138,23 @@ export async function searchItems(
   return rows;
 }
 
+export async function getItem(user: User, id: string): Promise<Item | null> {
+  const { rows } = await db().query<Item>(`${SELECT_ITEM} WHERE i.id = $2 AND ${IS_VISIBLE}`, [user.id, id]);
+  return rows[0] ?? null;
+}
+
 // --- šta gleda Rajka ---
+
+/** Naziv, dan i status, samo za stavke koje ovaj nalog sme da vidi. */
+export async function getItemStates(user: User, ids: string[]): Promise<{ id: string; title: string; day: Day | null; status: ItemStatus }[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await db().query(
+    `SELECT r.id, r.title, r.status, ${LOGICAL_DAY} AS day
+     FROM (SELECT i.id, i.title, i.status, i.due_date AS "dueDate", i.due_time AS "dueTime" FROM items i WHERE i.id = ANY ($2::bigint[]) AND ${IS_VISIBLE}) r`,
+    [user.id, ids, user.dayEndsAt],
+  );
+  return rows;
+}
 
 type TaskScope = {
   from: Day | null;

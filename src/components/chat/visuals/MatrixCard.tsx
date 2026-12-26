@@ -3,6 +3,7 @@ import {
   UserRoundCheck, Users, Wallet, Zap, type LucideIcon,
 } from "lucide-react";
 import { getParts, type Matrix } from "@/lib/visuals";
+import { RefText } from "../PlannerRefs";
 import styles from "./visuals.module.css";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -30,7 +31,9 @@ export function MatrixCard({ matrix }: { matrix: Matrix }) {
               {points.length > 0 ? (
                 <ul>
                   {points.map((point, index) => (
-                    <li key={index}>{point}</li>
+                    <li key={index}>
+                      <RefText text={point} />
+                    </li>
                   ))}
                 </ul>
               ) : (

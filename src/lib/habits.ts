@@ -21,6 +21,16 @@ export async function getHabits(user: User, today: Day, from: Day = historyStart
   return rows;
 }
 
+/** Nazivi navika ovog naloga, bez arhiviranih. */
+export async function getHabitNames(user: User, ids: string[]): Promise<{ id: string; name: string }[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await db().query<{ id: string; name: string }>(
+    "SELECT id, name FROM habits WHERE id = ANY ($2::bigint[]) AND owner_id = $1 AND archived_at IS NULL",
+    [user.id, ids],
+  );
+  return rows;
+}
+
 export type ArchivedHabit = { id: string; name: string };
 
 export async function getArchivedHabits(user: User): Promise<ArchivedHabit[]> {

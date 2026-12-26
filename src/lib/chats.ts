@@ -9,6 +9,9 @@ import { summarize, type Turn, type TurnFile } from "./rajka";
 import type { User } from "./session";
 import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
+import { getHabitNames } from "./habits";
+import { getItemStates } from "./items";
+import type { PlannerRef, ShownRef } from "./planner-refs";
 import type { Chat, ChatMemory, ChatMessage } from "./types";
 
 // U svakom upitu je $1 nalog koji gleda. Zajednički chat svi čitaju i u njemu pišu, a menja ga samo vlasnik.
@@ -51,7 +54,30 @@ export async function getMessages(user: User, chatId: string): Promise<ChatMessa
      WHERE m.chat_id = $2 AND ${IS_VISIBLE} ORDER BY m.id`,
     [user.id, chatId],
   );
-  return rows;
+  return withRefs(user, rows);
+}
+
+/** Uz svaki odgovor stavlja nađene obaveze i navike kakve su sada, bez obrisanih i tuđih privatnih. */
+async function withRefs(user: User, messages: Omit<ChatMessage, "refs">[]): Promise<ChatMessage[]> {
+  const all = messages.flatMap(({ info }) => info?.planner?.refs ?? []);
+  const idsOf = (wanted: PlannerRef["kind"]) => [...new Set(all.filter(({ kind }) => kind === wanted).map(({ id }) => id))];
+  const [items, habits] = await Promise.all([getItemStates(user, idsOf("task")), getHabitNames(user, idsOf("habit"))]);
+  const states = new Map<string, Omit<ShownRef, keyof PlannerRef>>([
+    ...items.map(({ id, title, day, status }) => [`task-${id}`, { title, day, status }] as const),
+    ...habits.map(({ id, name }) => [`habit-${id}`, { title: name, day: null, status: null }] as const),
+  ]);
+  return messages.map(({ info, ...message }) => {
+    if (!info?.planner) return { ...message, info, refs: [] };
+    const { refs = [], ...planner } = info.planner;
+    return {
+      ...message,
+      info: { ...info, planner },
+      refs: refs.flatMap((ref) => {
+        const state = states.get(`${ref.kind}-${ref.id}`);
+        return state ? [{ ...ref, ...state }] : [];
+      }),
+    };
+  });
 }
 
 export async function getMemory(user: User, chatId: string): Promise<ChatMemory | null> {

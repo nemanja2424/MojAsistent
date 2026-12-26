@@ -70,6 +70,7 @@ const UNDER_ANSWER: Row[] = [
   ["Zvučnik", "Čita odgovor naglas. Troši istu mesečnu granicu kao čitanje na ekranu Danas.", Volume2],
   ["Nov odgovor", "Rajka ponovo odgovara na poslednje pitanje.", RefreshCw],
   ["Tri tačke > Info", "Model, tokeni, krediti, šta je traženo na internetu i u obavezama, i koliko je trajalo.", Ellipsis],
+  ["Obaveze", "Naziv obaveze ili navike u odgovoru, tabeli ili na kartici je podvučen: dodirni ga i otvara se preko chata. Red ispod odgovora, npr. „Obaveze: danas“, otvara sve što je Rajka našla.", ListChecks],
   ["Izvori", "Strane iz kojih je odgovor. Vidi se samo kad ih ima.", Globe],
   ["Olovka", "Stoji ispod tvog poslednjeg pitanja: ispraviš ga i Rajka odgovara ponovo.", Pencil],
 ];

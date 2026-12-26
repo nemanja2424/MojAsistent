@@ -3,6 +3,7 @@
 import { addDays, weekday, type Day } from "@/lib/day";
 import { formatDate, formatPercent, formatValue, type Board, type Gantt, type Goals, type Timeline } from "@/lib/visuals";
 import { useApp } from "../../AppProvider";
+import { RefText } from "../PlannerRefs";
 import { SERIES_COLORS } from "./theme";
 import styles from "./visuals.module.css";
 
@@ -14,7 +15,9 @@ export function GoalsCard({ goals }: { goals: Goals }) {
         {goals.items.map(({ label, current, target, unit, note }, index) => (
           <li key={index} data-done={current >= target || undefined}>
             <div>
-              <span>{label}</span>
+              <span>
+                <RefText text={label} />
+              </span>
               <strong>{formatPercent(current / target)}</strong>
             </div>
             <progress max={target} value={Math.min(current, target)} aria-label={label} />
@@ -43,7 +46,7 @@ export function BoardCard({ board }: { board: Board }) {
             <ul>
               {cards.map(({ title, note, tag }, index) => (
                 <li key={index}>
-                  {title}
+                  <RefText text={title} />
                   {note && <small>{note}</small>}
                   {tag && <i>{tag}</i>}
                 </li>
@@ -69,7 +72,9 @@ export function TimelineCard({ timeline }: { timeline: Timeline }) {
               {when}
               {status && ` · ${STATUS[status]}`}
             </span>
-            <strong>{title}</strong>
+            <strong>
+              <RefText text={title} />
+            </strong>
             {text && <small>{text}</small>}
           </li>
         ))}
@@ -131,7 +136,7 @@ export function GanttCard({ gantt: { title, tasks } }: { gantt: Gantt }) {
           {tasks.map(({ name, start, end, group }, index) => (
             <li key={index}>
               <div>
-                {name}
+                <RefText text={name} />
                 <small>{start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`}</small>
               </div>
               <i

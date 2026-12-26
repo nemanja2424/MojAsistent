@@ -1,6 +1,7 @@
 import type { Day, Time } from "./day";
 import type { RepeatRule } from "./repeat";
 import type { AnswerInfo } from "./answer-info";
+import type { ShownRef } from "./planner-refs";
 import type { Source } from "./sources";
 
 export type Area = {
@@ -115,6 +116,8 @@ export type ChatMessage = {
   sources: Source[];
   /** Prazno kod pitanja i starijih odgovora. */
   info: AnswerInfo | null;
+  /** Obaveze i navike koje je Rajka našla za ovaj odgovor, a ovaj nalog sme da ih otvori. */
+  refs: ShownRef[];
   createdAt: Date;
 };
 

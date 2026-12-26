@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, Bookmark, ChevronDown, FileText, Film, HatGlasses, ListChecks, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
+import { ArrowDown, Bookmark, ChevronDown, FileText, Film, HatGlasses, Lock, Menu, Pencil, RefreshCw, SquarePen, Users, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -30,6 +30,7 @@ import { ContextButton, ContextSheet } from "./ContextSheet";
 import { EffortSheet } from "./EffortSheet";
 import { CopyButton } from "./Markdown";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
+import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
 import { useIncognito } from "./useIncognito";
 import { useSwipeOpen } from "./useSwipeOpen";
@@ -423,6 +424,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
         </button>
       </header>
 
+      <PlannerRefs messages={messages}>
       <div ref={scroller} className={styles.scroller} onScroll={onScroll}>
         <div ref={content} className={styles.thread}>
           {isMissing && (
@@ -489,15 +491,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                 <article className={styles.answer} aria-label="Rajka">
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
-                  {message.info?.looks && message.info.looks.length > 0 && (
-                    <p className={styles.looks}>
-                      <ListChecks size={16} aria-hidden="true" />
-                      <span>
-                        <span className={ui.srOnly}>Rajka je pogledala: </span>
-                        {message.info.looks.join(" · ")}
-                      </span>
-                    </p>
-                  )}
+                  <Looked message={message} />
                   <div className={styles.actions}>
                     <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
                     <button
@@ -588,6 +582,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           )}
         </div>
       </div>
+      </PlannerRefs>
 
       <div className={styles.bottom}>
         {isAway && (

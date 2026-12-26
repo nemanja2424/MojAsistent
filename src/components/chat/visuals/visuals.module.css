@@ -435,6 +435,17 @@
   overflow-wrap: anywhere;
 }
 
+/* Kad je na kartici jedna obaveza, dodiruje se cela kartica. */
+:is(.board li, .gantt li > div):has([data-ref]) {
+  position: relative;
+}
+
+:is(.board, .gantt, .events) [data-ref]:only-of-type::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
 .board small,
 .events small {
   color: var(--text-muted);
@@ -506,7 +517,7 @@
   background: var(--border-soft);
 }
 
-.events span {
+.events li > span {
   color: var(--text-muted);
   font-size: 0.8125rem;
 }
