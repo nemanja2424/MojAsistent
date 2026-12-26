@@ -5,7 +5,7 @@ import { cleanTitle, detectLanguage, type Language } from "./chat-text";
 import { askChatGpt, getChatGptModels, toChatGptError } from "./chatgpt";
 import { formatDay, type Day } from "./day";
 import { RajkaError } from "./rajka-error";
-import { findVisualError, NO_VISUALS_RULE, VISUAL_RULES } from "./visual-rules";
+import { findVisualError, NO_VISUALS_RULE, VISUAL_REMINDER, VISUAL_RULES } from "./visual-rules";
 import { joinAnswer, splitAnswer, withoutVisuals } from "./visuals";
 
 // NVIDIA modeli idu preko servisa koji prima isti oblik zahteva kao OpenAI, a ChatGPT modeli preko chatgpt.ts. Adresa se menja u .env.local, a modeli su u chat-models.ts.
@@ -226,7 +226,9 @@ type AnswerOptions = AnswerSettings & { chatId: string; signal: AbortSignal };
 
 async function* askNvidia(system: string, turns: Turn[], { model, think, visuals, signal }: AnswerOptions): AsyncGenerator<AnswerPart> {
   const maxTokens = think ? 12_000 : visuals ? 6000 : 3000;
-  const response = await requestAnswer(system, turns, { model, think, maxTokens, stream: true, signal });
+  const last = turns.at(-1)!;
+  const asked = visuals && last.content ? turns.with(-1, { ...last, content: `${last.content}\n\n${VISUAL_REMINDER}` }) : turns;
+  const response = await requestAnswer(system, asked, { model, think, maxTokens, stream: true, signal });
   for await (const event of readEvents(response.body!)) {
     if (event === "[DONE]") return;
     const data = JSON.parse(event);

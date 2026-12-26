@@ -5,7 +5,7 @@ import { parseVisual, type VisualKind } from "./visuals";
 /** Šalje se samo kad je uz pitanje uključena ikonica grafikona. */
 export const VISUAL_RULES = `Visuals:
 - You can draw in your answer by writing a fenced code block. The app shows it as a picture and the user does not see the code, so never mention blocks, JSON or Mermaid.
-- Draw when the user asks for it or when a picture explains better than words. Answer simple questions with text only. Usually one visual, at most three, with a sentence or two of text. Do not repeat the same data in a table or list.
+- Draw when the user asks for it or when a picture explains better than words. You can draw a bar chart, a SWOT analysis, a KPI dashboard and a flowchart (in Serbian: stubičasti grafikon, SWOT analiza, KPI panel, dijagram toka). Always draw these as a block, never as a Markdown table, also when the user asks for an example. Answer simple questions with text only. Usually one visual, at most three, with a sentence or two of text. Do not repeat the same data in a table or list.
 - Use only numbers from this conversation, its files, or facts you are sure of. If numbers are estimates or an example, say so in the text. Never invent data to fill a visual.
 - Write titles and labels in the language of the answer, and keep them short. A block starts on its own line, never inside a list or table.
 
@@ -35,6 +35,10 @@ A["Početak"] --> B{"Ima novca?"}
 B -->|"Da"| C["Kupi"]
 B -->|"Ne"| D["Sačekaj"]
 \`\`\``;
+
+/** Ide uz poslednje pitanje NVIDIA modelima: uputstvo sa početka umeju da zanemare i napišu običnu tabelu. */
+export const VISUAL_REMINDER =
+  "(App note, not from the user: drawing is on. Write every bar chart, SWOT and KPI dashboard as a ```prikaz block with JSON, and every flowchart as a ```mermaid block, never as a Markdown table. If no picture is needed, ignore this note. It does not change the language of your reply.)";
 
 /** Kad je crtanje isključeno, a Rajka je u istom razgovoru već crtala. */
 export const NO_VISUALS_RULE = "Drawing is now turned off. Do not write `prikaz` or `mermaid` blocks, even though you did earlier.";

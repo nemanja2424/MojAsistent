@@ -53,9 +53,15 @@ test("prikaz bez oznake koji još stiže nije zatvoren", () => {
   assert.deepEqual(splitAnswer(BAR.slice(0, 60)), [{ kind: "prikaz", code: BAR.slice(0, 60), isClosed: false }]);
 });
 
+test("zaboravljena zagrada se dodaje", () => {
+  const kpi = '{"type":"kpi","title":"Mesec","items":[{"label":"Prihodi","value":"1.900 €"},{"label":"Ocena {1}","value":"4,6 / 5"';
+  for (const end of ["]}", "}]", "}", "}]}}"]) assert.ok("visual" in parseVisual(kpi + end), end);
+});
+
 test("neispravan prikaz vraća opis greške", () => {
   assert.ok("visual" in parseVisual(BAR));
   assert.ok("error" in parseVisual("{"));
+  assert.ok("error" in parseVisual("nije JSON"));
   assert.ok("error" in parseVisual('{"type":"nepoznat"}'));
   const uneven = parseVisual(BAR.replace("[1200,null]", "[1200]"));
   assert.ok("error" in uneven && uneven.error.includes("one value for each label"));

@@ -53,11 +53,35 @@ export type Swot = z.infer<typeof swot>;
 export type Kpi = z.infer<typeof kpi>;
 export type Visual = z.infer<typeof visual>;
 
+/** Dodaje zagrade koje je model zaboravio i izbacuje suvišne. To je najčešća greška slabijih modela. */
+function fixBrackets(json: string): string {
+  const open: string[] = [];
+  const fixed = json.replace(/"(?:[^"\\]|\\.)*"|[{}[\]]/g, (sign) => {
+    if (sign === "{" || sign === "[") open.push(sign === "{" ? "}" : "]");
+    if (sign !== "}" && sign !== "]") return sign;
+    const match = open.lastIndexOf(sign);
+    return match === -1 ? "" : open.splice(match).reverse().join("");
+  });
+  return fixed + open.reverse().join("");
+}
+
+function parseJson(code: string): unknown {
+  try {
+    return JSON.parse(code);
+  } catch (error) {
+    try {
+      return JSON.parse(fixBrackets(code));
+    } catch {
+      throw error; // modelu treba greška iz onoga što je sam napisao
+    }
+  }
+}
+
 /** Prikaz iz bloka, ili opis greške na engleskom, koji ide modelu na ispravku. */
 export function parseVisual(code: string): { visual: Visual } | { error: string } {
   let data: unknown;
   try {
-    data = JSON.parse(code);
+    data = parseJson(code);
   } catch (error) {
     return { error: `Not valid JSON: ${(error as Error).message}` };
   }
