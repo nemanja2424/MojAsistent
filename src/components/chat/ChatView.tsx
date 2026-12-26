@@ -489,7 +489,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               <h2>{isIncognito ? "Ovaj chat ne ostaje u listi" : `Zdravo, ${user.name}. Šta te zanima?`}</h2>
               <p>
                 {isIncognito
-                  ? "Briše se kad otvoriš drugi chat, a možeš i da ga sačuvaš. Rajka u njemu ne koristi ono što zna o tebi. Pitanja i dalje idu AI servisu."
+                  ? `Briše se kad otvoriš drugi chat, a možeš i da ga sačuvaš. ${settings.seesPlanner ? "Rajka vidi tvoje obaveze i navike, ali ne i ono što zna o tebi" : "Rajka u njemu ne koristi ono što zna o tebi"}. Pitanja i dalje idu AI servisu.`
                   : "Ja sam Rajka, AI asistent. Umem da pogrešim, pa važne stvari proveri."}
               </p>
               <button type="button" className={ui.chip} aria-pressed={isIncognito} onClick={() => setIsNewIncognito(!isIncognito)}>

@@ -117,7 +117,7 @@ const RESULTS_RULES = `Web search:
 const MEMORY_RULE = `Memory: after your answer the app itself saves lasting facts about the user and their rules, and shows below your answer what it saved. When the user asks you to remember or forget something, only confirm in a word or two ("Važi."), without saying that it is already saved.`;
 const NO_MEMORY_RULE = "Memory: nothing from this chat is remembered for other chats. If the user asks you to remember something for later, say that in one sentence.";
 const NO_PLANNER_RULE =
-  "In this chat you cannot see the user's tasks and habits. If asked about them, say so, and that it is turned on in Podešavanja > Rajka and never works in an incognito chat.";
+  "In this chat you cannot see the user's tasks and habits. If asked about them, say so, and that it is turned on in Podešavanja > Rajka.";
 
 /** ChatGPT modeli kojima OpenAI preko pretplate nije dozvolio naše alate. Za njih se bira pre odgovora, kao za NVIDIA modele. */
 const refusesTools = new Set<string>();

@@ -132,7 +132,7 @@ Chat with Rajka
 - Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), question mark (this guide), model name (choose the model). Every chat remembers its own choice.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
 - Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
-- Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered.
+- Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
 - Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
 - Rajka can only look at tasks and habits, and only when that is turned on. She cannot add, change or finish them herself, but she can give a link that opens the window for adding, already filled in; tapping an underlined task name in her answer opens it.

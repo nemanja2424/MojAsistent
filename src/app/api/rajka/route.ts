@@ -110,7 +110,7 @@ export async function POST(request: Request) {
   // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi.
   if (question.mode !== "send" && web !== "agent") await deleteTask(started.questionId);
 
-  const planner = settings.seesPlanner && !started.isIncognito ? await openPlanner(user, today, !started.isPrivate) : null;
+  const planner = settings.seesPlanner ? await openPlanner(user, today, !started.isPrivate) : null;
 
   // Zajednički chat čitaju i drugi, a inkognito ne ostavlja trag.
   const canRemember = settings.remembers && started.isPrivate && !started.isIncognito;
