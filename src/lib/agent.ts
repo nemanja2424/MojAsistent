@@ -31,8 +31,8 @@ import { isDay } from "./validation";
 
 /** Dok se agent ne pokaže, plan prvo potvrđuje korisnik. Kad je false, posao kreće odmah. */
 const CONFIRM_PLAN = true;
-/** Spisak se pregleda pre skupljeg dela posla. */
-const CONFIRM_LIST = true;
+/** Kad je true, korisnik pregleda spisak pre ulaska u stavke. Kad je false, ulazi se u sve što se uklapa. */
+const CONFIRM_LIST = false;
 
 const AGENT_TIMEOUT = 45 * 60_000;
 /** Najviše odluka u jednom nastavku. */
@@ -514,11 +514,12 @@ class Agent {
     const { state } = this;
     let hint = "";
     let isChecked = false;
+    let isCollected = false;
     let idle = 0;
     for (let turn = 0; turn < MAX_STEPS; turn++) {
       if (state.kind === "list") {
         if (state.isReviewed) this.addSpares();
-        if (!state.isReviewed && unfinishedRows(state).length > 0 && this.hasEnoughRows(idle)) {
+        if (!state.isReviewed && (isCollected || this.hasEnoughRows(idle))) {
           await this.chooseRows();
           if (CONFIRM_LIST) return true;
           state.isReviewed = true;
@@ -535,6 +536,11 @@ class Agent {
       const mustGoOn = this.isExpanding && tools.includes("search") && idle === 0;
       const offered: Tool[] = [...tools, "calculate", ...(mustGoOn ? [] : (["finish"] as const))];
       const step = await this.ask(stepShape(offered), stepRules(this.input.today, offered), describeState(state, this.left, hint), { think: true });
+      if (step.tool === "finish" && state.kind === "list" && !state.isReviewed && activeRows(state).length > 0) {
+        // Model je zadovoljan spiskom, ali u stavke tek treba da se uđe.
+        isCollected = true;
+        continue;
+      }
       if (step.tool === "finish") {
         // Čitanje je uglavnom besplatno, pa se izdvojene strane otvore i kad je model već zadovoljan.
         if (this.waitingPages.length > 0 && !isChecked) await this.read({ ...step, urls: this.waitingPages.map(({ url }) => url) });
@@ -560,6 +566,10 @@ class Agent {
   async *write(): AsyncGenerator<AnswerPart> {
     const { state, input } = this;
     const { turns, summary, chatId, today, log, settings } = input;
+    // Posao zaustavljen pre odabira ima i kandidate preko granice koju je korisnik zadao.
+    if (state.kind === "list" && !state.canExceed && !state.isReviewed) {
+      for (const row of activeRows(state).slice(state.target)) Object.assign(row, { isDropped: true, reason: SPARE });
+    }
     const shown = await this.begin("write", "Pišem rezultat");
     const table = state.kind === "list" ? toTable(state) : "";
     const notes = state.notes.map(({ text, source }) => `- ${text}${source === null ? "" : ` [S${source + 1}]`}`).join("\n");

@@ -1,12 +1,13 @@
 import {
-  Bot, Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, ListChecks, MessageCircle,
-  Paperclip, Pencil, Plus, RefreshCw, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2, type LucideIcon,
+  Brain, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, Image as ImageIcon, List, ListChecks, MessageCircle,
+  Paperclip, Pencil, Plus, RefreshCw, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import help from "@/components/chat/help.module.css";
 import { PageHeader } from "@/components/PageHeader";
 import settings from "@/components/settings.module.css";
+import { RajkaIcon, type AppIcon } from "@/components/RajkaIcon";
 import { SettingsSection } from "@/components/SettingsSection";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_PAGE_IMAGES, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS } from "@/lib/chat-files";
 import { FIRST_WORD_SECONDS, MODELS, splitModels } from "@/lib/chat-models";
@@ -20,7 +21,7 @@ import { WEB_CHOICES } from "@/lib/web-modes";
 
 export const metadata: Metadata = { title: "Pomoć" };
 
-type Row = [name: string, text: string, Icon?: LucideIcon];
+type Row = [name: string, text: string, Icon?: AppIcon];
 
 function Rows({ rows }: { rows: Row[] }) {
   return (
@@ -51,7 +52,7 @@ const TOOLS: Row[] = [
   ["Mozak", "Rajka duže razmišlja: sporije, ali tačnije za račun, kod i teža pitanja. Uz GPT modele biraš nivo klizačem.", Brain],
   ["Grafikon", "Dozvoljava crtanje grafikona i dijagrama. Uključi ga samo kad ti treba, jer troši tokene uz svako pitanje.", ChartColumn],
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
-  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model i razmišljanje.", Bot],
+  ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model i razmišljanje.", RajkaIcon],
 ];
 
 const CHOOSING: Row[] = [
@@ -75,7 +76,8 @@ const UNDER_ANSWER: Row[] = [
 const AGENT: Row[] = [
   ["Kada", "Za veći posao: spisak firmi sa kontaktima, poređenje proizvoda, istraživanje propisa. Izaberi „Rajka radi sama“ u meniju globusa."],
   ["Plan", "Prvo ti pokaže šta je razumela i šta će tražiti. Dodirni „Kreni“, ili „Izmeni“ pa napiši šta da promeni."],
-  ["Pregled spiska", "Kad nađe kandidate, ti izbaciš višak ili dodaš svoje. Tek onda ulazi u svaku stavku posebno."],
+  ["Ulazak u stavke", "Sama izbaci ono što se ne uklapa, pa redom ulazi u sve ostalo. Ispod tabele piše šta je izbacila i zašto."],
+  ["Prekid", "Dodirni „Zaustavi“, pa „Napiši šta je nađeno“ za tabelu od onoga što je do tada skupila, ili „Nastavi“."],
   ["Broj stavki", "Broj je cilj: ako ima još dobrih i ostane kredita, nastavlja i preko njega. Za tačnu granicu napiši „najviše 15“ ili „tačno 15“."],
   ["Granica kredita", "Ne prelazi ono što je na klizaču. Kad stigne dotle, napiše šta ima, a dugme „Nastavi“ radi dalje."],
   ["Trajanje", "Više minuta. Radi i kad zaključaš telefon, a računar na kome je aplikacija mora da bude upaljen."],
@@ -135,7 +137,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={SlidersHorizontal} title="Dugmad uz polje za pisanje" value="Šta znači koja ikonica">
           <Rows rows={TOOLS} />
         </SettingsSection>
-        <SettingsSection Icon={Bot} title="Modeli" value="Šta vide, koliko troše i koji kada izabrati">
+        <SettingsSection Icon={RajkaIcon} title="Modeli" value="Šta vide, koliko troše i koji kada izabrati">
           <Rows rows={CHOOSING} />
           <div className={help.models}>
             {[...MODELS, ...newest].map((model) => (

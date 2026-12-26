@@ -1,4 +1,4 @@
-import { Bot, LogOut, Moon, Tag, Users, Volume2 } from "lucide-react";
+import { LogOut, Moon, Tag, Users, Volume2 } from "lucide-react";
 import type { Metadata } from "next";
 import { logout } from "@/app/prijava/actions";
 import { Accounts } from "@/components/Accounts";
@@ -8,6 +8,7 @@ import { SearchUsage } from "@/components/SearchUsage";
 import { Collapsed } from "@/components/Section";
 import settings from "@/components/settings.module.css";
 import { AddArea, ArchivedAreaRow, AreaRow, DayEndForm } from "@/components/SettingsForms";
+import { RajkaIcon } from "@/components/RajkaIcon";
 import { SettingsSection } from "@/components/SettingsSection";
 import styles from "@/components/ui.module.css";
 import { VoiceUsage } from "@/components/VoiceUsage";
@@ -59,7 +60,7 @@ export default async function SettingsPage() {
             </Collapsed>
           )}
         </SettingsSection>
-        <SettingsSection Icon={Bot} title="Rajka" value={chatGpt.isConnected ? "ChatGPT je povezan" : "ChatGPT nije povezan"}>
+        <SettingsSection Icon={RajkaIcon} title="Rajka" value={chatGpt.isConnected ? "ChatGPT je povezan" : "ChatGPT nije povezan"}>
           <p>{chatGpt.isConnected ? "ChatGPT modeli su u izboru modela u chatu." : "Uz ChatGPT pretplatu dobijaš još modela u chatu."}</p>
           {user.isAdmin ? <ChatGptLink isConnected={chatGpt.isConnected} /> : <p>Vezom upravlja vlasnik aplikacije.</p>}
           {searchUsage && <SearchUsage {...searchUsage} />}

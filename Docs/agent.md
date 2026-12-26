@@ -6,7 +6,7 @@
 
 1. **Plan** (`plan`): cilj, koraci, kolone i broj stavki. Korisnik ga potvrdi ili promeni rečenicom.
 2. **Skupljanje**: pretrage i čitanje strana, dok nema dovoljno kandidata. Na to ide najviše 40% granice.
-3. **Pregled spiska** (`review`): korisnik izbaci višak ili doda svoje. Samo kad zadatak ima spisak.
+3. **Odabir**: model izbaci ono što se ne uklapa i poređa ostale od najbolje. Ne čeka se korisnik.
 4. **Ulazak u svaku stavku**: otvara njen sajt i kontakt stranu, pa pretragom traži šta fali.
 5. **Provera i rezultat**: tabelu piše kod, a model samo uvod. Kod izveštaja model piše iz beležaka, sa izvorima.
 
@@ -28,7 +28,7 @@ Obične sajtove čita sama aplikacija, besplatno (`src/lib/read-site.ts`), i to 
 ## Gde se menja
 
 - `CONFIRM_PLAN` u `src/lib/agent.ts`: `false` ukida karticu plana, pa posao kreće odmah.
-- `CONFIRM_LIST` u istom fajlu: `false` ukida pregled spiska.
+- `CONFIRM_LIST` u istom fajlu: `true` vraća pregled spiska (`review`) posle odabira, pa korisnik sam skida i dodaje stavke.
 - Uputstva su u `src/lib/agent-prompts.ts`, a stanje i tabela u `src/lib/agent-state.ts`.
 
 ## Proba 26. decembra

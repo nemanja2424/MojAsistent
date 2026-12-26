@@ -1,15 +1,16 @@
 "use client";
 
-import { Bot, CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { RajkaIcon } from "./RajkaIcon";
 import styles from "./shell.module.css";
 
 const LINKS = [
   { href: "/", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
   { href: "/plan", label: "Plan", hint: "Sve što dolazi i otvorene odluke", Icon: CalendarDays },
-  { href: "/agent", label: "Rajka", hint: "Razgovor sa Rajkom, AI asistentom", Icon: Bot },
+  { href: "/agent", label: "Rajka", hint: "Razgovor sa Rajkom, AI asistentom", Icon: RajkaIcon },
 ];
 
 /** Iza tri tačkice */

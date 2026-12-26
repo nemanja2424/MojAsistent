@@ -1,4 +1,5 @@
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import type { AppIcon } from "./RajkaIcon";
 import styles from "./settings.module.css";
 
 /** Red u podešavanjima: ime i trenutno stanje, a ostalo se otvara dodirom. */
@@ -8,7 +9,7 @@ export function SettingsSection({
   value,
   children,
 }: {
-  Icon: LucideIcon;
+  Icon: AppIcon;
   title: string;
   value: string;
   children: React.ReactNode;

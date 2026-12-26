@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bot, Calculator, Check, ChevronDown, CircleAlert, FileText, Filter, ListChecks, Pencil, Play, Plus, Search, ShieldCheck, Table2,
+  Calculator, Check, ChevronDown, CircleAlert, FileText, Filter, ListChecks, Pencil, Play, Plus, Search, ShieldCheck, Table2,
   type LucideIcon,
 } from "lucide-react";
 import { useId, useState } from "react";
@@ -10,6 +10,7 @@ import { SPARE, type AgentAction, type AgentRow, type AgentStep, type AgentTask 
 import { formatCount } from "@/lib/format";
 import { siteName } from "@/lib/sources";
 import { useAction } from "../AppProvider";
+import { RajkaIcon } from "../RajkaIcon";
 import ui from "../ui.module.css";
 import styles from "./agent.module.css";
 
@@ -277,7 +278,7 @@ export function AgentCard({ task, isRunning, onAction, cap }: Props) {
         {state.steps.length > 0 && (
           <details>
             <summary>
-              <Bot size={18} aria-hidden="true" />
+              <RajkaIcon size={18} aria-hidden="true" />
               <span>
                 Rajka · koraka: {state.steps.length} · kredita: {formatCount(state.credits)}
               </span>
@@ -296,7 +297,7 @@ export function AgentCard({ task, isRunning, onAction, cap }: Props) {
   return (
     <section className={styles.card} aria-label="Posao koji Rajka radi">
       <header>
-        <Bot size={20} aria-hidden="true" />
+        <RajkaIcon size={20} aria-hidden="true" />
         <h3>{TITLES[status]}</h3>
       </header>
       {status === "plan" && isWaiting && <PlanView task={task} cap={cap} onAction={onAction} />}
