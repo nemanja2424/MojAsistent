@@ -11,6 +11,7 @@ import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
 import { readAnswer } from "@/lib/speech";
 import type { Chat, ChatMemory, ChatMessage } from "@/lib/types";
+import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
 import { useAction, useApp } from "../AppProvider";
 import { useReadAloud } from "../ReadAloud";
 import ui from "../ui.module.css";
@@ -20,8 +21,9 @@ import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
 import { ContextSheet } from "./ContextSheet";
 import { EffortSheet } from "./EffortSheet";
-import { CopyButton, Markdown } from "./Markdown";
-import { ModelSheet, useChatModel, type ChatGptChoice } from "./ModelSheet";
+import { CopyButton } from "./Markdown";
+import { ModelSheet, useChatModel, useVisuals, type ChatGptChoice } from "./ModelSheet";
+import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
 const SUGGESTIONS = [
@@ -142,6 +144,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
   const [preparing, setPreparing] = useState(0);
   const [think, setThink] = useState(false);
   const { model, chooseModel, effort, chooseEffort } = useChatModel(chatGpt.models);
+  const [visuals, setVisuals] = useVisuals();
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
@@ -247,7 +250,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort) }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -406,10 +409,10 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
                 </Question>
               ) : (
                 <article className={styles.answer} aria-label="Rajka">
-                  <Markdown text={message.content} />
+                  <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <div className={styles.actions}>
-                    <CopyButton label="Kopiraj odgovor" getText={() => message.content} />
+                    <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content)} />
                     <button
                       type="button"
                       className={ui.iconButton}
@@ -419,7 +422,8 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
                       onClick={() => {
                         if (isReading && readId === message.id) return stopReading();
                         setReadId(message.id);
-                        void startReading(readAnswer(message.content));
+                        // Sa oznakom bloka čitanje preskače i prikaz koji je model poslao bez nje.
+                        void startReading(readAnswer(joinAnswer(splitAnswer(message.content))));
                       }}
                     >
                       <Volume2 size={18} aria-hidden="true" />
@@ -450,7 +454,7 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             <>
               <Question question={active.question} showAuthor={showAuthors} userId={user.id} />
               <article className={styles.answer} aria-label="Rajka" aria-busy="true">
-                {active.text ? <Markdown text={active.text} /> : (
+                {active.text ? <Answer text={active.text} isLive /> : (
                   <Writing
                     label={
                       active.isThinking ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
@@ -513,6 +517,8 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
             onThink={setThink}
             effort={effort}
             onEffort={() => setIsEffortOpen(true)}
+            visuals={visuals}
+            onVisuals={setVisuals}
             isBusy={isBusy}
             onStop={stop}
             onSend={send}

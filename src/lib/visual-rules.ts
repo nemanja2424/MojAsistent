@@ -1,0 +1,56 @@
+import "server-only";
+import { createMermaid, MermaidError } from "mermaid";
+import { parseVisual, type VisualKind } from "./visuals";
+
+/** Šalje se samo kad je uz pitanje uključena ikonica grafikona. */
+export const VISUAL_RULES = `Visuals:
+- You can draw in your answer by writing a fenced code block. The app shows it as a picture and the user does not see the code, so never mention blocks, JSON or Mermaid.
+- Draw when the user asks for it or when a picture explains better than words. Answer simple questions with text only. Usually one visual, at most three, with a sentence or two of text. Do not repeat the same data in a table or list.
+- Use only numbers from this conversation, its files, or facts you are sure of. If numbers are estimates or an example, say so in the text. Never invent data to fill a visual.
+- Write titles and labels in the language of the answer, and keep them short. A block starts on its own line, never inside a list or table.
+
+The opening line (three backticks and \`prikaz\` or \`mermaid\`) and the closing line (three backticks) are required around every visual, as in the examples below. Without them the user sees raw code.
+
+\`prikaz\` holds one valid JSON object, in one of these shapes:
+
+Bar chart, to compare amounts. At most 24 labels and 6 series, one value per label, null if missing. "unit" is optional:
+\`\`\`prikaz
+{"type":"bar","title":"Prihodi i troškovi","unit":"€","labels":["Januar","Februar"],"series":[{"name":"Prihodi","values":[1200,900]},{"name":"Troškovi","values":[700,650]}]}
+\`\`\`
+
+SWOT, 1 to 8 short points in each part:
+\`\`\`prikaz
+{"type":"swot","title":"…","strengths":["…"],"weaknesses":["…"],"opportunities":["…"],"threats":["…"]}
+\`\`\`
+
+KPI dashboard, for several key numbers, 1 to 12 items. "change", "tone" (good, bad or neutral), "note" and "charts" (up to 4 bar chart objects as above) are optional:
+\`\`\`prikaz
+{"type":"kpi","title":"…","items":[{"label":"Prodaja","value":"12.400 €","change":"+8%","tone":"good","note":"u odnosu na maj"}],"charts":[]}
+\`\`\`
+
+\`mermaid\` holds a flowchart, for steps, processes and decisions. Put every label in quotes. At most 20 nodes. No colors, styles, icons, links or HTML:
+\`\`\`mermaid
+flowchart TD
+A["Početak"] --> B{"Ima novca?"}
+B -->|"Da"| C["Kupi"]
+B -->|"Ne"| D["Sačekaj"]
+\`\`\``;
+
+/** Kad je crtanje isključeno, a Rajka je u istom razgovoru već crtala. */
+export const NO_VISUALS_RULE = "Drawing is now turned off. Do not write `prikaz` or `mermaid` blocks, even though you did earlier.";
+
+const mermaid = createMermaid();
+
+/** Šta ne valja u bloku, na engleskom za model, ili null ako je ispravan. */
+export async function findVisualError(kind: VisualKind, code: string): Promise<string | null> {
+  if (kind === "prikaz") {
+    const result = parseVisual(code);
+    return "error" in result ? result.error : null;
+  }
+  try {
+    await mermaid.parse(code);
+    return null;
+  } catch (error) {
+    return error instanceof MermaidError ? error.message : String(error);
+  }
+}

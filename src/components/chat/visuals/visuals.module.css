@@ -1,0 +1,351 @@
+.answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.card,
+.diagram,
+.failed {
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.title {
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.title small {
+  margin-left: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.drawing {
+  display: grid;
+  place-items: center;
+  min-height: 8rem;
+  padding: 1rem;
+  border: 1px dashed var(--border-soft);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.diagram > .drawing {
+  border: 0;
+}
+
+.failed {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.failed summary {
+  min-height: 2.75rem;
+  color: var(--primary);
+  line-height: 2.75rem;
+  cursor: pointer;
+}
+
+.failed pre {
+  max-height: 16rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* --- grafikon --- */
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: -0.5rem -0.5rem 0.25rem 0;
+}
+
+.head .title {
+  padding-top: 0.5rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.legend li,
+.tooltip li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legend i {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+
+/* Mnogo stubića se pomera u stranu, a ne skuplja. */
+.plot {
+  overflow-x: auto;
+}
+
+.axis {
+  fill: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.value {
+  fill: var(--text);
+  font-size: 0.75rem;
+}
+
+.tooltip {
+  max-width: 14rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--raised);
+  font-size: 0.875rem;
+}
+
+.tooltip p,
+.tooltip span {
+  color: var(--text-muted);
+}
+
+.tooltip ul {
+  padding: 0;
+  list-style: none;
+}
+
+.tooltip i {
+  flex: none;
+  width: 0.75rem;
+  height: 0.1875rem;
+  border-radius: 1px;
+}
+
+.tooltip strong {
+  white-space: nowrap;
+}
+
+/* --- brojevi --- */
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
+  gap: 0.5rem;
+}
+
+.tiles > div {
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tiles dt,
+.tiles small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.tiles dd {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.tiles strong {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.change {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.change svg {
+  flex: none;
+}
+
+.change[data-tone="good"] {
+  color: #6fcf97;
+}
+
+.change[data-tone="bad"] {
+  color: var(--danger);
+}
+
+/* --- SWOT --- */
+
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.matrix section {
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  border-top: 2px solid var(--part);
+  border-radius: 0.5rem;
+  background: var(--raised);
+}
+
+.matrix [data-part="strengths"] {
+  --part: #199e70;
+}
+
+.matrix [data-part="weaknesses"] {
+  --part: #d95926;
+}
+
+.matrix [data-part="opportunities"] {
+  --part: #3987e5;
+}
+
+.matrix [data-part="threats"] {
+  --part: #d55181;
+}
+
+.matrix h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+}
+
+.matrix svg {
+  flex: none;
+  color: var(--part);
+}
+
+.matrix ul {
+  margin-top: 0.375rem;
+  padding-left: 1.125rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.matrix li + li {
+  margin-top: 0.25rem;
+}
+
+/* --- dijagram --- */
+
+.diagram > button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.diagram > button > svg {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.3125rem;
+  border-radius: 0.375rem;
+  background: var(--raised);
+  color: var(--text-muted);
+}
+
+.preview {
+  display: grid;
+  justify-items: center;
+}
+
+.preview > svg {
+  height: auto;
+  max-height: min(30rem, 70dvh);
+}
+
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--background);
+  color: var(--text);
+}
+
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.viewerBar {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: calc(0.375rem + env(safe-area-inset-top)) 0.5rem 0.375rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.viewerBar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Pomera se samo prstom ili točkićem, a uveličavanje sa dva prsta radi Viewer. */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-content: safe center;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.stage svg {
+  display: block;
+  width: 100%;
+  max-width: none !important; /* Mermaid upisuje svoju najveću širinu u sam SVG */
+  height: 100%;
+}
+
+@media (hover: hover) {
+  .diagram > button:hover > svg {
+    color: var(--text);
+  }
+}

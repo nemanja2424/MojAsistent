@@ -7,18 +7,20 @@ import {
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
-import { answerTimeout, streamAnswer, suggestTitle, type Thinking } from "@/lib/rajka";
+import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "@/lib/rajka";
 import { RajkaError } from "@/lib/rajka-error";
 import { getUser } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
 
-/** Chat ostaje zauzet malo duže od najdužeg odgovora, za slučaj da se server ugasi usred njega. */
-const busySeconds = (model: ChatModel) => answerTimeout(model) / 1000 + 30;
+/** Chat ostaje zauzet malo duže od najdužeg odgovora i ispravke prikaza, za slučaj da se server ugasi usred njega. */
+const busySeconds = (model: ChatModel) => (answerTimeout(model) + FIX_TIMEOUT) / 1000 + 30;
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files"> & { modelId: unknown; think: boolean; effort: unknown }) | null {
+type Asked = Omit<Question, "files"> & { modelId: unknown; think: boolean; effort: unknown; visuals: boolean };
+
+function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   let body: unknown;
   try {
     body = JSON.parse(String(input));
@@ -26,7 +28,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think, effort } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort, visuals } = body as Record<string, unknown>;
   if (mode !== "send" && mode !== "retry" && mode !== "edit") return null;
   if (chatId !== null && !isId(chatId)) return null;
   if (chatId === null && mode !== "send") return null;
@@ -34,7 +36,7 @@ function readQuestion(input: unknown, hasFiles: boolean): (Omit<Question, "files
   if (question.length > MAX_MESSAGE) return null;
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
-  return { chatId, mode, text: question, modelId: model, think: think === true, effort };
+  return { chatId, mode, text: question, modelId: model, think: think === true, effort, visuals: visuals === true };
 }
 
 /** Prima pitanje i fajlove (FormData: `question` je JSON, a `files` prilozi) i šalje odgovor dok nastaje, red po red u JSON-u (`ChatEvent`). */
@@ -80,7 +82,8 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      void answer(started, today, { model, think: question.think, effort: findEffort(model, question.effort) }, send).finally(() => {
+      const { think, visuals } = question;
+      void answer(started, today, { model, think, effort: findEffort(model, question.effort), visuals }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -101,7 +104,7 @@ export async function POST(request: Request) {
 async function answer(
   started: Started,
   today: Day,
-  options: Thinking & { model: ChatModel },
+  options: AnswerSettings,
   send: (event: ChatEvent) => void,
 ) {
   const { chatId, questionId, turns, summary } = started;
@@ -124,6 +127,7 @@ async function answer(
         }
       }
       if (!text.trim()) problem = "Rajka nije napisala odgovor. Pokušaj ponovo.";
+      else if (options.visuals && !isPartial) text = await fixVisuals(text, options.model, controller.signal);
     } catch (error) {
       isPartial = true;
       if (!controller.signal.aborted) problem = error instanceof RajkaError ? error.message : "Nešto nije u redu. Pokušaj ponovo.";

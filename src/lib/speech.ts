@@ -194,7 +194,11 @@ const MAX_PART = 300;
 /** Markdown bez oznaka. Svaki red postaje rečenica, a kod i adrese se preskaču. */
 function plainAnswer(markdown: string, isEnglish: boolean): string {
   return markdown
-    .replace(/^ *(```|~~~)[^\n]*\n[\s\S]*?(?:^ *\1 *$|(?![\s\S]))/gm, isEnglish ? "The code is in the message.\n" : "Kod je u poruci.\n")
+    .replace(/^ *(```|~~~) *(\w*)[^\n]*\n[\s\S]*?(?:^ *\1 *$|(?![\s\S]))/gm, (_, fence, language) => {
+      const isVisual = language === "prikaz" || language === "mermaid";
+      if (isEnglish) return isVisual ? "The chart is in the message.\n" : "The code is in the message.\n";
+      return isVisual ? "Prikaz je u poruci.\n" : "Kod je u poruci.\n";
+    })
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "link")

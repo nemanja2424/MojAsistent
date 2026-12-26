@@ -737,6 +737,17 @@
   opacity: 0.7;
 }
 
+/* Na najužim telefonima strelica ustupa mesto imenu modela. */
+@media (max-width: 24rem) {
+  .modelButton {
+    padding: 0 0.375rem;
+  }
+
+  .modelButton svg {
+    display: none;
+  }
+}
+
 /* --- lista chatova --- */
 
 .drawer {

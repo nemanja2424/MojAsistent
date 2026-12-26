@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Brain, ChevronDown, FileText, Film, Plus, Square, X } from "lucide-react";
+import { ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Plus, Square, X } from "lucide-react";
 import { useRef } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
@@ -25,6 +25,9 @@ type Props = {
   /** Nivo razmišljanja ChatGPT modela. */
   effort: string | null;
   onEffort: () => void;
+  /** Uz pitanje ide i uputstvo za crtanje. */
+  visuals: boolean;
+  onVisuals: (visuals: boolean) => void;
   tokens: number;
   onContext: () => void;
   model: ChatModel;
@@ -40,7 +43,7 @@ type Props = {
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, tokens, onContext } = props;
-  const { effort, onEffort, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
+  const { effort, onEffort, visuals, onVisuals, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const isEditing = onCancelEdit !== null;
   const percent = contextPercent(tokens, model);
@@ -189,6 +192,16 @@ export function Composer(props: Props) {
               </span>
             </button>
           )}
+          <button
+            type="button"
+            className={styles.tool}
+            aria-pressed={visuals}
+            aria-label="Grafikoni i dijagrami"
+            title={visuals ? "Rajka može da crta grafikone i dijagrame" : "Uključi grafikone i dijagrame"}
+            onClick={() => onVisuals(!visuals)}
+          >
+            <ChartColumn size={20} aria-hidden="true" />
+          </button>
           <button
             type="button"
             className={styles.tool}

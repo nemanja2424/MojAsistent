@@ -10,6 +10,7 @@ import { ChoiceList } from "./ChoiceList";
 
 const MODEL_KEY = "rajka-model";
 const EFFORT_KEY = "rajka-razmisljanje:";
+const VISUALS_KEY = "rajka-prikazi";
 
 export type ChatGptChoice = { isConnected: boolean; models: ChatModel[]; error: string; canManage: boolean };
 
@@ -34,6 +35,12 @@ export function useChatModel(chatGptModels: ChatModel[]) {
   const model = findModel(id, [...MODELS, ...chatGptModels]);
   const [effort, chooseEffort] = useStored(EFFORT_KEY + model.id);
   return { model, chooseModel: (next: ChatModel) => storeModel(next.id), effort: findEffort(model, effort), chooseEffort };
+}
+
+/** Da li Rajka sme da crta. Osnovno je isključeno, jer uputstvo za crtanje troši tokene uz svako pitanje. */
+export function useVisuals(): [boolean, (isOn: boolean) => void] {
+  const [value, store] = useStored(VISUALS_KEY);
+  return [value === "da", (isOn) => store(isOn ? "da" : "ne")];
 }
 
 export function ModelSheet({
