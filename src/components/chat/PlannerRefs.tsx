@@ -86,9 +86,9 @@ function RefRow({ shown: { kind, title, day, status }, onOpen }: { shown: ShownR
 }
 
 /** Naziv koji se dodiruje. Nije pravo dugme, jer se dugme u rečenici ne prelama u novi red. */
-export function RefLink({ group, children }: { group: RefGroup; children: React.ReactNode }) {
+export function RefLink({ groups, children }: { groups: RefGroup[]; children: React.ReactNode }) {
   const { open } = usePlannerRefs();
-  const act = () => open(group.refs);
+  const act = () => open(groups.flatMap(({ refs }) => refs));
   return (
     <span
       role="button"
@@ -108,14 +108,14 @@ export function RefLink({ group, children }: { group: RefGroup; children: React.
   );
 }
 
-/** Tekst iz prikaza, npr. sa kartice, u kome se nazivi dodiruju. */
-export function RefText({ text }: { text: string }) {
+/** Tekst iz prikaza u kome se nazivi dodiruju. `isName` je mesto na kome stoji samo naziv, kao naslov kartice. */
+export function RefText({ text, isName = false }: { text: string; isName?: boolean }) {
   const { groups } = usePlannerRefs();
-  const pieces = splitByRefs(text, groups);
-  if (!pieces.some(({ group }) => group)) return text;
+  const pieces = splitByRefs(text, groups, isName);
+  if (!pieces.some(({ groups: named }) => named.length > 0)) return text;
   return (
     <span>
-      {pieces.map(({ text: part, group }, index) => (group ? <RefLink key={index} group={group}>{part}</RefLink> : part))}
+      {pieces.map(({ text: part, groups: named }, index) => (named.length > 0 ? <RefLink key={index} groups={named}>{part}</RefLink> : part))}
     </span>
   );
 }

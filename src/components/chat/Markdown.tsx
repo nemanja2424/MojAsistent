@@ -76,9 +76,9 @@ const linkRefs = (groups: RefGroup[]) => () => (tree: TreeNode) => {
         visit(child);
         return [child];
       }
-      return splitByRefs(child.value, groups).map(({ text, group }) =>
-        group
-          ? { type: "element", tagName: "a", properties: { href: `${REF_LINK}${groups.indexOf(group)}` }, children: [toNode(text)] }
+      return splitByRefs(child.value, groups).map(({ text, groups: named }) =>
+        named.length > 0
+          ? { type: "element", tagName: "a", properties: { href: `${REF_LINK}${named.map((group) => groups.indexOf(group)).join("-")}` }, children: [toNode(text)] }
           : toNode(text),
       );
     });
@@ -88,8 +88,8 @@ const linkRefs = (groups: RefGroup[]) => () => (tree: TreeNode) => {
 
 function Anchor({ href, children }: { href?: string; children?: React.ReactNode }) {
   const { groups } = usePlannerRefs();
-  const group = href?.startsWith(REF_LINK) ? groups[Number(href.slice(REF_LINK.length))] : undefined;
-  if (group) return <RefLink group={group}>{children}</RefLink>;
+  const named = href?.startsWith(REF_LINK) ? href.slice(REF_LINK.length).split("-").flatMap((index) => groups[Number(index)] ?? []) : [];
+  if (named.length > 0) return <RefLink groups={named}>{children}</RefLink>;
   return (
     <a href={href} target="_blank" rel="noreferrer">
       {children}

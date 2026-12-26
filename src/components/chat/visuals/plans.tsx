@@ -16,7 +16,7 @@ export function GoalsCard({ goals }: { goals: Goals }) {
           <li key={index} data-done={current >= target || undefined}>
             <div>
               <span>
-                <RefText text={label} />
+                <RefText text={label} isName />
               </span>
               <strong>{formatPercent(current / target)}</strong>
             </div>
@@ -46,7 +46,7 @@ export function BoardCard({ board }: { board: Board }) {
             <ul>
               {cards.map(({ title, note, tag }, index) => (
                 <li key={index}>
-                  <RefText text={title} />
+                  <RefText text={title} isName />
                   {note && <small>{note}</small>}
                   {tag && <i>{tag}</i>}
                 </li>
@@ -73,7 +73,7 @@ export function TimelineCard({ timeline }: { timeline: Timeline }) {
               {status && ` · ${STATUS[status]}`}
             </span>
             <strong>
-              <RefText text={title} />
+              <RefText text={title} isName />
             </strong>
             {text && <small>{text}</small>}
           </li>
@@ -136,7 +136,7 @@ export function GanttCard({ gantt: { title, tasks } }: { gantt: Gantt }) {
           {tasks.map(({ name, start, end, group }, index) => (
             <li key={index}>
               <div>
-                <RefText text={name} />
+                <RefText text={name} isName />
                 <small>{start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`}</small>
               </div>
               <i

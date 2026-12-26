@@ -36,7 +36,9 @@ export function groupRefs(refs: ShownRef[]): RefGroup[] {
   return [...groups.values()].sort((one, other) => other.keys[0].length - one.keys[0].length);
 }
 
-export type RefPiece = { text: string; group: RefGroup | null };
+/** Bez grupa je običan tekst. Više njih je kad naziv podjednako liči na nekoliko obaveza, pa se bira. */
+export type RefPiece = { text: string; groups: RefGroup[] };
+const MAX_CHOICES = 4;
 
 const isLetter = (character: string | undefined) => character !== undefined && /[\p{L}\p{N}]/u.test(character);
 
@@ -49,32 +51,104 @@ function findName(plain: string, key: string, isTaken: (start: number, end: numb
   return -1;
 }
 
-/** Tekst isečen na nazive i ostalo. Isti naziv se u jednom tekstu označava samo prvi put. */
-export function splitByRefs(text: string, groups: RefGroup[]): RefPiece[] {
+// --- sličan naziv ---
+
+/** Reči koje same ne znače nijednu određenu obavezu, kao „9 obaveza“. */
+export const GENERAL_WORDS = /^(obavez|zadat|zadac|navik|task|danas|sutra)/;
+
+const wordsOf = (plain: string) => plain.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
+
+/** Koliko slova treba dodati, obrisati ili zameniti. */
+function distance(one: string, other: string): number {
+  let row = Array.from({ length: other.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= one.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= other.length; j++) {
+      next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (one[i - 1] === other[j - 1] ? 0 : 1)));
+    }
+    row = next;
+  }
+  return row[other.length];
+}
+
+/** Ista reč u drugom padežu ili sa ispravljenom slovnom greškom. */
+function isSameWord(one: string, other: string): boolean {
+  if (one === other) return true;
+  const longest = Math.max(one.length, other.length);
+  if (Math.min(one.length, other.length) < 4) return false;
+  let shared = 0;
+  while (shared < longest && one[shared] === other[shared]) shared += 1;
+  return (shared >= 4 && shared >= longest * 0.6) || (longest >= 5 && distance(one, other) <= (longest >= 8 ? 2 : 1));
+}
+
+/**
+ * Koliko reči iz `part` ima u nazivu, ili 0 kad nije dovoljno slično. Bar dve reči moraju da se slažu, i to od početka naziva.
+ * U prikazu je na tom mestu samo naziv (`isName`), pa je tamo dovoljna i jedna, ako je to ceo tekst.
+ */
+function likeness(part: string[], name: string[], isName: boolean): number {
+  const left = [...name.entries()];
+  const matched: { word: string; index: number }[] = [];
+  for (const word of part) {
+    const place = left.findIndex(([, other]) => isSameWord(word, other));
+    if (place >= 0) matched.push({ word, index: left.splice(place, 1)[0][0] });
+  }
+  if (matched.length === 0 || Math.min(...matched.map(({ index }) => index)) > 1) return 0;
+  if (matched.length >= 2) return matched.length / part.length >= 0.6 ? matched.length : 0;
+  return isName && part.length === 1 && part[0].length >= 4 && !GENERAL_WORDS.test(part[0]) ? 1 : 0;
+}
+
+/** Delovi rečenice: naziv je obično pre crte, zareza ili zagrade. */
+function* partsOf(text: string): Generator<{ start: number; end: number }> {
+  const breaks = /\s[—–-]\s|[:;,.()|•·\n"„“”]/g;
+  let start = 0;
+  for (const { index, 0: mark } of text.matchAll(breaks)) {
+    yield { start, end: index };
+    start = index + mark.length;
+  }
+  yield { start, end: text.length };
+}
+
+/**
+ * Tekst isečen na nazive i ostalo. Isti naziv se u jednom tekstu označava samo prvi put.
+ * Prvo se traži tačan naziv, pa sličan, jer model ume da ga skrati ili da mu ispravi slovnu grešku.
+ */
+export function splitByRefs(text: string, groups: RefGroup[], isName = false): RefPiece[] {
+  if (groups.length === 0) return [{ text, groups: [] }];
   const plain = fold(text);
   // Dugačak naziv na kartici model ume da skrati sa tri tačke.
   const cut = /^\s*(.{15,}?)\s*(?:…|\.\.\.)\s*$/.exec(plain)?.[1];
   const shortened = cut ? groups.filter(({ keys }) => keys.some((key) => key.startsWith(cut))) : [];
-  if (shortened.length === 1) return [{ text, group: shortened[0] }];
+  if (shortened.length > 0 && shortened.length <= MAX_CHOICES) return [{ text, groups: shortened }];
 
-  const found: { start: number; end: number; group: RefGroup }[] = [];
+  const found: { start: number; end: number; groups: RefGroup[] }[] = [];
   const isTaken = (start: number, end: number) => found.some((other) => start < other.end && end > other.start);
   for (const group of groups) {
     for (const key of group.keys) {
       const start = findName(plain, key, isTaken);
       if (start < 0) continue;
-      found.push({ start, end: start + key.length, group });
+      found.push({ start, end: start + key.length, groups: [group] });
       break;
     }
+  }
+  for (const part of partsOf(text)) {
+    const words = wordsOf(plain.slice(part.start, part.end));
+    if (words.length === 0 || isTaken(part.start, part.end)) continue;
+    const free = groups.filter((group) => !found.some((other) => other.groups.includes(group)));
+    const scores = free.map((group) => likeness(words, wordsOf(group.keys[0]), isName));
+    const best = Math.max(0, ...scores);
+    const closest = free.filter((_, index) => scores[index] === best);
+    if (best === 0 || closest.length > MAX_CHOICES) continue;
+    const inside = plain.slice(part.start, part.end);
+    found.push({ start: part.end - inside.trimStart().length, end: part.start + inside.trimEnd().length, groups: closest });
   }
   found.sort((one, other) => one.start - other.start);
   const pieces: RefPiece[] = [];
   let position = 0;
-  for (const { start, end, group } of found) {
-    if (start > position) pieces.push({ text: text.slice(position, start), group: null });
-    pieces.push({ text: text.slice(start, end), group });
+  for (const { start, end, groups: named } of found) {
+    if (start > position) pieces.push({ text: text.slice(position, start), groups: [] });
+    pieces.push({ text: text.slice(start, end), groups: named });
     position = end;
   }
-  if (position < text.length) pieces.push({ text: text.slice(position), group: null });
+  if (position < text.length) pieces.push({ text: text.slice(position), groups: [] });
   return pieces;
 }

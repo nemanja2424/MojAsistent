@@ -64,7 +64,8 @@ test("spisak kaže šta kasni i da nije ceo", () => {
   const text = describeTasks([task({ day: "2026-12-24", dueTime: "14:00", areaName: "Posao" }), task({ day: TODAY, more: 3 })], 230, "1", TODAY);
   assert.match(text, /^230 tasks found\. Only the first 5 are below/);
   assert.match(text, /planned for 2026-12-24 \(četvrtak\) at 14:00 \| open, LATE \| area Posao/);
-  assert.match(text, /repeats, 3 more dates/);
+  assert.match(text, /repeats: this is the first date, and 3 more of the same task are included/);
+  assert.match(describeTasks([task({ more: 9 }), task({})], 11, "1", TODAY), /^11 tasks found\. They are dates of 2 different tasks, all listed below\./);
   assert.match(describeTasks([task({ isPrivate: false, ownerId: "2", ownerName: "Iva" })], 1, "1", TODAY), /^1 task found\.\n.*shared, added by Iva$/);
   assert.equal(describeTasks([], 0, "1", TODAY), "No matching tasks.");
 });

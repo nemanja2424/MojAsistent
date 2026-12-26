@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { addDays, endOfMonth, formatDay, formatShortDay, formatWeek, isValidDay, startOfWeek, weekday, type Day } from "./day.ts";
 import { describeSchedule } from "./habit-schedule.ts";
+import { GENERAL_WORDS } from "./planner-refs.ts";
 import { plainText } from "./quick-entry.ts";
 import type { Habit, Item } from "./types";
 
@@ -136,9 +137,6 @@ function isNamed(area: string, question: string): boolean {
   return names.length === 0 || names.some((name) => stems(name).some((stem) => words.some((word) => word.startsWith(stem))));
 }
 
-/** Reči iz pitanja koje nisu deo naziva obaveze. */
-const GENERAL_WORDS = /^(obavez|zadat|zadac|navik|task|danas|sutra)/;
-
 /**
  * Izbacuje ono što je model dodao, a korisnik nije tražio. Nemotron je na „koje obaveze imam za danas“ sam birao oblast,
  * pa je rezultat bio prazan. Bez tog filtera rezultat je širi, ali uvek tačan.
@@ -214,7 +212,7 @@ export function describeTasks(tasks: FoundTask[], total: number, userId: string,
       status === "open" ? (day && day < today ? "open, LATE" : "open")
         : status === "done" ? `finished on ${withDay(finishedOn!)}${closedById && closedById !== userId ? ` by ${closedByName}` : ""}`
         : "dropped",
-      more > 0 && `repeats, ${more} more ${more === 1 ? "date" : "dates"} in this result`,
+      more > 0 && `repeats: this is the first date, and ${more} more of the same task ${more === 1 ? "is" : "are"} included in the total`,
       areaName && `area ${areaName}`,
       !isPrivate && `shared${ownerId === userId ? "" : `, added by ${ownerName}`}`,
       note && `note: ${oneLine(note, noteLimit(tasks.length))}`,
@@ -222,7 +220,9 @@ export function describeTasks(tasks: FoundTask[], total: number, userId: string,
   });
   const listed = tasks.reduce((sum, { more }) => sum + 1 + more, 0);
   const rest = listed < total ? ` Only the first ${listed} are below. Use a shorter period, an area or a word to see others, or overview for counts.` : "";
-  return `${total} ${total === 1 ? "task" : "tasks"} found.${rest}\n${lines.join("\n")}`;
+  // Bez ovoga je Nemotron ponovljene termine predstavio kao druge obaveze čiji naziv ne vidi.
+  const all = !rest && listed > tasks.length ? ` They are dates of ${tasks.length} different tasks, all listed below.` : "";
+  return `${total} ${total === 1 ? "task" : "tasks"} found.${rest}${all}\n${lines.join("\n")}`;
 }
 
 export type OverviewRow = { name: string | null; finished: number; open: number; late: number; dropped: number };
