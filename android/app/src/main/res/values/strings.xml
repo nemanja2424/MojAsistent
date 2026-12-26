@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MojAsistent</string>
+    <string name="title_activity_main">MojAsistent</string>
+    <string name="package_name">website.nemanja.mojasistent</string>
+    <string name="custom_url_scheme">website.nemanja.mojasistent</string>
+    <string name="leave_swipe">Prevuci još jednom za izlaz</string>
+    <string name="leave_press">Pritisni još jednom za izlaz</string>
+</resources>

@@ -1,13 +1,15 @@
 "use client";
 
 import { AppWindow, ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
 import { MAX_MESSAGE } from "@/lib/validation";
 import { findWebChoice, type WebMode } from "@/lib/web-modes";
+import { isAndroidApp } from "../nativeApp";
 import ui from "../ui.module.css";
+import { AddFileSheet } from "./AddFileSheet";
 import type { Draft } from "./attachments";
 import styles from "./chat.module.css";
 import { useHold } from "./useHold";
@@ -55,6 +57,7 @@ export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
   const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
+  const [isAdding, setIsAdding] = useState(false);
   const globe = useHold(onWeb, web !== "off" ? onWebOff : null);
   const isEditing = onCancelEdit !== null;
   const isTooLong = text.trim().length > MAX_MESSAGE;
@@ -167,7 +170,7 @@ export function Composer(props: Props) {
             aria-label="Dodaj fajl"
             title="Dodaj sliku, video, PDF ili tekstualni fajl"
             disabled={isEditing}
-            onClick={() => picker.current?.click()}
+            onClick={() => (isAndroidApp() ? setIsAdding(true) : picker.current?.click())}
           >
             <Plus size={22} aria-hidden="true" />
           </button>
@@ -271,6 +274,7 @@ export function Composer(props: Props) {
           )}
         </div>
       </div>
+      {isAdding && <AddFileSheet onAdd={onAddFiles} onClose={() => setIsAdding(false)} />}
     </form>
   );
 }

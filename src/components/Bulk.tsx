@@ -61,6 +61,7 @@ export function BulkProvider({
     if (!isActive) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      event.preventDefault(); // javlja `closeTop` da je nešto zatvoreno
       setIsActive(false);
       setIds(new Set());
     };

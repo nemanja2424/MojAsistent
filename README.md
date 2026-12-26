@@ -13,6 +13,18 @@ Na računaru otvori http://localhost:3000.
 
 Na telefonu, preko iste Wi-Fi mreže, otvori `http://ADRESA:3000`. ADRESA je „IPv4 Address“ Wi-Fi kartice iz komande `ipconfig`. Adresa koju Next.js ispiše pod „Network“ može da pripada VMware-u, pa preko nje telefon ne radi.
 
+## Android aplikacija
+
+Otvara https://nemanja.website, pa izmene na sajtu stižu same. Nov APK treba samo kad se promeni nešto u folderima `android` i `mobile`, ili u `capacitor.config.json`:
+
+```
+npm run apk
+```
+
+Pravi `android/MojAsistent.apk`. Traži Android Studio na računaru.
+
+Ključ za potpis i njegova lozinka su van projekta, u folderu `.mojasistent/android` korisnika na računaru. **Sačuvaj kopiju tog foldera i van računara.** Bez njega nov APK ne može da se instalira preko starog, nego stari prvo mora da se obriše.
+
 ## Glas za čitanje naglas
 
 Sa ključem `GOOGLE_TTS_KEY` u `.env.local` čita Google glas (Chirp3-HD), i ekran Danas i Rajkine odgovore, pa tekst koji se čita ide Google-u. Besplatno je milion znakova mesečno. Aplikacija broji znakove u tabeli `voice_usage` i staje na granici iz tabele `voice_settings`. Taj brojač resetuje i granicu menja samo nalog sa ID-em `RESET_USER_ID` (`src/lib/google-voice.ts`), u Podešavanjima > Rajka. Bez obzira na to, u jednom mesecu se nikad ne šalje više od `STOP_MONTHLY`, ispod besplatnih milion. Ne prelazi na druge vrste Google glasova: neke se plaćaju od prvog znaka.

@@ -4,6 +4,9 @@ import { CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Sea
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { closeTop } from "./closeTop";
+import { EDGE_SWIPE, setEdges } from "./gestures";
+import { isAndroidApp, Shell } from "./nativeApp";
 import { findPage } from "./pageHistory";
 import { RajkaIcon } from "./RajkaIcon";
 import styles from "./shell.module.css";
@@ -75,6 +78,30 @@ function useSwipeNavigation(pathname: string) {
   return shownPath;
 }
 
+/**
+ * „Nazad“ u Android aplikaciji: prvo zatvara ono što je otvoreno preko strane, pa ide korak unazad, a sa tri glavne strane izlazi.
+ * Android i pokret sa desne ivice javlja kao „nazad“, a ovde on vodi samo napred, isto kao povlačenje nalevo.
+ */
+function useAndroidBack() {
+  useEffect(() => {
+    if (!isAndroidApp()) return;
+    const measure = () => void Shell.getEdges().then(setEdges);
+    measure();
+    window.addEventListener("resize", measure);
+    const listener = Shell.addListener("back", ({ edge }) => {
+      if (closeTop()) return;
+      const side = edge === "right" ? 1 : -1;
+      const isMain = SWIPED.some((paths) => paths.includes(window.location.pathname));
+      if (side === -1 && isMain) void Shell.leave();
+      else document.dispatchEvent(new CustomEvent(EDGE_SWIPE, { detail: side }));
+    });
+    return () => {
+      window.removeEventListener("resize", measure);
+      void listener.then((handle) => handle.remove());
+    };
+  }, []);
+}
+
 const isUnder = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 /** Koliko prst treba da pređe nadole da zatvori meni. */
@@ -85,6 +112,7 @@ export function Navigation() {
   const router = useRouter();
   /** U traci je nova strana označena čim se prst pusti. */
   const shownPath = useSwipeNavigation(pathname);
+  useAndroidBack();
   const [open, setOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   /** Gde je prst spušten, da se otvoren meni zatvori povlačenjem nadole, i kad pokret krene pored njega. */
@@ -97,6 +125,7 @@ export function Navigation() {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      event.preventDefault(); // javlja `closeTop` da je nešto zatvoreno
       setOpen(false);
       moreButton.current?.focus();
     };

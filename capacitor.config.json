@@ -1,0 +1,19 @@
+{
+  "appId": "website.nemanja.mojasistent",
+  "appName": "MojAsistent",
+  "webDir": "mobile",
+  "backgroundColor": "#050505",
+  "server": {
+    "url": "https://nemanja.website",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "appendUserAgent": "MojAsistentApp"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "DARK"
+    }
+  }
+}

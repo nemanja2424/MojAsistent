@@ -142,7 +142,7 @@ Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
 | Aplikacija | Next.js (App Router), TypeScript, bez posebnog Flask servisa |
 | Baza | PostgreSQL, paket `pg`, numerisane SQL migracije koje se puštaju kroz psql |
 | Hosting | Postojeći VPS, Apache kao proxy, systemd servis |
-| Telefon | PWA, Web Push obaveštenja; ceo prikaz je umanjen na 80% (`PHONE_ZOOM` u `src/app/layout.tsx`) |
+| Telefon | Android aplikacija (Capacitor 8) koja otvara sajt sa VPS-a, kao APK van prodavnice; ceo prikaz je umanjen na 80% (`PHONE_ZOOM` u `src/app/layout.tsx`) |
 | Podsetnici | systemd timer koji svakog minuta pokreće skriptu na serveru |
 | Prijava | Izbor naloga i lozinka, duga sesija u httpOnly kolačiću, ograničen broj pokušaja po nalogu |
 | Backup | Dnevni `pg_dump`, uz jednu kopiju van VPS-a |

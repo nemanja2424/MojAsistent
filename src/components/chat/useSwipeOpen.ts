@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import { GESTURE_START, isFreeForSwipe } from "../gestures";
+import { EDGE_SWIPE, GESTURE_START, isFreeForSwipe } from "../gestures";
 
 const OPEN_DISTANCE = 60;
 
@@ -37,16 +37,21 @@ export function useSwipeOpen(ref: RefObject<HTMLElement | null>, onOpen: () => v
     const onEnd = () => {
       start = null;
     };
+    const onEdge = (event: Event) => {
+      if ((event as CustomEvent<number>).detail === 1) onOpen();
+    };
 
     root.addEventListener("touchstart", onStart, { passive: true });
     root.addEventListener("touchmove", onMove, { passive: false });
     root.addEventListener("touchend", onEnd);
     root.addEventListener("touchcancel", onEnd);
+    document.addEventListener(EDGE_SWIPE, onEdge);
     return () => {
       root.removeEventListener("touchstart", onStart);
       root.removeEventListener("touchmove", onMove);
       root.removeEventListener("touchend", onEnd);
       root.removeEventListener("touchcancel", onEnd);
+      document.removeEventListener(EDGE_SWIPE, onEdge);
     };
   }, [ref, onOpen]);
 }

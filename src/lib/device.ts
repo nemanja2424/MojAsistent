@@ -1,6 +1,6 @@
-// Redosled je bitan: Edge i Opera u opisu navode i Chrome, a Chrome i Safari.
+// Redosled je bitan: Android aplikacija, Edge i Opera u opisu navode i Chrome, a Chrome i Safari.
 const BROWSERS: [RegExp, string][] = [
-  [/Edg/, "Edge"], [/OPR\//, "Opera"], [/SamsungBrowser/, "Samsung Internet"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"],
+  [/MojAsistentApp/, "aplikacija"], [/Edg/, "Edge"], [/OPR\//, "Opera"], [/SamsungBrowser/, "Samsung Internet"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"],
 ];
 const SYSTEMS: [RegExp, string][] = [
   [/Android/, "Android telefon"], [/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Windows/, "Windows računar"], [/Macintosh/, "Mac računar"], [/Linux/, "Linux računar"],

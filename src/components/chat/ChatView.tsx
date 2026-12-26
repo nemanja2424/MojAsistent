@@ -25,6 +25,7 @@ import ui from "../ui.module.css";
 import { AgentCard } from "./AgentCard";
 import { AnswerMenu } from "./AnswerMenu";
 import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments";
+import { ChatImage } from "./ChatImage";
 import { ChatList } from "./ChatList";
 import { ChatSheet } from "./ChatSheet";
 import { Composer } from "./Composer";
@@ -811,10 +812,7 @@ function Question({
           {question.files.map(({ key, name, kind, url }) => (
             <li key={key}>
               {url ? (
-                <a href={url} target="_blank" rel="noreferrer" title={name}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- privatna slika, već umanjena */}
-                  <img src={url} alt={name} />
-                </a>
+                <ChatImage url={url} name={name} />
               ) : (
                 <span className={styles.file}>
                   {kind === "video" ? <Film size={18} aria-hidden="true" /> : <FileText size={18} aria-hidden="true" />}

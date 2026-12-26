@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { isOnEdge } from "./gestures";
 
 /** Prst mora ovoliko da se pomeri da bi se znalo da li pomera prozor ili radi nešto drugo. */
 const START = 6;
@@ -35,7 +36,7 @@ export function useSwipeClose(ref: RefObject<HTMLDialogElement | null>, directio
 
     const onStart = (event: TouchEvent) => {
       start = null;
-      if (!dialog.open || isDragging || isClosing || event.touches.length !== 1) return;
+      if (!dialog.open || isDragging || isClosing || event.touches.length !== 1 || (!isDown && isOnEdge(event))) return;
       // Na širokom ekranu prozor stoji na sredini, pa nema gde da se spusti.
       if (isDown && window.matchMedia("(min-width: 48rem)").matches) return;
       const target = event.target as Element;

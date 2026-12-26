@@ -1,6 +1,6 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { GESTURE_START, isFreeForSwipe } from "./gestures";
+import { EDGE_SWIPE, GESTURE_START, isFreeForSwipe } from "./gestures";
 
 /** Umesto adrese: korak kroz istoriju, na stranu sa koje je otvorena ova, ili na onu sa koje se vratilo. */
 export const BACK = "nazad";
@@ -73,6 +73,26 @@ export function useSwipePages({ findTarget, isGoing, go }: { findTarget: (side: 
       for (const part of getParts()) part.style.transform = part.style.opacity = "";
     };
 
+    const open = (href: string, to: 1 | -1, from: Look) => {
+      // Izbledela ostaje na ekranu dok nova ne stigne.
+      leaving.current = slide(from, { x: `${-to * 30}%`, opacity: 0.3 }, "forwards");
+      enters.current = to;
+      go(href);
+      // Korak kroz istoriju vodi pregledač, pa se ne vidi u `isGoing`.
+      if (href !== BACK && href !== FORWARD) return;
+      timer.current = setTimeout(() => {
+        enters.current = null;
+        restore();
+      }, STEP_TIMEOUT);
+    };
+
+    /** Android javlja samo gotov pokret, pa strana prelazi odjednom. */
+    const onEdge = (event: Event) => {
+      const to = (event as CustomEvent<1 | -1>).detail;
+      const href = side || leaving.current.length > 0 ? null : findTarget(to);
+      if (href) open(href, to, REST);
+    };
+
     const onStart = (event: TouchEvent) => {
       // Drugi prst prekida pokret.
       if (side) return finish(event);
@@ -118,17 +138,7 @@ export function useSwipePages({ findTarget, isGoing, go }: { findTarget: (side: 
       const from = look();
       clear();
       if (event.type === "touchend" && target && (distance > window.innerWidth * DISTANCE || isFast)) {
-        // Izbledela ostaje na ekranu dok nova ne stigne.
-        leaving.current = slide(from, { x: `${-side * 30}%`, opacity: 0.3 }, "forwards");
-        enters.current = side;
-        go(target);
-        // Korak kroz istoriju vodi pregledač, pa se ne vidi u `isGoing`.
-        if (target === BACK || target === FORWARD) {
-          timer.current = setTimeout(() => {
-            enters.current = null;
-            restore();
-          }, STEP_TIMEOUT);
-        }
+        open(target, side, from);
       } else slide(from, REST);
       side = null;
     };
@@ -137,11 +147,13 @@ export function useSwipePages({ findTarget, isGoing, go }: { findTarget: (side: 
     document.addEventListener("touchmove", onMove, { passive: false });
     document.addEventListener("touchend", finish);
     document.addEventListener("touchcancel", finish);
+    document.addEventListener(EDGE_SWIPE, onEdge);
     return () => {
       document.removeEventListener("touchstart", onStart);
       document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", finish);
       document.removeEventListener("touchcancel", finish);
+      document.removeEventListener(EDGE_SWIPE, onEdge);
       if (side) clear();
     };
   }, [findTarget, isGoing, go]);

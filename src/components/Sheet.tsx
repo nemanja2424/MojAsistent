@@ -15,7 +15,7 @@ export function Sheet({
   children,
 }: {
   title: string;
-  /** Kad ima nesačuvanih izmena, dodir pored prozora ga ne zatvara, a povlačenje prvo pita. */
+  /** Kad ima nesačuvanih izmena, dodir pored prozora ga ne zatvara, a povlačenje, Esc i „nazad“ prvo pitaju. */
   isDirty: boolean;
   /** Zatvoren prozor koji ostaje na strani čuva ono što je u njemu upisano. */
   isOpen?: boolean;
@@ -50,6 +50,12 @@ export function Sheet({
       ref={ref}
       className={styles.sheet}
       aria-labelledby={titleId}
+      onCancel={(event) => {
+        // Esc ili „nazad“ na telefonu. Isti događaj šalje i odustajanje od izbora fajla u prozoru.
+        if (event.target !== ref.current || !isBlocked) return;
+        event.preventDefault();
+        ask();
+      }}
       onClose={() => {
         // U razvoju React dva puta pokreće efekat, pa „close“ može da stigne i dok je prozor otvoren.
         if (!ref.current?.open) onClose();

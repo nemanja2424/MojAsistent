@@ -1,0 +1,59 @@
+apply plugin: 'com.android.application'
+
+// Ključ i lozinka su van projekta. Bez njih se pravi samo nepotpisan APK, koji telefon ne prima.
+def keyFile = new File(System.getProperty("user.home"), ".mojasistent/android/kljuc.properties")
+def keyInfo = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { keyInfo.load(it) }
+
+android {
+    namespace = "website.nemanja.mojasistent"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "website.nemanja.mojasistent"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Raste sa svakim pravljenjem, pa se nov APK uvek instalira preko starog.
+        versionCode((int) (System.currentTimeMillis() / 60000))
+        versionName "1.0"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile new File(keyFile.parentFile, keyInfo["file"])
+                storePassword keyInfo["password"]
+                keyAlias keyInfo["alias"]
+                keyPassword keyInfo["password"]
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (keyFile.exists()) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
