@@ -4,9 +4,10 @@ import { CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Sea
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { findPage } from "./pageHistory";
 import { RajkaIcon } from "./RajkaIcon";
 import styles from "./shell.module.css";
-import { useSwipePages } from "./useSwipePages";
+import { BACK, FORWARD, useSwipePages } from "./useSwipePages";
 
 const LINKS = [
   { href: "/danas", label: "Danas", hint: "Današnje obaveze i navike", Icon: Sun },
@@ -45,21 +46,36 @@ function useSwipeNavigation(pathname: string) {
   }, [index, pathname, params]);
 
   const go = useCallback(
-    (href: string) =>
-      start(() => {
-        showPath(href);
-        router.push(visited.current[href] ?? href);
-      }),
+    (href: string) => {
+      if (href !== BACK && href !== FORWARD) {
+        return start(() => {
+          showPath(href);
+          router.push(visited.current[href] ?? href);
+        });
+      }
+      const page = findPage(href === BACK ? -1 : 1);
+      if (page) return window.history.go(page.steps);
+      if (href === FORWARD) return;
+      // Otvorena je direktno, npr. iz kartice ili prečice, pa se ide na stranu iznad nje.
+      const above = document.querySelector<HTMLAnchorElement>("main [data-back]");
+      start(() => router.replace(above ? above.pathname + above.search : "/danas"));
+    },
     [router, showPath],
   );
-  useSwipePages({
-    previous: SWIPED[index - 1]?.[0] ?? null,
-    next: index === -1 ? null : (SWIPED[index + 1]?.[0] ?? null),
-    isGoing,
-    go,
-  });
+  const findTarget = useCallback(
+    (side: 1 | -1) => {
+      if (index !== -1) return SWIPED[index + side]?.[0] ?? null;
+      // Van tri glavne strane: nadesno samo nazad, a nalevo samo napred. Kad napred nema ničega, strana se ne pomera.
+      if (side === -1) return BACK;
+      return findPage(1) ? FORWARD : null;
+    },
+    [index],
+  );
+  useSwipePages({ findTarget, isGoing, go });
   return shownPath;
 }
+
+const isUnder = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 /** Koliko prst treba da pređe nadole da zatvori meni. */
 const SWIPE = 40;
@@ -73,7 +89,7 @@ export function Navigation() {
   const moreButton = useRef<HTMLButtonElement>(null);
   /** Gde je prst spušten, da se otvoren meni zatvori povlačenjem nadole, i kad pokret krene pored njega. */
   const pressedAt = useRef<number | null>(null);
-  const isCurrent = (href: string) => shownPath === href || shownPath.startsWith(`${href}/`);
+  const isCurrent = (href: string) => isUnder(shownPath, href);
   const current = (href: string) => (isCurrent(href) ? "page" : undefined);
   const close = () => setOpen(false);
 

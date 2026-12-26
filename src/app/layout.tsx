@@ -10,7 +10,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/** Koliko je sve umanjeno na telefonu, kao zoom u pregledaču. Računar ovo ne gleda. */
+const PHONE_ZOOM = 0.8;
+
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: PHONE_ZOOM,
+  // Iste granice: inače bi Chrome umanjenu stranu smatrao nepodešenom za telefon, pa bi uvećavao polje u koje se piše i kasnio na dodir.
+  minimumScale: PHONE_ZOOM,
+  maximumScale: PHONE_ZOOM,
   themeColor: "#050505",
   viewportFit: "cover",
   // Tastatura na Androidu smanjuje stranicu, pa ne prekriva prozor za unos.

@@ -139,6 +139,7 @@ const FILES: Row[] = [
 
 const GESTURES: Row[] = [
   ["Povuci levo ili desno", "Prelazi između strana Danas, Plan i Rajka. Kreni malo dalje od same ivice ekrana. Kod Rajke se vraćaš u isti chat, a započeta poruka te čeka."],
+  ["Na ostalim stranama", "Povuci nadesno za nazad, na primer iz Naloga u Podešavanja, a nalevo za napred, opet u Nalog. Ako nije bilo vraćanja, nalevo ne radi ništa."],
   ["Kod Rajke zdesna nalevo", "Otvara listu chatova, a sleva nadesno je zatvara."],
   ["Povuci nadole", "Zatvara meni. Radi i kad prst krene iznad menija."],
   ["Zadrži globus", "Gasi internet."],

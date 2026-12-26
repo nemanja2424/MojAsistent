@@ -1,5 +1,4 @@
-import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
+import { BackLink } from "./BackLink";
 import { ShowOption } from "./ShowOption";
 import styles from "./shell.module.css";
 
@@ -7,12 +6,7 @@ import styles from "./shell.module.css";
 export function PageHeader({ title, subtitle, back }: { title: string; subtitle?: string; back?: { href: string; label: string } }) {
   return (
     <header className={styles.header}>
-      {back && (
-        <Link href={back.href} className={styles.back}>
-          <ChevronLeft size={20} aria-hidden="true" />
-          {back.label}
-        </Link>
-      )}
+      {back && <BackLink {...back} />}
       <h1>{title}</h1>
       {subtitle && <p>{subtitle}</p>}
       <ShowOption />

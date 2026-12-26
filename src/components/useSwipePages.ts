@@ -2,6 +2,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { GESTURE_START, isFreeForSwipe } from "./gestures";
 
+/** Umesto adrese: korak kroz istoriju, na stranu sa koje je otvorena ova, ili na onu sa koje se vratilo. */
+export const BACK = "nazad";
+export const FORWARD = "napred";
+/** Ako se posle ovoliko ne otvori strana iz istorije, ova se vraća na mesto. */
+const STEP_TIMEOUT = 1500;
+
 /** Strana se menja posle ovolikog dela širine ekrana, ili posle kraćeg ali brzog pokreta (piksela u milisekundi). */
 const DISTANCE = 0.25;
 const SPEED = 0.5;
@@ -26,31 +32,38 @@ const slide = (from: Look, to: Look, fill: FillMode = "none") =>
 
 /**
  * Povlačenje prstom prelazi na susednu stranu. Strana prati prst, a nova ulazi sa strane sa koje je povučena.
- * `next` je strana desno od ove (povlačenje nalevo), a `previous` levo. null: na tu stranu se ne ide.
- * `go` mora da bude ista funkcija u svakom iscrtavanju.
+ * `findTarget` kaže kuda se ide: 1 je desno od ove (povlačenje nalevo), a -1 levo. null: na tu stranu se ne ide.
+ * Obe funkcije moraju da budu iste u svakom iscrtavanju dok se strana ne promeni.
  */
-export function useSwipePages({ previous, next, isGoing, go }: { previous: string | null; next: string | null; isGoing: boolean; go: (href: string) => void }) {
+export function useSwipePages({ findTarget, isGoing, go }: { findTarget: (side: 1 | -1) => string | null; isGoing: boolean; go: (href: string) => void }) {
   const pathname = usePathname();
   /** Sa koje strane ulazi nova: 1 je desna. */
   const enters = useRef<1 | -1 | null>(null);
   const leaving = useRef<Animation[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const restore = () => {
+    clearTimeout(timer.current);
+    for (const animation of leaving.current) animation.cancel();
+    leaving.current = [];
+  };
 
   useLayoutEffect(() => {
+    restore();
     if (enters.current) slide({ x: `${enters.current * 30}%`, opacity: 0 }, REST);
     enters.current = null;
   }, [pathname]);
 
   // Ako se nova strana nije otvorila, stara se vraća na mesto.
   useEffect(() => {
-    if (isGoing) return;
-    for (const animation of leaving.current) animation.cancel();
-    leaving.current = [];
+    if (!isGoing) restore();
   }, [isGoing]);
 
   useEffect(() => {
-    if (isGoing || (!previous && !next)) return;
+    if (isGoing) return;
     let start: { x: number; y: number } | null = null;
     let side: 1 | -1 | null = null;
+    let target: string | null = null;
     let distance = 0;
     let speed = 0;
     let last = { x: 0, time: 0 };
@@ -64,7 +77,7 @@ export function useSwipePages({ previous, next, isGoing, go }: { previous: strin
       // Drugi prst prekida pokret.
       if (side) return finish(event);
       start = null;
-      if (document.querySelector(BUSY) || !isFreeForSwipe(event)) return;
+      if (leaving.current.length > 0 || document.querySelector(BUSY) || !isFreeForSwipe(event)) return;
       const { clientX, clientY } = event.touches[0];
       start = { x: clientX, y: clientY };
       last = { x: clientX, time: event.timeStamp };
@@ -78,11 +91,13 @@ export function useSwipePages({ previous, next, isGoing, go }: { previous: strin
       if (!side) {
         const aside = Math.abs(clientY - start.y);
         if (Math.max(Math.abs(left), aside) < GESTURE_START) return;
-        if (Math.abs(left) <= aside || !event.cancelable || !(left > 0 ? next : previous)) {
+        const wanted = left > 0 ? 1 : -1;
+        target = Math.abs(left) > aside && event.cancelable ? findTarget(wanted) : null;
+        if (!target) {
           start = null;
           return;
         }
-        side = left > 0 ? 1 : -1;
+        side = wanted;
       }
       event.preventDefault(); // da pregledač ne ode nazad ili ne skroluje
       speed = (side * (last.x - clientX)) / Math.max(1, event.timeStamp - last.time);
@@ -100,14 +115,20 @@ export function useSwipePages({ previous, next, isGoing, go }: { previous: strin
       if (!side) return;
       // Prst koji je pre puštanja zastao više nije brz.
       const isFast = speed > SPEED && event.timeStamp - last.time < 100 && distance > GESTURE_START * 5;
-      const href = side === 1 ? next : previous;
       const from = look();
       clear();
-      if (event.type === "touchend" && href && (distance > window.innerWidth * DISTANCE || isFast)) {
+      if (event.type === "touchend" && target && (distance > window.innerWidth * DISTANCE || isFast)) {
         // Izbledela ostaje na ekranu dok nova ne stigne.
         leaving.current = slide(from, { x: `${-side * 30}%`, opacity: 0.3 }, "forwards");
         enters.current = side;
-        go(href);
+        go(target);
+        // Korak kroz istoriju vodi pregledač, pa se ne vidi u `isGoing`.
+        if (target === BACK || target === FORWARD) {
+          timer.current = setTimeout(() => {
+            enters.current = null;
+            restore();
+          }, STEP_TIMEOUT);
+        }
       } else slide(from, REST);
       side = null;
     };
@@ -123,5 +144,5 @@ export function useSwipePages({ previous, next, isGoing, go }: { previous: strin
       document.removeEventListener("touchcancel", finish);
       if (side) clear();
     };
-  }, [previous, next, isGoing, go]);
+  }, [findTarget, isGoing, go]);
 }
