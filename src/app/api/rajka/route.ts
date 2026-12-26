@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   const today = await getToday(user);
   let started: Started;
   try {
-    started = await startAnswer(user, { ...question, files }, busySeconds(model));
+    started = await startAnswer(user, { ...question, files }, model.contextLimit, busySeconds(model));
   } catch (error) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });
     throw error;
@@ -114,7 +114,7 @@ async function answer(
   try {
     send({ type: "start", chatId, questionId });
     try {
-      for await (const part of streamAnswer({ turns, summary, today, ...options }, controller.signal)) {
+      for await (const part of streamAnswer({ turns, chatId, summary, today, ...options }, controller.signal)) {
         if (part.type === "thinking") send({ type: "thinking" });
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;
@@ -143,7 +143,7 @@ async function answer(
         send({ type: "title" });
       }
     }
-    if (await summarizeIfFull(chatId)) send({ type: "summary" });
+    if (await summarizeIfFull(chatId, options.model)) send({ type: "summary" });
   } catch (error) {
     console.error("Rajka:", error);
     send({ type: "error", message: "Odgovor nije sačuvan. Pokušaj ponovo." });

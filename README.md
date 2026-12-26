@@ -27,7 +27,7 @@ Modeli koji mogu da se izaberu u chatu su u `src/lib/chat-models.ts`, zajedno sa
 
 ChatGPT modeli rade preko pretplate vlasnika aplikacije, bez API ključa. Povezuje se u chatu, ispod spiska modela, ili u Podešavanjima > Rajka. Propusnica se čuva na serveru, u `.mojasistent/chatgpt.json` u folderu naloga koji ga pokreće, a druga putanja se zadaje kao `CHATGPT_FILE`. Taj fajl čuvaj kao lozinku. Pri selidbi na drugi server ChatGPT poveži ponovo.
 
-Granica konteksta je u kodu: `CONTEXT_LIMIT` u `src/lib/chat-memory.ts`. Testovi modela su u folderu [Docs](Docs/README.md).
+Granicu konteksta ima svaki model svoju, u kodu: NVIDIA modeli u `src/lib/chat-models.ts`, a ChatGPT modeli u `src/lib/chatgpt.ts`. Testovi modela su u folderu [Docs](Docs/README.md).
 
 ## Provere
 

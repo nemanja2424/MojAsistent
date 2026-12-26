@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, SUMMARIZE_AT, visibleMedia } from "./chat-memory";
+import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, summarizeAt, visibleMedia } from "./chat-memory";
+import type { ChatModel } from "./chat-models";
 import type { Attachment } from "./chat-upload";
 import { db } from "./db";
 import { summarize, type Turn, type TurnFile } from "./rajka";
@@ -180,7 +181,7 @@ export type Question = {
 export type Started = { chatId: string; questionId: string; title: string; summary: string; turns: Turn[] };
 
 /** Čuva pitanje i zauzima chat, da u njemu ne nastaju dva odgovora odjednom. */
-export const startAnswer = (user: User, { chatId, mode, text, files }: Question, seconds: number): Promise<Started> =>
+export const startAnswer = (user: User, { chatId, mode, text, files }: Question, contextLimit: number, seconds: number): Promise<Started> =>
   transaction(async (client) => {
     const { rows: chats } = chatId
       ? await client.query<{ id: string; title: string; summary: string; summary_until: string }>(
@@ -221,7 +222,8 @@ export const startAnswer = (user: User, { chatId, mode, text, files }: Question,
       }
     }
 
-    const turns = dropOverflow(await readTurns(client, { chatId: id, after: summary_until, until: questionId, withMedia: true }));
+    const stored = await readTurns(client, { chatId: id, after: summary_until, until: questionId, withMedia: true });
+    const turns = dropOverflow(stored, contextLimit);
     return { chatId: id, questionId, title, summary, turns };
   });
 
@@ -265,24 +267,24 @@ export const runningAnswers = (globalForChats.runningAnswers ??= new Map());
 const runningSummaries = (globalForChats.runningSummaries ??= new Set());
 
 /**
- * Sažima stariji deo razgovora kad se kontekst napuni. Poslednja pitanja ostaju od reči do reči.
+ * Sažima stariji deo razgovora kad se napuni kontekst modela koji je upravo odgovorio. Poslednja pitanja ostaju od reči do reči.
  * Vraća true ako je sažetak promenjen. Ako ne uspe, pokušava se ponovo posle sledećeg odgovora.
  */
-export async function summarizeIfFull(chatId: string): Promise<boolean> {
+export async function summarizeIfFull(chatId: string, model: ChatModel): Promise<boolean> {
   if (runningSummaries.has(chatId)) return false;
   runningSummaries.add(chatId);
   try {
     const { rows } = await db().query<{ context_tokens: number; summary: string; summary_until: string; last_id: string }>(
       `SELECT context_tokens, summary, summary_until, (SELECT max(id) FROM chat_messages WHERE chat_id = c.id) AS last_id
        FROM chats c WHERE id = $1 AND context_tokens >= $2`,
-      [chatId, SUMMARIZE_AT],
+      [chatId, summarizeAt(model.contextLimit)],
     );
     if (rows.length === 0) return false;
     const [{ summary, summary_until, last_id }] = rows;
     const turns = await readTurns(db(), { chatId, after: summary_until, until: last_id, withMedia: false });
-    const start = keepFrom(turns);
+    const start = keepFrom(turns, model.contextLimit);
     if (start === 0) return false;
-    const next = await summarize(summary, turns.slice(0, start));
+    const next = await summarize(summary, turns.slice(0, start), model);
     const kept = turns.slice(start).reduce((sum, turn) => sum + turn.tokens, 0);
     // Ako je vlasnik u međuvremenu ispravio sažetak, važi njegova verzija.
     const { rowCount } = await db().query(

@@ -43,7 +43,7 @@ export function Composer(props: Props) {
   const { effort, onEffort, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const isEditing = onCancelEdit !== null;
-  const percent = contextPercent(tokens);
+  const percent = contextPercent(tokens, model);
   const isTooLong = text.trim().length > MAX_MESSAGE;
   const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
   const unseen = isEditing

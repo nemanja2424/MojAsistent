@@ -1,13 +1,19 @@
-/** Koliko razgovora Rajka drži pred sobom, i kad ga sažima. Model prima više, ali je tada sporiji. */
-export const CONTEXT_LIMIT = 80_000;
-export const SUMMARIZE_AT = CONTEXT_LIMIT * 0.8;
+// Granicu ima svaki model svoju (`contextLimit` u chat-models.ts), a ovde je šta iz nje sledi.
+
+/** Od ovoliko tokena stariji deo razgovora se sažima. */
+export const summarizeAt = (contextLimit: number) => contextLimit * 0.8;
 /** Ovoliko poslednjih tokena ostaje od reči do reči. */
-const KEEP_TOKENS = 20_000;
+const keepTokens = (contextLimit: number) => Math.max(20_000, contextLimit / 5);
+/** Duži razgovor dobija i duži sažetak. */
+export const summaryWords = (contextLimit: number) => (contextLimit > 80_000 ? 800 : 450);
 /** Bar ovoliko poslednjih pitanja se ne sažima, ni kad je uz njih velik fajl. */
 const KEEP_QUESTIONS = 2;
-/** Dotle se stiže samo ako sažimanje stalno ne uspeva; tada se izostavljaju najstarije poruke. */
-const HARD_LIMIT = CONTEXT_LIMIT * 2;
-export const MAX_SUMMARY = 8000;
+/**
+ * Dotle se stiže kad sažimanje stalno ne uspeva, ili kad se dug razgovor nastavi modelom sa manjom granicom.
+ * Tada se za taj odgovor izostavljaju najstarije poruke. Nijedan model ne prima mnogo više od 250.000.
+ */
+const hardLimit = (contextLimit: number) => Math.min(contextLimit * 2, 250_000);
+export const MAX_SUMMARY = 12_000;
 
 /** Izmereno na srpskom: oko 2,7 znakova po tokenu. Tačan broj stiže tek uz odgovor. */
 export const estimateTokens = (characters: number) => Math.ceil(characters / 2.7);
@@ -15,14 +21,14 @@ export const estimateTokens = (characters: number) => Math.ceil(characters / 2.7
 type Sized = { role: "user" | "assistant"; tokens: number };
 
 /** Indeks prve poruke koja ostaje od reči do reči. Uvek je to pitanje; 0 znači da nema šta da se sažme. */
-export function keepFrom(turns: Sized[]): number {
+export function keepFrom(turns: Sized[], contextLimit: number): number {
   let start = 0;
   let tokens = 0;
   let questions = 0;
   for (let index = turns.length - 1; index >= 0; index--) {
     tokens += turns[index].tokens;
     if (turns[index].role !== "user") continue;
-    if (tokens > KEEP_TOKENS && questions >= KEEP_QUESTIONS) break;
+    if (tokens > keepTokens(contextLimit) && questions >= KEEP_QUESTIONS) break;
     start = index;
     questions += 1;
   }
@@ -30,10 +36,10 @@ export function keepFrom(turns: Sized[]): number {
 }
 
 /** Bez najstarijih poruka, ako je razgovor prevelik i za sam model. Poslednje pitanje uvek ostaje. */
-export function dropOverflow<T extends Sized>(turns: T[]): T[] {
+export function dropOverflow<T extends Sized>(turns: T[], contextLimit: number): T[] {
   let tokens = turns.reduce((sum, turn) => sum + turn.tokens, 0);
   let start = 0;
-  while (start < turns.length - 1 && (tokens > HARD_LIMIT || turns[start].role === "assistant")) {
+  while (start < turns.length - 1 && (tokens > hardLimit(contextLimit) || turns[start].role === "assistant")) {
     tokens -= turns[start].tokens;
     start += 1;
   }

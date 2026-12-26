@@ -34,6 +34,7 @@ const globalForChatGpt = globalThis as unknown as {
   chatGpt?: { signIns: Map<string, SignIn>; refreshing: Promise<string> | null; catalog: Models | null };
 };
 const memory = (globalForChatGpt.chatGpt ??= { signIns: new Map(), refreshing: null, catalog: null });
+memory.catalog = null; // posle izmene koda i spisak modela pravi se iznova
 
 async function read(): Promise<Saved> {
   try {
@@ -252,7 +253,20 @@ type CatalogModel = {
   default_reasoning_level?: string;
   supported_reasoning_levels?: { effort: string }[];
   input_modalities?: string[];
+  context_window?: number;
 };
+
+// Uz svako pitanje ide ceo razgovor, pa skuplji modeli imaju manju granicu. Cene su na https://learn.chatgpt.com/docs/pricing
+const CONTEXT_LIMITS: Record<string, number> = { luna: 250_000, terra: 250_000, sol: 200_000, astra: 120_000 };
+/** Za GPT-5 i za nove modele dok im se ne odredi granica. */
+const OTHER_CONTEXT_LIMIT = 120_000;
+/** Mesto za uputstvo i odgovor. */
+const CONTEXT_RESERVE = 20_000;
+
+function getContextLimit({ slug, context_window = Infinity }: CatalogModel): number {
+  const family = /^gpt-6[\d.]*-([a-z]+)$/.exec(slug)?.[1] ?? "";
+  return Math.min(CONTEXT_LIMITS[family] ?? OTHER_CONTEXT_LIMIT, context_window - CONTEXT_RESERVE);
+}
 
 /** Nivoi koji pokreću više agenata ili dug samostalan rad u Codex-u, pa u chatu nemaju smisla. */
 const AGENT_EFFORTS = ["ultra", "persistent"];
@@ -271,6 +285,7 @@ function toChatModel(model: CatalogModel): ChatModel {
     about: seesImages ? "Gleda slike i PDF, ali ne i video." : "Čita samo tekst.",
     warning: null,
     media: { image: seesImages ? MEDIA_LIMITS.image : 0, video: 0 },
+    contextLimit: getContextLimit(model),
     ...(levels.length > 0 && {
       reasoning: { levels, initial: levels.includes(default_reasoning_level) ? default_reasoning_level : levels[0] },
     }),

@@ -13,6 +13,8 @@ export type ChatModel = {
   /** Napomena kad model nije pouzdan. */
   warning: string | null;
   media: MediaLimits;
+  /** Koliko tokena razgovora drži pred sobom. Model prima više, ali je tada sporiji ili skuplji. */
+  contextLimit: number;
   /** Nivoi razmišljanja ChatGPT modela, kako ih daje OpenAI. NVIDIA modeli imaju samo uključeno i isključeno. */
   reasoning?: { levels: string[]; initial: string };
 };
@@ -20,7 +22,7 @@ export type ChatModel = {
 /** Toliko sekundi model ima da počne da odgovara. */
 export const FIRST_WORD_SECONDS = 30;
 
-/** Glavni model: on uvek daje i imena chatovima i pravi sažetke. */
+/** Glavni model: on uvek daje i imena chatovima, i sažima razgovore sa NVIDIA modelima. */
 export const MAIN_MODEL: ChatModel = {
   id: "super",
   provider: "nvidia",
@@ -30,6 +32,7 @@ export const MAIN_MODEL: ChatModel = {
   about: "Brz, za svakodnevna pitanja. Gleda slike, PDF i video.",
   warning: null,
   media: MEDIA_LIMITS,
+  contextLimit: 80_000,
 };
 
 export const MODELS: ChatModel[] = [
@@ -43,8 +46,12 @@ export const MODELS: ChatModel[] = [
     about: "Sporiji. Gleda slike i PDF, ali ne i video.",
     warning: `Moguće je da neće raditi, jer je servis često pretrpan. Ako ne počne da odgovara za ${FIRST_WORD_SECONDS} sekundi, čekanje se prekida.`,
     media: { ...MEDIA_LIMITS, video: 0 },
+    contextLimit: 80_000,
   },
 ];
+
+/** Sažima razgovore sa svim ChatGPT modelima. */
+export const GPT_SUMMARIZER = { id: "gpt:gpt-6.1-terra", name: "GPT-6.1 Terra" };
 
 const EFFORTS: Record<string, { name: string; about: string }> = {
   none: { name: "Isključeno", about: "Odgovara odmah." },

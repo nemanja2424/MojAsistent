@@ -540,7 +540,13 @@ export function ChatView({ chats, messages, memory, chatGpt }: Props) {
         />
       )}
       {isContextOpen && (
-        <ContextSheet chatId={chatId} memory={memory} canEdit={isOwner} onClose={() => setIsContextOpen(false)} />
+        <ContextSheet
+          chatId={chatId}
+          memory={memory}
+          model={model}
+          canEdit={isOwner}
+          onClose={() => setIsContextOpen(false)}
+        />
       )}
       {isEffortOpen && effort && (
         <EffortSheet model={model} current={effort} onChoose={chooseEffort} onClose={() => setIsEffortOpen(false)} />

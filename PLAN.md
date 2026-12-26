@@ -74,9 +74,9 @@ Filteri: status, datum (i proizvoljan period), oblast, vrsta, privatnost, ko je 
 - Zvučnik ispod odgovora čita ga naglas, istim glasom i iz istog brojača kao ekran Danas; engleski odgovor čita engleski glas. Kod se preskače.
 - Kopiranje svoje poruke, odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
 - Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine), krug popunjenosti konteksta i izbor modela.
-- Modeli: Nemotron (Nemotron 3.5 Super VL, osnovni) i Qwen (Qwen4 35B, uz napomenu da možda neće raditi). Kad vlasnik poveže ChatGPT, ispod njih su i modeli iz njegove pretplate, za oba naloga. NVIDIA modelima se razmišljanje uključuje ili isključuje, a svaki ChatGPT model ima svoje nivoe. Izbor se pamti na uređaju. Model ima 30 sekundi da počne da odgovara, a uz priloženu sliku, PDF ili video 120. Imena chatova i sažetke uvek pravi Nemotron.
+- Modeli: Nemotron (Nemotron 3.5 Super VL, osnovni) i Qwen (Qwen4 35B, uz napomenu da možda neće raditi). Kad vlasnik poveže ChatGPT, ispod njih su i modeli iz njegove pretplate, za oba naloga. NVIDIA modelima se razmišljanje uključuje ili isključuje, a svaki ChatGPT model ima svoje nivoe. Izbor se pamti na uređaju. Model ima 30 sekundi da počne da odgovara, a uz priloženu sliku, PDF ili video 120. Imena chatova uvek daje Nemotron.
 - Fajlovi: slike, video, PDF i tekstualni, najviše 4 uz pitanje. PDF ide kao slike strana, a video kao umanjen MP4 bez zvuka. Čuva se samo ono što ide modelu.
-- Kontekst je 80.000 tokena. Na 80% Rajka u pozadini sažme stariji deo. Sve poruke ostaju vidljive, a sažetak se otvara iz kruga i može da se ispravi.
+- Granicu konteksta ima svaki model svoju: Nemotron i Qwen 80.000 tokena, a ChatGPT modeli 120.000–250.000. Na 80% se u pozadini sažme stariji deo; posle ChatGPT modela to radi GPT-6.1 Terra, inače Nemotron. Sve poruke ostaju vidljive, a sažetak se otvara iz kruga i može da se ispravi.
 - Nov chat je privatan. Kad vlasnik isključi privatnost, drugi nalog vidi ceo razgovor i piše u njemu, a uz pitanja stoji ko ih je poslao. Ime, kačenje, privatnost i brisanje su samo za vlasnika.
 - Navigacija se skriva samo dok je otvorena tastatura.
 - Kasnije: čitanje i dodavanje obaveza, pretraga interneta.

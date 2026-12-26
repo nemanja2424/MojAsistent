@@ -3,7 +3,8 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { saveSummary } from "@/actions/chats";
-import { CONTEXT_LIMIT, MAX_SUMMARY, SUMMARIZE_AT } from "@/lib/chat-memory";
+import { MAX_SUMMARY, summarizeAt } from "@/lib/chat-memory";
+import { GPT_SUMMARIZER, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
 import type { ChatMemory } from "@/lib/types";
 import { useAction } from "../AppProvider";
@@ -12,25 +13,27 @@ import ui from "../ui.module.css";
 import styles from "./chat.module.css";
 import { Markdown } from "./Markdown";
 
-export const contextPercent = (tokens: number) => Math.min(100, Math.round((tokens / CONTEXT_LIMIT) * 100));
+export const contextPercent = (tokens: number, { contextLimit }: ChatModel) => Math.min(100, Math.round((tokens / contextLimit) * 100));
 
-function describe(tokens: number): string {
-  if (tokens >= CONTEXT_LIMIT) {
-    return "Sažimanje kasni. Pokušava se ponovo posle svakog odgovora, a dotle odgovori mogu da budu sporiji.";
+function describe(tokens: number, { contextLimit }: ChatModel): string {
+  if (tokens >= contextLimit) {
+    return "Razgovor je veći od granice za ovaj model. Stariji deo se sažima posle sledećeg odgovora, a ti i dalje vidiš sve poruke.";
   }
-  if (tokens >= SUMMARIZE_AT) return "Rajka sažima stariji deo razgovora. To traje oko minut, a ti možeš da nastaviš.";
-  return "Na 80% Rajka sažme stariji deo razgovora i nastavi dalje. Ti i dalje vidiš sve poruke.";
+  if (tokens >= summarizeAt(contextLimit)) return "Stariji deo se sažima odmah posle odgovora. To traje oko minut, a ti možeš da nastaviš.";
+  return "Na 80% se stariji deo razgovora sažme i ide se dalje. Ti i dalje vidiš sve poruke.";
 }
 
 /** Popunjenost konteksta i ono što Rajka pamti iz starijeg dela razgovora. */
 export function ContextSheet({
   chatId,
   memory,
+  model,
   canEdit,
   onClose,
 }: {
   chatId: string | null;
   memory: ChatMemory | null;
+  model: ChatModel;
   canEdit: boolean;
   onClose: () => void;
 }) {
@@ -38,7 +41,7 @@ export function ContextSheet({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const { tokens, summary } = memory ?? { tokens: 0, summary: "" };
-  const percent = contextPercent(tokens);
+  const percent = contextPercent(tokens, model);
 
   return (
     <Sheet title="Kontekst" isDirty={draft !== null && draft !== summary} onClose={onClose}>
@@ -47,13 +50,16 @@ export function ContextSheet({
           <div className={styles.meterText}>
             <strong>Popunjeno {percent}%</strong>
             <span>
-              {formatCount(tokens)} od {formatCount(CONTEXT_LIMIT)} tokena
+              {formatCount(tokens)} od {formatCount(model.contextLimit)} tokena
             </span>
           </div>
           <div className={styles.meter} aria-hidden="true">
             <span style={{ width: `${percent}%` }} />
           </div>
-          <p className={styles.hint}>{describe(tokens)}</p>
+          <p className={styles.hint}>{describe(tokens, model)}</p>
+          <p className={styles.hint}>
+            Granica je za {model.name}. Sažetak pravi {model.provider === "chatgpt" ? GPT_SUMMARIZER.name : MAIN_MODEL.name}.
+          </p>
         </div>
         {summary && draft === null && (
           <section>

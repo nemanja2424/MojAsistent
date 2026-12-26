@@ -26,4 +26,12 @@ Pronalaženje tri jasna podatka je lakša proba. Ne pokazuje koliko dobro model 
 
 ## U aplikaciji
 
-Granica je 80.000 tokena (`CONTEXT_LIMIT` u `src/lib/chat-memory.ts`). Na 80% se stariji deo [sažima](sazimanje.md), a poslednjih oko 20.000 tokena ostaje od reči do reči.
+| Modeli | Granica | Sažima se na | Ostaje od reči do reči | Sažima |
+|---|---|---|---|---|
+| Nemotron, Qwen | 80.000 | 64.000 | 20.000 | Nemotron |
+| GPT-6 Luna, GPT-6.1 Terra | 250.000 | 200.000 | 50.000 | GPT-6.1 Terra |
+| GPT-6 Sol (i 6.1, 6.2) | 200.000 | 160.000 | 40.000 | GPT-6.1 Terra |
+| GPT-6 Astra (i 6.2, 6.3) | 120.000 | 96.000 | 24.000 | GPT-6.1 Terra |
+| GPT-5 i modeli koje ne prepoznajemo | 120.000 | 96.000 | 24.000 | GPT-6.1 Terra |
+
+Granice za GPT su određene po ceni, a ne merenjem. Kad Terra ne može, [sažima](sazimanje.md) Nemotron.
