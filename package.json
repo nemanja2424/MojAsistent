@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "apk": "node scripts/apk.mjs",
+    "ikonice": "node scripts/ikonice.mjs",
     "backup": "node --env-file=.env.local scripts/backup.mjs",
     "test": "node --test --experimental-strip-types \"tests/*.test.ts\""
   },

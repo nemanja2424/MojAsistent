@@ -23,6 +23,8 @@ npm run apk
 
 Pravi `android/MojAsistent.apk`. Traži Android Studio na računaru.
 
+Ikonice za tab u pregledaču i za aplikaciju prave se od `public/rajkaIkona.png`, sa `npm run ikonice`, a posle toga treba nov APK. Rajkina ikona na sajtu je `public/rajka.svg`.
+
 Ključ za potpis i njegova lozinka su van projekta, u folderu `.mojasistent/android` korisnika na računaru. **Sačuvaj kopiju tog foldera i van računara.** Bez njega nov APK ne može da se instalira preko starog, nego stari prvo mora da se obriše.
 
 ## Glas za čitanje naglas
