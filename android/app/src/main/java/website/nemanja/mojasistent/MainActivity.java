@@ -47,6 +47,7 @@ public class MainActivity extends BridgeActivity {
         splash.setKeepOnScreenCondition(() -> !isLoaded && SystemClock.elapsedRealtime() - started < SPLASH_LIMIT);
 
         registerPlugin(ShellPlugin.class);
+        registerPlugin(DictationPlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) {
             isLoaded = true; // na telefonu nema WebView-a, pa Capacitor prikazuje svoju poruku

@@ -708,6 +708,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               if (file.url) URL.revokeObjectURL(file.url);
               setFiles((current) => current.filter(({ key }) => key !== file.key));
             }}
+            onDictate={stopReading}
             isPreparing={preparing > 0}
             web={webFor(model)}
             onWeb={() => (model.provider === "nvidia" ? setIsWebOpen(true) : setWeb(web === "off" ? "search" : "off"))}

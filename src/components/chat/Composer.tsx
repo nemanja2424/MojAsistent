@@ -1,7 +1,7 @@
 "use client";
 
-import { AppWindow, ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Plus, Square, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { AppWindow, ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Mic, Plus, Square, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
 import { formatCount } from "@/lib/format";
@@ -12,15 +12,18 @@ import ui from "../ui.module.css";
 import { AddFileSheet } from "./AddFileSheet";
 import type { Draft } from "./attachments";
 import styles from "./chat.module.css";
+import { useDictation } from "./useDictation";
 import { useHold } from "./useHold";
 
 type Props = {
-  ref: React.Ref<HTMLTextAreaElement>;
+  ref: React.RefObject<HTMLTextAreaElement | null>;
   text: string;
   onText: (text: string) => void;
   files: Draft[];
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (file: Draft) => void;
+  /** Pre nego što mikrofon počne da sluša. */
+  onDictate: () => void;
   /** Slike se još smanjuju. */
   isPreparing: boolean;
   think: boolean;
@@ -55,11 +58,15 @@ const keepKeyboard = { onMouseDown: (event: React.MouseEvent) => event.preventDe
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
-  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onCancelEdit, error } = props;
+  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onCancelEdit, onDictate, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const dictation = useDictation({ field: ref, text, onText, onStart: onDictate });
   const globe = useHold(onWeb, web !== "off" ? onWebOff : null);
   const isEditing = onCancelEdit !== null;
+  const { cancel: cancelDictation } = dictation;
+  // Izmena pitanja i nova poruka imaju svaka svoj tekst, pa diktiranje ne prelazi iz jedne u drugu.
+  useEffect(() => cancelDictation, [cancelDictation, isEditing]);
   const isTooLong = text.trim().length > MAX_MESSAGE;
   const hasContent = text.trim() !== "" || (files.length > 0 && !isEditing);
   const unseen = isEditing
@@ -72,7 +79,9 @@ export function Composer(props: Props) {
       ? `${model.label} ne gleda ${unseen.kind === "video" ? "video" : "slike"}. Izaberi drugi model ili ukloni prilog.`
       : error;
   const send = () => {
-    if (canSend) onSend(text.trim());
+    if (!canSend) return;
+    dictation.cancel();
+    onSend(text.trim());
   };
 
   return (
@@ -133,9 +142,12 @@ export function Composer(props: Props) {
           aria-label="Poruka za Rajku"
           aria-describedby="chat-error"
           aria-invalid={isTooLong || undefined}
-          placeholder="Pitaj Rajku, Rajka zna"
+          placeholder={dictation.isOn ? "Slušam…" : "Pitaj Rajku, Rajka zna"}
           value={text}
-          onChange={(event) => onText(event.target.value)}
+          onChange={(event) => {
+            dictation.cancel(); // kucanje preuzima polje
+            onText(event.target.value);
+          }}
           onPaste={(event) => {
             const pasted = [...event.clipboardData.files];
             // Tekst iz Word-a nosi i svoju sliku, pa tada važi tekst.
@@ -256,6 +268,18 @@ export function Composer(props: Props) {
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           <span className={styles.gap} />
+          <button
+            type="button"
+            className={styles.tool}
+            aria-pressed={dictation.isOn}
+            aria-label="Diktiranje"
+            title={dictation.isOn ? "Zaustavi diktiranje" : "Diktiraj poruku"}
+            data-listening={(dictation.isOn && !dictation.isStopping) || undefined}
+            {...keepKeyboard}
+            onClick={dictation.toggle}
+          >
+            <Mic size={20} aria-hidden="true" />
+          </button>
           {isBusy ? (
             <button
               type="button"

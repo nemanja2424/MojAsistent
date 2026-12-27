@@ -838,6 +838,17 @@
   color: var(--primary);
 }
 
+/* Mikrofon sluša. */
+.tool[data-listening] svg {
+  animation: listening 1.4s ease-in-out infinite;
+}
+
+@keyframes listening {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* Zadržan dodir ima svoju radnju, pa ne sme da obeleži tekst. */
 .holdable {
   touch-action: manipulation;
@@ -1483,6 +1494,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .drawer[open],
+  .tool[data-listening] svg,
   .dots i {
     animation: none;
   }

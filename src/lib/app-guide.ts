@@ -130,7 +130,7 @@ Habits (navike)
 - Check off on Danas; earlier days of this week on Navike, the previous 7 days in Vremeplov. The pencil on a habit edits it or archives it; archived ones are at the bottom of Navike and can be returned or deleted forever.
 
 Chat with Rajka
-- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model). Every chat remembers its own choice.
+- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model), microphone (dictation in Serbian: speech is written into the field, where it can be corrected before sending; it needs Chrome or Edge, or the Android app). Every chat remembers its own choice, except for the microphone.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
 - Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
