@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { dropOverflow, estimateTokens, keepFrom, MEDIA_LIMITS, mediaKey, summarizeAt, visibleMedia } from "./chat-memory";
+import { dropOverflow, estimateTokens, keepFrom, limitFor, MEDIA_LIMITS, mediaKey, summarizeAt, summaryWords, visibleMedia } from "./chat-memory";
 import type { ChatModel, ModelChoice } from "./chat-models";
 import type { Attachment } from "./chat-upload";
 import { db, transaction } from "./db";
@@ -15,6 +15,8 @@ import { getChanges } from "./changes";
 import { getMemoryChanges } from "./memory";
 import type { PlannerRef, ShownRef } from "./planner-refs";
 import { getReminderNames } from "./reminders";
+import { previewOf, type ChatKind } from "./talk-text";
+import { getTalkNames } from "./talks";
 import type { Chat, ChatMemory, ChatMessage } from "./types";
 
 // U svakom upitu je $1 nalog koji gleda. Zajednički chat svi čitaju i u njemu pišu, a menja ga samo vlasnik.
@@ -34,18 +36,26 @@ async function deleteOldIncognito() {
 
 export async function getChats(user: User): Promise<Chat[]> {
   await deleteOldIncognito();
-  const { rows } = await db().query<Chat>(
-    `SELECT c.id, c.title, c.is_private AS "isPrivate", c.is_incognito AS "isIncognito", c.owner_id AS "ownerId", o.name AS "ownerName",
+  const { rows } = await db().query<Omit<Chat, "preview"> & { lastAuthor: string | null; lastText: string | null }>(
+    `SELECT c.id, c.kind, c.icon, c.purpose, c.title, c.is_private AS "isPrivate", c.is_incognito AS "isIncognito", c.owner_id AS "ownerId", o.name AS "ownerName",
             (c.pinned_at IS NOT NULL AND c.owner_id = $1) AS "isPinned",
             coalesce(c.busy_until > now(), false) AS "isAnswering", c.model, c.effort, c.think, c.options,
-            ((c.updated_at AT TIME ZONE z.timezone) - $2::time::interval)::date AS day,
-            coalesce((SELECT left(m.content, 80) FROM chat_messages m WHERE m.chat_id = c.id ORDER BY m.id LIMIT 1), '') AS excerpt
+            ((c.updated_at AT TIME ZONE z.timezone) - $2::time::interval)::date AS day, extract(epoch FROM c.updated_at)::float8 AS "updatedAt",
+            coalesce((SELECT left(m.content, 80) FROM chat_messages m WHERE m.chat_id = c.id ORDER BY m.id LIMIT 1), '') AS excerpt,
+            (c.kind = 'channel' AND l.id > coalesce(r.message_id, 0) AND l.author_id IS DISTINCT FROM $1) IS TRUE AS "isUnread",
+            CASE WHEN l.role = 'assistant' THEN 'Rajka' WHEN l.author_id = $1 THEN 'Ti' ELSE l.name END AS "lastAuthor", l.content AS "lastText"
      FROM chats c JOIN users o ON o.id = c.owner_id CROSS JOIN settings z
+     LEFT JOIN chat_reads r ON r.chat_id = c.id AND r.user_id = $1
+     LEFT JOIN LATERAL (
+       SELECT m.id, m.role, m.author_id, a.name, left(m.content, 400) AS content
+       FROM chat_messages m LEFT JOIN users a ON a.id = m.author_id WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1
+     ) l ON true
      WHERE ${IS_VISIBLE}
-     ORDER BY "isPinned" DESC, c.updated_at DESC LIMIT ${LIST_LIMIT}`,
+     -- „Sve“ i kanali uvek ulaze u listu, bez obzira na granicu.
+     ORDER BY c.kind = 'chat', "isPinned" DESC, c.updated_at DESC LIMIT ${LIST_LIMIT}`,
     [user.id, user.dayEndsAt],
   );
-  return rows;
+  return rows.map(({ lastAuthor, lastText, ...chat }) => ({ ...chat, preview: lastText === null ? "" : `${lastAuthor ?? "Obrisan nalog"}: ${previewOf(lastText) || "prilog"}` }));
 }
 
 const SEARCH_LIMIT = 30;
@@ -73,7 +83,7 @@ export async function findChats(user: User, words: string[]): Promise<FoundChat[
          AND ${hasAll("concat_ws(' ', t.content, (SELECT string_agg(f.name, ' ') FROM chat_files f WHERE f.message_id = t.id))")}
        ORDER BY t.id DESC LIMIT 1
      ) m ON true
-     WHERE ${IS_VISIBLE} AND NOT c.is_incognito AND (m.id IS NOT NULL OR ${hasAll("c.title")})
+     WHERE ${IS_VISIBLE} AND NOT c.is_incognito AND (m.id IS NOT NULL OR ${hasAll("concat_ws(' ', c.title, c.purpose)")})
      ORDER BY c.updated_at DESC LIMIT ${SEARCH_LIMIT}`,
     [user.id, user.dayEndsAt, words],
   );
@@ -83,6 +93,7 @@ export async function findChats(user: User, words: string[]): Promise<FoundChat[
 export async function getMessages(user: User, chatId: string): Promise<ChatMessage[]> {
   const messages = db().query<Omit<ChatMessage, "refs" | "memory" | "changes">>(
     `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.sources, m.info, m.created_at AS "createdAt",
+            CASE WHEN c.owner_id = $1 THEN (SELECT json_build_object('id', t.id::text, 'name', t.title) FROM chats t WHERE t.id = m.fits_chat_id AND (t.owner_id = $1 OR NOT t.is_private)) END AS fits,
             coalesce((SELECT json_agg(json_build_object('id', f.id::text, 'name', f.name, 'kind', f.kind) ORDER BY f.id)
                       FROM chat_files f WHERE f.message_id = m.id), '[]') AS files
      FROM chat_messages m JOIN chats c ON c.id = m.chat_id LEFT JOIN users a ON a.id = m.author_id
@@ -101,13 +112,14 @@ export async function getMessages(user: User, chatId: string): Promise<ChatMessa
 async function withRefs(user: User, messages: Omit<ChatMessage, "refs">[]): Promise<ChatMessage[]> {
   const all = messages.flatMap(({ info }) => info?.planner?.refs ?? []);
   const idsOf = (wanted: PlannerRef["kind"]) => [...new Set(all.filter(({ kind }) => kind === wanted).map(({ id }) => id))];
-  const [items, habits, reminders] = await Promise.all([
-    getItemStates(user, idsOf("task")), getHabitNames(user, idsOf("habit")), getReminderNames(user, idsOf("reminder")),
+  const [items, habits, reminders, talks] = await Promise.all([
+    getItemStates(user, idsOf("task")), getHabitNames(user, idsOf("habit")), getReminderNames(user, idsOf("reminder")), getTalkNames(user, idsOf("chat")),
   ]);
   const states = new Map<string, Omit<ShownRef, keyof PlannerRef>>([
     ...items.map(({ id, title, day, status }) => [`task-${id}`, { title, day, status }] as const),
     ...habits.map(({ id, name }) => [`habit-${id}`, { title: name, day: null, status: null }] as const),
     ...reminders.map(({ id, title, day }) => [`reminder-${id}`, { title, day, status: null }] as const),
+    ...talks.map(({ id, title, day }) => [`chat-${id}`, { title, day, status: null }] as const),
   ]);
   return messages.map(({ info, ...message }) => {
     if (!info?.planner) return { ...message, info, refs: [] };
@@ -155,10 +167,14 @@ async function readTurns(
   { chatId, after, until, withMedia }: { chatId: string; after: string; until: string; withMedia: boolean },
 ): Promise<StoredTurn[]> {
   const range = [chatId, after, until];
-  const { rows: messages } = await client.query<Pick<StoredTurn, "id" | "role" | "content">>(
-    "SELECT id, role, content FROM chat_messages WHERE chat_id = $1 AND id > $2 AND id <= $3 ORDER BY id",
+  const { rows: stored } = await client.query<Pick<StoredTurn, "id" | "role" | "content"> & { author: string | null; isShared: boolean }>(
+    `SELECT m.id, m.role, m.content, a.name AS author, NOT c.is_private AS "isShared"
+     FROM chat_messages m JOIN chats c ON c.id = m.chat_id LEFT JOIN users a ON a.id = m.author_id
+     WHERE m.chat_id = $1 AND m.id > $2 AND m.id <= $3 ORDER BY m.id`,
     range,
   );
+  // Gde piše više njih, Rajka mora da zna ko je šta rekao.
+  const messages = stored.map(({ author, isShared, content, ...message }) => ({ ...message, content: isShared && author && content ? `${author}: ${content}` : content }));
   const { rows: files } = await client.query<Pick<TurnFile, "id" | "name" | "kind" | "text"> & { messageId: string }>(
     `SELECT f.id, f.message_id AS "messageId", f.name, f.kind, f.text
      FROM chat_files f JOIN chat_messages m ON m.id = f.message_id
@@ -254,29 +270,30 @@ export type Question = {
   isPrivate: boolean;
   isIncognito: boolean;
 };
-export type Started = { chatId: string; questionId: string; title: string; isPrivate: boolean; isIncognito: boolean; summary: string; turns: Turn[] };
+export type Started = { chatId: string; questionId: string; kind: ChatKind; title: string; purpose: string; isPrivate: boolean; isIncognito: boolean; summary: string; turns: Turn[] };
+type StartedRow = { id: string; kind: ChatKind; title: string; purpose: string; is_private: boolean; is_incognito: boolean; summary: string; summary_until: string };
 
 /** Čuva pitanje i zauzima chat, da u njemu ne nastaju dva odgovora odjednom. */
 export const startAnswer = (user: User, { chatId, mode, text, files, choice, options, isPrivate, isIncognito: startsIncognito }: Question, contextLimit: number, seconds: number): Promise<Started> =>
   transaction(async (client) => {
     const { rows: chats } = chatId
-      ? await client.query<{ id: string; title: string; is_private: boolean; is_incognito: boolean; summary: string; summary_until: string }>(
+      ? await client.query<StartedRow>(
           `UPDATE chats c SET busy_until = now() + make_interval(secs => $3), updated_at = now(), model = $4, effort = $5, think = $6, options = coalesce($7, c.options)
            WHERE c.id = $2 AND ${IS_VISIBLE} AND (c.busy_until IS NULL OR c.busy_until < now())
-           RETURNING c.id, c.title, c.is_private, c.is_incognito, c.summary, c.summary_until`,
+           RETURNING c.id, c.kind, c.title, c.purpose, c.is_private, c.is_incognito, c.summary, c.summary_until`,
           [user.id, chatId, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options)],
         )
-      : await client.query<{ id: string; title: string; is_private: boolean; is_incognito: boolean; summary: string; summary_until: string }>(
+      : await client.query<StartedRow>(
           `INSERT INTO chats (owner_id, busy_until, model, effort, think, options, is_private, is_incognito)
            VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5, $6, $7, $8)
-           RETURNING id, title, is_private, is_incognito, summary, summary_until`,
+           RETURNING id, kind, title, purpose, is_private, is_incognito, summary, summary_until`,
           [user.id, seconds, choice.model, choice.effort ?? "", choice.think, options && JSON.stringify(options), isPrivate || startsIncognito, startsIncognito],
         );
     if (chats.length === 0) {
       const { rowCount } = await client.query(`SELECT 1 FROM chats c WHERE c.id = $2 AND ${IS_VISIBLE}`, [user.id, chatId]);
       throw new ChatError(rowCount ? "Rajka još odgovara na prethodno pitanje." : "Ovaj chat više nije dostupan.");
     }
-    const [{ id, title, is_private: isStoredPrivate, is_incognito: isIncognito, summary, summary_until }] = chats;
+    const [{ id, kind, title, purpose, is_private: isStoredPrivate, is_incognito: isIncognito, summary, summary_until }] = chats;
     // Briše ga i kad posle ovoga niko više ne otvori Rajku.
     if (isIncognito) setTimeout(() => void deleteOldIncognito().catch((error) => console.error("Inkognito:", error)), (INCOGNITO_HOURS * 60 + 5) * 60_000).unref();
 
@@ -299,12 +316,14 @@ export const startAnswer = (user: User, { chatId, mode, text, files, choice, opt
         if (rows[0].author_id !== user.id) throw new ChatError("Poslednje pitanje je u međuvremenu poslao drugi nalog.");
         await client.query("UPDATE chat_messages SET content = $2 WHERE id = $1", [questionId, text]);
         await client.query("DELETE FROM chat_messages WHERE chat_id = $1 AND id > $2", [id, questionId]);
+        // Beleške kanala su možda pisane po starom pitanju, pa se ispravljeno čita ponovo.
+        await client.query("UPDATE chats SET notes_until = least(notes_until, $2::bigint - 1) WHERE id = $1", [id, questionId]);
       }
     }
 
     const stored = await readTurns(client, { chatId: id, after: summary_until, until: questionId, withMedia: true });
-    const turns = dropOverflow(stored, contextLimit);
-    return { chatId: id, questionId, title, isPrivate: isStoredPrivate, isIncognito, summary, turns };
+    const turns = dropOverflow(stored, limitFor(kind, contextLimit));
+    return { chatId: id, questionId, kind, title, purpose, isPrivate: isStoredPrivate, isIncognito, summary, turns };
   });
 
 /**
@@ -327,6 +346,11 @@ export const finishAnswer = (
     if (tokens > 0) await client.query("UPDATE chats SET context_tokens = $2 WHERE id = $1", [chatId, tokens]);
     return rows[0].id;
   });
+
+/** Ispod odgovora iz „Sve“ se nudi premeštanje u kanal na koji pitanje liči. */
+export async function suggestChannel(answerId: string, channelId: string) {
+  await db().query("UPDATE chat_messages SET fits_chat_id = c.id FROM chats c WHERE chat_messages.id = $1 AND c.id = $2 AND c.kind = 'channel'", [answerId, channelId]);
+}
 
 /** Ime koje predlaže AI. Ne menja ono koje je u međuvremenu upisano. */
 export async function setFirstTitle(chatId: string, title: string) {
@@ -358,21 +382,22 @@ const runningSummaries = (globalForChats.runningSummaries ??= new Set());
  * Sažima stariji deo razgovora kad se napuni kontekst modela koji je upravo odgovorio. Poslednja pitanja ostaju od reči do reči.
  * Vraća true ako je sažetak promenjen. Ako ne uspe, pokušava se ponovo posle sledećeg odgovora.
  */
-export async function summarizeIfFull(chatId: string, model: ChatModel): Promise<boolean> {
+export async function summarizeIfFull(chatId: string, kind: ChatKind, model: ChatModel): Promise<boolean> {
+  const limit = limitFor(kind, model.contextLimit);
   if (runningSummaries.has(chatId)) return false;
   runningSummaries.add(chatId);
   try {
     const { rows } = await db().query<{ context_tokens: number; summary: string; summary_until: string; last_id: string }>(
       `SELECT context_tokens, summary, summary_until, (SELECT max(id) FROM chat_messages WHERE chat_id = c.id) AS last_id
        FROM chats c WHERE id = $1 AND context_tokens >= $2`,
-      [chatId, summarizeAt(model.contextLimit)],
+      [chatId, summarizeAt(limit)],
     );
     if (rows.length === 0) return false;
     const [{ summary, summary_until, last_id }] = rows;
     const turns = await readTurns(db(), { chatId, after: summary_until, until: last_id, withMedia: false });
-    const start = keepFrom(turns, model.contextLimit);
+    const start = keepFrom(turns, limit);
     if (start === 0) return false;
-    const next = await summarize(summary, turns.slice(0, start), model);
+    const next = await summarize(summary, turns.slice(0, start), model, summaryWords(kind, model.contextLimit));
     const kept = turns.slice(start).reduce((sum, turn) => sum + turn.tokens, 0);
     // Ako je vlasnik u međuvremenu ispravio sažetak, važi njegova verzija.
     const { rowCount } = await db().query(
@@ -383,6 +408,54 @@ export async function summarizeIfFull(chatId: string, model: ChatModel): Promise
     return rowCount === 1;
   } catch (error) {
     console.error("Sažimanje:", error);
+    return false;
+  } finally {
+    runningSummaries.delete(chatId);
+  }
+}
+
+/** Manje od ovoga čeka sledeći odgovor, da se beleške ne pišu zbog svake kratke poruke. */
+const NOTES_CHARACTERS = 500;
+const NOTES_MESSAGES = 4;
+
+/**
+ * Dopunjava beleške kanala onim što je u njemu napisano posle prethodnih. Po njima Rajka i u „Sve“ zna šta ima u kanalu.
+ * Kad se kontekst napuni, starije poruke se posle toga više ne šalju, jer su već u beleškama.
+ */
+export async function updateNotes(chatId: string, model: ChatModel, isForced = false): Promise<boolean> {
+  if (runningSummaries.has(chatId)) return false;
+  runningSummaries.add(chatId);
+  try {
+    const { rows } = await db().query<{ summary: string; notes_until: string; summary_until: string; context_tokens: number; last_id: string | null }>(
+      `SELECT summary, notes_until, summary_until, context_tokens, (SELECT max(id) FROM chat_messages WHERE chat_id = c.id) AS last_id
+       FROM chats c WHERE id = $1 AND kind = 'channel'`,
+      [chatId],
+    );
+    if (!rows[0]?.last_id) return false;
+    const [{ summary, notes_until, summary_until, context_tokens, last_id }] = rows;
+    const fresh = await readTurns(db(), { chatId, after: notes_until, until: last_id, withMedia: false });
+    if (fresh.length === 0) return false;
+    if (!isForced && fresh.length < NOTES_MESSAGES && fresh.reduce((sum, { content }) => sum + content.length, 0) < NOTES_CHARACTERS) return false;
+    const next = await summarize(summary, fresh, model, summaryWords("channel", model.contextLimit));
+    const limit = limitFor("channel", model.contextLimit);
+    let until = summary_until;
+    let tokens: number | null = null;
+    if (context_tokens >= summarizeAt(limit)) {
+      const turns = await readTurns(db(), { chatId, after: summary_until, until: last_id, withMedia: false });
+      const start = keepFrom(turns, limit);
+      if (start > 0) {
+        until = turns[start - 1].id;
+        tokens = estimateTokens(next.length) + turns.slice(start).reduce((sum, turn) => sum + turn.tokens, 0);
+      }
+    }
+    const { rowCount } = await db().query(
+      `UPDATE chats SET summary = $2, notes_until = $3, summary_until = $4, context_tokens = coalesce($5, context_tokens)
+       WHERE id = $1 AND summary = $6 AND notes_until = $7`,
+      [chatId, next, last_id, until, tokens, summary, notes_until],
+    );
+    return rowCount === 1;
+  } catch (error) {
+    console.error("Beleške kanala:", error);
     return false;
   } finally {
     runningSummaries.delete(chatId);

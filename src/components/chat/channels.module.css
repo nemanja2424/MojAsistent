@@ -1,0 +1,180 @@
+/* Kanali: kartice, opis na vrhu, prazan kanal i izbor ikonice. */
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:active {
+  opacity: 0.7;
+}
+
+.card > span:not(.round) {
+  flex: 1;
+  min-width: 0;
+}
+
+.card strong,
+.card small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card strong {
+  font-weight: 600;
+}
+
+.card small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.card > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--primary);
+}
+
+.news {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.news h2 {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.start {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  min-height: 100%;
+  text-align: center;
+}
+
+.start h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.start p {
+  max-width: 26rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.large {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--primary);
+}
+
+.purpose {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.25rem 0.5rem 1rem;
+  border-left: 2px solid var(--primary);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface);
+}
+
+.purpose p {
+  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- izbor ikonice --- */
+
+.icons {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.icons legend {
+  margin-bottom: 0.375rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.icons label {
+  position: relative;
+  cursor: pointer;
+}
+
+.icons input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.icons span {
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+
+.icons input:checked + span {
+  border-color: var(--primary);
+  background: var(--selected);
+  color: var(--primary);
+}
+
+.icons input:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

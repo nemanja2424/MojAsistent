@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, ListChecks } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, useTransition } from "react";
 import { openRef } from "@/actions/planner";
 import { formatShortDay } from "@/lib/day";
@@ -22,9 +23,10 @@ type Refs = {
 const RefsContext = createContext<Refs>({ groups: [], open: () => {} });
 export const usePlannerRefs = () => useContext(RefsContext);
 
-/** Obaveze i navike koje je Rajka našla bilo gde u ovom chatu otvaraju se preko razgovora. */
+/** Obaveze, navike i chatovi koje je Rajka našla bilo gde u ovom chatu otvaraju se preko razgovora. */
 export function PlannerRefs({ messages, children }: { messages: ChatMessage[]; children: React.ReactNode }) {
   const { showToast } = useApp();
+  const router = useRouter();
   const [isOpening, start] = useTransition();
   const [list, setList] = useState<{ title: string; refs: ShownRef[] } | null>(null);
   const [opened, setOpened] = useState<{ item: Item } | { habit: Habit } | { reminder: Reminder } | null>(null);
@@ -32,13 +34,18 @@ export function PlannerRefs({ messages, children }: { messages: ChatMessage[]; c
   const groups = useMemo(() => groupRefs(messages.toReversed().flatMap(({ refs }) => refs)), [messages]);
 
   const openOne = useCallback(
-    ({ kind, id }: ShownRef) =>
+    ({ kind, id, messageId }: ShownRef) => {
+      if (kind === "chat") {
+        setList(null);
+        return router.push(`/agent?chat=${id}${messageId ? `&poruka=${messageId}` : ""}`);
+      }
       start(async () => {
         const result = await openRef(kind, id).catch(() => ({ error: "Nije otvoreno. Proveri vezu, pa pokušaj ponovo." }));
         if ("error" in result) showToast({ message: result.error });
         else setOpened(result);
-      }),
-    [showToast],
+      });
+    },
+    [showToast, router],
   );
   const open = useCallback(
     (refs: ShownRef[], title?: string) => {
@@ -74,7 +81,9 @@ export function PlannerRefs({ messages, children }: { messages: ChatMessage[]; c
 function RefRow({ shown: { kind, title, day, status }, onOpen }: { shown: ShownRef; onOpen: () => void }) {
   const { today } = useApp();
   const details =
-    kind === "habit"
+    kind === "chat"
+      ? `Chat · ${day ? formatShortDay(day, today) : ""}`
+      : kind === "habit"
       ? "Navika"
       : kind === "reminder"
       ? ["Podsetnik", day && formatShortDay(day, today)].filter(Boolean).join(" · ")

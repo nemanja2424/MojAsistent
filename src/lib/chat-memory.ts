@@ -1,11 +1,17 @@
+import type { ChatKind } from "./talk-text.ts";
+
 // Granicu ima svaki model svoju (`contextLimit` u chat-models.ts), a ovde je šta iz nje sledi.
+
+/** „Sve“ i kanali se nikad ne završavaju, pa se stariji deo sažima ranije, da svako pitanje ne nosi mesece razgovora. */
+const THREAD_LIMIT = 40_000;
+export const limitFor = (kind: ChatKind, contextLimit: number) => (kind === "chat" ? contextLimit : Math.min(contextLimit, THREAD_LIMIT));
 
 /** Od ovoliko tokena stariji deo razgovora se sažima. */
 export const summarizeAt = (contextLimit: number) => contextLimit * 0.8;
 /** Ovoliko poslednjih tokena ostaje od reči do reči. */
 const keepTokens = (contextLimit: number) => Math.max(20_000, contextLimit / 5);
 /** Duži razgovor dobija i duži sažetak. */
-export const summaryWords = (contextLimit: number) => (contextLimit > 80_000 ? 800 : 450);
+export const summaryWords = (kind: ChatKind, contextLimit: number) => (kind !== "chat" || contextLimit > 80_000 ? 800 : 450);
 /** Bar ovoliko poslednjih pitanja se ne sažima, ni kad je uz njih velik fajl. */
 const KEEP_QUESTIONS = 2;
 /**

@@ -7,10 +7,13 @@ import { dayOf, timeOf } from "./reminder.ts";
 import { describeRule } from "./repeat.ts";
 import type { Habit, Item, Reminder } from "./types";
 
-// Alati kojima Rajka gleda obaveze, navike i podsetnike: šta može da traži, provera onoga što je model popunio i tekst koji dobija nazad.
+// Alati kojima Rajka gleda obaveze, navike, podsetnike i ostale razgovore: šta može da traži, provera onoga što je model popunio i tekst koji dobija nazad.
 
-export const PLANNER_TOOLS = ["tasks", "overview", "habits", "reminders"] as const;
+export const PLANNER_TOOLS = ["tasks", "overview", "habits", "reminders", "chats", "search_chats", "read_chat"] as const;
 export type PlannerTool = (typeof PLANNER_TOOLS)[number];
+/** Alati za ostale kanale i chatove. */
+export const TALK_TOOLS: PlannerTool[] = ["chats", "search_chats", "read_chat"];
+export const isTalkTool = (tool: unknown) => TALK_TOOLS.some((name) => name === tool);
 
 const DATES = ["planned", "finished", "undated"] as const;
 const STATUSES = ["any", "open", "done", "dropped"] as const;
@@ -30,18 +33,21 @@ export type Lookup = {
   status: (typeof STATUSES)[number];
   area: string;
   group: (typeof GROUPS)[number];
+  /** Ime ili oznaka razgovora. */
+  chat: string;
 };
 
 // --- opis za model ---
 
 const fields = (areas: string[]) => ({
-  text: z.string().describe("Words that must all be in the name or note. Only when the user looks for something particular, otherwise empty. Serbian words change their endings, so write only the unchanging beginning: \"ponud\" for ponuda, ponudu, ponude."),
+  text: z.string().describe("Words that must all be in the name, note or message. Only when the user looks for something particular, otherwise empty. Serbian words change their endings, so write only the unchanging beginning: \"ponud\" for ponuda, ponudu, ponude."),
   date: z.enum(DATES).describe("What from and to apply to: \"planned\" is the day the task is planned for, \"finished\" the day it was finished (use it for what the user did in a period), \"undated\" only tasks without a date."),
   from: z.string().describe("First day, YYYY-MM-DD, or empty for no limit."),
   to: z.string().describe("Last day, YYYY-MM-DD, or empty for no limit."),
   status: z.enum(STATUSES).describe("\"dropped\" is what the user gave up on."),
   area: z.enum(["", WITHOUT_AREA, ...areas]).describe("Only when the user names the area in the message: its exact name. Otherwise empty, which covers every area. Never guess it."),
   group: z.enum(GROUPS).describe("How to split the counts."),
+  chat: z.string().describe('The channel or chat: its name, or its label from the results, for example "C2". Empty for all of them.'),
 });
 
 type Field = keyof ReturnType<typeof fields>;
@@ -62,7 +68,23 @@ const TOOLS: Record<PlannerTool, { about: string; fields: Field[] }> = {
     about: "All reminders, separate ones and those of tasks. Without dates the upcoming ones; for past ones give the period.",
     fields: ["text", "from", "to"],
   },
+  chats: {
+    about: "The list of the user's channels and chats, newest first. With `text` only those with that word in the name.",
+    fields: ["text", "from", "to"],
+  },
+  search_chats: {
+    about: "Searches the messages in all channels and chats, or in one, and what you remember about the user. `text` is required: one to three words that must be there.",
+    fields: ["text", "chat", "from", "to"],
+  },
+  read_chat: {
+    about: "Reads one channel or chat: your notes about it and its messages, the latest ones or those from a period. `chat` is required.",
+    fields: ["chat", "from", "to"],
+  },
 };
+
+/** Samo polja koja neki od ponuđenih alata koristi. */
+const fieldsOf = (tools: PlannerTool[], areas: string[]) =>
+  Object.fromEntries(Object.entries(fields(areas)).filter(([name]) => tools.some((tool) => TOOLS[tool].fields.includes(name as Field))));
 
 const shapeOf = (tool: PlannerTool, areas: string[]) => {
   const all = fields(areas);
@@ -78,21 +100,21 @@ export function toFunction(name: string, about: string, shape: z.ZodType) {
 export const toFunctions = (tools: PlannerTool[], areas: string[], changes: ReturnType<typeof toFunction>[] = []) => ({
   type: "namespace",
   name: "planner",
-  description: `Look into the user's tasks, habits and reminders${changes.length > 0 ? ", and change them when the user asks for it." : ". Nothing can be changed."}`,
+  description: `Look into ${tools.every(isTalkTool) ? "the user's channels and chats" : `the user's tasks, habits and reminders${tools.some(isTalkTool) ? ", and into their channels and chats" : ""}`}. ${changes.length > 0 ? "Tasks, habits and reminders can also be changed when the user asks for it." : "Nothing can be changed."}`,
   tools: [...tools.map((name) => toFunction(name, TOOLS[name].about, shapeOf(name, areas))), ...changes],
 });
 
 /** Isto u jednom obrascu, za modele koji pre odgovora vraćaju JSON. */
 export const lookupSchema = (tools: PlannerTool[], areas: string[], change: z.ZodType | null = null) =>
   z.toJSONSchema(
-    z.object({ lookups: z.array(z.object({ tool: z.enum(tools), ...fields(areas) })), ...(change && { changes: z.array(change) }), more: z.boolean() }),
+    z.object({ lookups: z.array(z.object({ tool: z.enum(tools), ...fieldsOf(tools, areas) })), ...(change && { changes: z.array(change) }), more: z.boolean() }),
   );
 
 export const describeTools = (tools: PlannerTool[]) =>
   tools.map((tool) => `- ${tool} (${TOOLS[tool].fields.join(", ")}): ${TOOLS[tool].about}`).join("\n");
 
-export const describeFields = (areas: string[]) =>
-  Object.entries(fields(areas)).map(([name, field]) => `- ${name}: ${field.description}`).join("\n");
+export const describeFields = (tools: PlannerTool[], areas: string[]) =>
+  Object.entries(fieldsOf(tools, areas)).map(([name, field]) => `- ${name}: ${field.description}`).join("\n");
 
 /** Model lako pogreši šta je „ova nedelja“, pa su periodi izračunati. */
 export function describeCalendar(today: Day): string {
@@ -125,12 +147,15 @@ export function readLookup(tool: unknown, input: unknown, tools: PlannerTool[], 
   const area = ["", WITHOUT_AREA, ...areas].find((name) => name.toLowerCase() === read("area").toLowerCase());
   if (area === undefined) return { error: `There is no area "${read("area")}". The areas are: ${areas.join(", ") || "none"}.` };
 
+  if (known === "search_chats" && !read("text")) return { error: '"text" is required here. Without a word to look for, use read_chat or chats.' };
+  if (known === "read_chat" && !read("chat")) return { error: '"chat" is required here: the name or the label of the channel or chat.' };
+
   const isUndated = date === "undated";
   // Obrnuto upisan period se čita kao da je upisan pravim redom.
   const [first, last] = from && to && from > to ? [to, from] : [from, to];
   return {
     lookup: {
-      tool: known, text: read("text").slice(0, 100), date, group, area,
+      tool: known, text: read("text").slice(0, 100), date, group, area, chat: read("chat").slice(0, 100),
       from: isUndated ? null : first, to: isUndated ? null : last,
       status: date === "finished" ? "done" : status,
     },
@@ -181,15 +206,16 @@ function formatPeriod(from: Day | null, to: Day | null, today: Day): string {
 }
 
 /** „Obaveze: otvorene, 21–27. decembar, Posao“ */
-export function nameLookup({ tool, text, date, from, to, status, area, group }: Lookup, today: Day): string {
+export function nameLookup({ tool, text, date, from, to, status, area, group, chat }: Lookup, today: Day): string {
   const details = [
+    tool === "read_chat" ? `„${chat}“` : chat && `u „${chat}“`,
     tool === "tasks" && STATUS_NAMES[status],
     date === "undated" ? "bez datuma" : formatPeriod(from, to, today),
     area === WITHOUT_AREA ? "bez oblasti" : area,
     tool === "overview" && GROUP_NAMES[group],
     text && `„${text}“`,
   ].filter(Boolean);
-  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici" }[tool];
+  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici", chats: "Kanali i chatovi", search_chats: "Traženo u chatovima", read_chat: "Pročitano" }[tool];
   return details.length > 0 ? `${name}: ${details.join(", ")}` : name;
 }
 

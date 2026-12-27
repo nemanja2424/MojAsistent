@@ -7,12 +7,16 @@ import { findAvailableModel } from "@/lib/chatgpt";
 import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
 import {
-  ChatError, finishAnswer, runningAnswers, setFirstTitle, startAnswer, summarizeIfFull, type Question, type Started,
+  ChatError, finishAnswer, runningAnswers, setFirstTitle, startAnswer, suggestChannel, summarizeIfFull, updateNotes, type Question, type Started,
 } from "@/lib/chats";
 import type { Day } from "@/lib/day";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
 import { findMemories, getMemories, saveMemories } from "@/lib/memory";
+import { chooseMemories } from "@/lib/memory-rules";
 import { openPlanner } from "@/lib/planner";
+import { MEMORIES_IN_PROMPT } from "@/lib/rajka-settings";
+import { describePlace } from "@/lib/talk-text";
+import { getChannels, getTalks } from "@/lib/talks";
 import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "@/lib/rajka";
 import { RajkaError } from "@/lib/rajka-error";
 import { describeApp } from "@/lib/app-guide";
@@ -112,16 +116,24 @@ export async function POST(request: Request) {
   // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi.
   if (question.mode !== "send" && web !== "agent") await deleteTask(started.questionId);
 
-  const planner = settings.seesPlanner
-    ? await openPlanner(
-        user, today, !started.isPrivate,
-        settings.changesPlanner ? { questionId: started.questionId, mode: question.mode, turns: started.turns } : null,
-      )
-    : null;
-
+  const isShared = !started.isPrivate;
   // Zajednički chat čitaju i drugi, a inkognito ne ostavlja trag.
-  const canRemember = settings.remembers && started.isPrivate && !started.isIncognito;
-  const memories = canRemember ? (await getMemories(user)).map(({ content }) => content) : null;
+  const canRemember = settings.remembers && !isShared && !started.isIncognito;
+  const seesChats = settings.seesChats && !started.isIncognito;
+  const known = canRemember ? (await getMemories(user)).map(({ content }) => content) : [];
+  // Kad je zapamćeno mnogo, uz pitanje ide samo ono što mu je blizu, a ostalo Rajka nalazi pretragom.
+  const { chosen: near, rest } = chooseMemories(known, started.turns.slice(-5).map(({ content }) => content).join("\n"), MEMORIES_IN_PROMPT);
+  const memories = canRemember ? near : null;
+  const [planner, channels, talks] = await Promise.all([
+    openPlanner(user, today, isShared, {
+      seesTasks: settings.seesPlanner,
+      request: settings.seesPlanner && settings.changesPlanner ? { questionId: started.questionId, mode: question.mode, turns: started.turns } : null,
+      talks: seesChats ? { chatId: started.chatId, questionId: started.questionId, memories: rest } : null,
+    }),
+    canRemember && started.kind === "main" ? getChannels(user) : [],
+    seesChats && started.kind === "main" ? getTalks(user, false) : [],
+  ]);
+  const place = describePlace({ ...started, name: started.title, notes: started.summary }, talks.filter(({ kind }) => kind === "channel"), user.name);
 
   const encoder = new TextEncoder();
   let isGone = false;
@@ -132,7 +144,7 @@ export async function POST(request: Request) {
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
       const { about, rules, answerLength, showPlan } = settings;
-      void answer(started, today, { model: worker, think, effort, visuals: visuals && !spoken, guide: guide ? describeApp({ ...user, settings }) : null, web, creditCap, spoken, planner, memories, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, canRemember ? { user, model } : null, send).finally(() => {
+      void answer(started, today, { model: worker, think, effort, visuals: visuals && !spoken, guide: guide ? describeApp({ ...user, settings }) : null, web, creditCap, spoken, planner, place, memories, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, canRemember ? { user, model, channels } : null, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -156,10 +168,12 @@ async function answer(
   options: AnswerSettings,
   task: { action: AgentAction | null; showPlan: boolean },
   /** Kome se pamti i posle kog modela, ili null kad se ne pamti. */
-  memory: { user: User; model: ChatModel } | null,
+  memory: { user: User; model: ChatModel; channels: { id: string; name: string; purpose: string }[] } | null,
   send: (event: ChatEvent) => void,
 ) {
-  const { chatId, questionId, turns, summary } = started;
+  const { chatId, questionId, kind, turns } = started;
+  // Beleške kanala su već u uputstvu, uz ostalo o njemu.
+  const summary = kind === "channel" ? "" : started.summary;
   const controller = new AbortController();
   runningAnswers.set(chatId, controller);
   let text = "";
@@ -186,7 +200,7 @@ async function answer(
           ? runAgent({ ...talk, questionId, settings: options, ...task }, onTask, controller.signal)
           : streamAnswer({ ...talk, ...options }, controller.signal);
       for await (const part of parts) {
-        if (part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "changing") send({ type: part.type });
+        if (part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "recalling" || part.type === "changing") send({ type: part.type });
         else if (part.type === "sources") sources = toSources([...sources, ...part.sources], agent.task ? AGENT_SOURCES : undefined);
         else if (part.type === "cut") isPartial = true;
         else if (part.type === "usage") tokens = part.tokens;
@@ -220,8 +234,9 @@ async function answer(
     }
     send({ type: "done", answerId, isPartial });
     // Ide uporedo sa imenom i sažimanjem, a ne baca grešku.
-    const remembering = memory && found?.then(async (steps) => {
-      if (await saveMemories(memory.user, answerId, steps)) send({ type: "memory" });
+    const remembering = memory && found?.then(async ({ steps, channelId }) => {
+      if (channelId) await suggestChannel(answerId, channelId).catch((error) => console.error("Predlog kanala:", error));
+      if ((await saveMemories(memory.user, answerId, steps)) || channelId) send({ type: "memory" });
     });
     if (!started.title) {
       const title = await suggestTitle([...turns, { role: "assistant" as const, content: text, files: [] }].slice(0, 6)).catch(() => null);
@@ -230,7 +245,7 @@ async function answer(
         send({ type: "title" });
       }
     }
-    if (await summarizeIfFull(chatId, options.model)) send({ type: "summary" });
+    if (kind === "channel" ? await updateNotes(chatId, options.model) : await summarizeIfFull(chatId, kind, options.model)) send({ type: "summary" });
     await remembering;
   } catch (error) {
     console.error("Rajka:", error);

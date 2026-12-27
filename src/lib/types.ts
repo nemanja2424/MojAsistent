@@ -6,6 +6,7 @@ import type { MemoryChange } from "./memory-rules";
 import type { ShownRef } from "./planner-refs";
 import type { LocalTime, ReminderChoice } from "./reminder";
 import type { Source } from "./sources";
+import type { ChatKind } from "./talk-text";
 
 export type Area = {
   id: string;
@@ -111,6 +112,16 @@ export type Habit = HabitInput & {
 /** Razgovor sa Rajkom. */
 export type Chat = {
   id: string;
+  kind: ChatKind;
+  /** Samo u kanalu: ikonica (`CHANNEL_ICONS`) i šta Rajka u njemu treba da zna. */
+  icon: string;
+  purpose: string;
+  /** Kanal u kome ima nečega što ovaj nalog još nije video. */
+  isUnread: boolean;
+  /** Poslednja poruka u jednom redu, sa imenom onoga ko ju je napisao. */
+  preview: string;
+  /** Vreme poslednje poruke, u sekundama. */
+  updatedAt: number;
   /** Prazno dok ga AI ili vlasnik ne imenuje. */
   title: string;
   /** Početak prvog pitanja. */
@@ -141,6 +152,8 @@ export type ChatMessage = {
   authorName: string | null;
   /** Odgovor je zaustavljen ili prekinut. */
   isPartial: boolean;
+  /** Kanal u koji ovaj odgovor iz „Sve“ može da se premesti, dok se ne odbije. */
+  fits: { id: string; name: string } | null;
   files: ChatFile[];
   /** Strane sa interneta iz kojih je odgovor. */
   sources: Source[];

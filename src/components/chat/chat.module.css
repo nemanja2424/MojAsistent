@@ -499,7 +499,13 @@
   }
 }
 
-/* --- prazan chat --- */
+/* Prazan razgovor: sadržaj zauzima ceo ekran, da može da stoji u sredini ili pri dnu. */
+.thread[data-full] {
+  grid-template-rows: minmax(min-content, 1fr);
+  min-height: 100%;
+}
+
+/* --- nedostupan chat --- */
 
 .empty {
   display: grid;
@@ -515,30 +521,6 @@
 
 .empty p {
   color: var(--text-muted);
-}
-
-.empty ul {
-  display: grid;
-  gap: 0.5rem;
-  width: 100%;
-  margin-top: 1rem;
-  padding: 0;
-  list-style: none;
-}
-
-.empty li button {
-  width: 100%;
-  min-height: 3rem;
-  padding: 0.625rem 1rem;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: left;
-  cursor: pointer;
-}
-
-.empty li button:active {
-  opacity: 0.7;
 }
 
 /* --- odgovor --- */
@@ -1107,6 +1089,59 @@
 
 .drawerList li[data-current] {
   background: var(--selected);
+}
+
+/* „Sve“ i kanali: ikonica u krugu, ime i poslednja poruka. */
+.drawerList .talk {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+}
+
+.talkIcon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--primary);
+}
+
+.talkIcon[data-unread]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.talkText {
+  flex: 1;
+  min-width: 0;
+}
+
+.talk small > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.talk[data-unread] .rowName {
+  font-weight: 600;
+}
+
+.listHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .drawerList a {

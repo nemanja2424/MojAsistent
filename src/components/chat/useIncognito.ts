@@ -9,10 +9,10 @@ import { useApp } from "../AppProvider";
 const KEY = "rajka-inkognito";
 
 /**
- * Pamti otvoren inkognito chat. Odlazak na drugu stranu ga ne briše: povratak kod Rajke vodi u njega.
+ * Pamti otvoren inkognito chat. Odlazak na drugu stranu ga ne briše: povratak kod Rajke (`isReturn`, adresa bez izabranog chata) vodi u njega.
  * Briše se kad se otvori drugi chat ili započne nov.
  */
-export function useIncognito(chatId: string | null, isMissing: boolean) {
+export function useIncognito(chatId: string | null, isReturn: boolean, isMissing: boolean) {
   const router = useRouter();
   const { showToast } = useApp();
 
@@ -28,10 +28,10 @@ export function useIncognito(chatId: string | null, isMissing: boolean) {
   useEffect(() => {
     const id = sessionStorage.getItem(KEY);
     if (!id) return;
-    if (chatId === null) router.replace(`/agent?chat=${id}`, { scroll: false });
+    if (isReturn) router.replace(`/agent?chat=${id}`, { scroll: false });
     else if (chatId !== id) discard();
     else if (isMissing) sessionStorage.removeItem(KEY);
-  }, [chatId, isMissing, router, discard]);
+  }, [chatId, isReturn, isMissing, router, discard]);
 
   return {
     discard,

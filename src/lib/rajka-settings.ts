@@ -34,11 +34,14 @@ export type RajkaSettings = ModelChoice &
     seesPlanner: boolean;
     /** Da li sme i da ih menja. Važi samo uz `seesPlanner`. */
     changesPlanner: boolean;
+    /** Da li gleda i ostale kanale i chatove. */
+    seesChats: boolean;
     /** Da li sama pamti trajne stvari o korisniku i koristi zapamćeno. */
     remembers: boolean;
   };
-/** Koliko stavki Rajka pamti o korisniku i koliko je najduža. */
-export const MAX_MEMORIES = 60;
+/** Koliko stavki Rajka pamti o korisniku i koliko je najduža. Uz pitanje idu najviše `MEMORIES_IN_PROMPT`, izabrane u `chooseMemories`. */
+export const MAX_MEMORIES = 300;
+export const MEMORIES_IN_PROMPT = 80;
 export const MAX_MEMORY = 200;
 
 export type Personal = Pick<RajkaSettings, "about" | "rules" | "answerLength">;
@@ -48,7 +51,7 @@ export const MAX_RULES = 1000;
 
 export const DEFAULT_SETTINGS: RajkaSettings = {
   model: "super", effort: null, think: false, web: "off", creditCap: MAX_CREDIT_CAP, visuals: false, guide: false,
-  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false, changesPlanner: false, remembers: true,
+  about: "", rules: "", answerLength: "short", isPrivate: true, taskCredits: 50, showPlan: true, seesPlanner: false, changesPlanner: false, seesChats: true, remembers: true,
 };
 
 const flag = (value: unknown) => (typeof value === "boolean" ? value : undefined);
@@ -72,6 +75,7 @@ const READERS: { [Key in keyof RajkaSettings]: (value: unknown) => RajkaSettings
   showPlan: flag,
   seesPlanner: flag,
   changesPlanner: flag,
+  seesChats: flag,
   remembers: flag,
 };
 

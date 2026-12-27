@@ -5,7 +5,7 @@ import { shorten } from "./chat-memory";
 import type { Day } from "./day";
 import { db, transaction } from "./db";
 import {
-  addRule, isAskedToRemember, MEMORY_SCHEMA, memoryMaterial, memoryPrompt, MIN_MESSAGE, readMemoryReply,
+  addRule, isAskedToRemember, memoryMaterial, memoryPrompt, memorySchema, MIN_MESSAGE, readChannel, readMemoryReply,
   removeRule, type Memory, type MemoryChange, type MemoryStep,
 } from "./memory-rules";
 import { askMemory, type Turn } from "./rajka";
@@ -117,10 +117,15 @@ async function save(userId: string, messageId: string, steps: MemoryStep[]): Pro
   });
 }
 
+/** Predlog posle jedne poruke. `channelId` je kanal na koji ona liči, kad je iz „Sve“. */
+export type Remembered = { steps: MemoryStep[]; channelId: string | null };
+type Channel = { id: string; name: string; purpose: string };
+
 /** Čita poslednju korisnikovu poruku i predlaže šta da se zapamti. Odgovor joj ne treba, pa ide uporedo sa njim. Nikad ne baca grešku. */
-export async function findMemories({ user, today, turns, model }: { user: User; today: Day; turns: Turn[]; model: ChatModel }): Promise<MemoryStep[]> {
+export async function findMemories({ user, today, turns, model, channels }: { user: User; today: Day; turns: Turn[]; model: ChatModel; channels: Channel[] }): Promise<Remembered> {
+  const nothing = { steps: [], channelId: null };
   const message = turns.at(-1)?.content.trim() ?? "";
-  if (message.length < MIN_MESSAGE) return [];
+  if (message.length < MIN_MESSAGE) return nothing;
   try {
     const [known, { rows: rejected }, { rows: saved }] = await Promise.all([
       getMemories(user),
@@ -133,12 +138,13 @@ export async function findMemories({ user, today, turns, model }: { user: User; 
       .slice(-5, -1)
       .map(({ role, content }) => `${role === "user" ? "USER" : "RAJKA"}: ${shorten(withoutVisuals(content), 400, 100)}`)
       .join("\n");
-    const reply = await askMemory(model, memoryPrompt(today, known.length >= MAX_MEMORIES), memoryMaterial(context, earlier), MEMORY_SCHEMA);
-    return readMemoryReply(reply, context);
+    const reply = await askMemory(model, memoryPrompt(today, known.length >= MAX_MEMORIES, channels.length > 0), memoryMaterial(context, earlier, channels), memorySchema(channels.map(({ name }) => name)));
+    const channel = readChannel(reply);
+    return { steps: readMemoryReply(reply, context), channelId: channels.find(({ name }) => name === channel)?.id ?? null };
   } catch (error) {
     console.error("Pamćenje:", error instanceof Error ? error.message.slice(0, 300) : error);
-    if (!isAskedToRemember(message)) return [];
-    return [{ kind: "problem", text: "Nije zapamćeno, jer model nije odgovorio kako treba. Pokušaj ponovo." }];
+    if (!isAskedToRemember(message)) return nothing;
+    return { steps: [{ kind: "problem", text: "Nije zapamćeno, jer model nije odgovorio kako treba. Pokušaj ponovo." }], channelId: null };
   }
 }
 

@@ -86,7 +86,7 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
       <SettingsGroup
         id="memory-title"
         title="Pamćenje"
-        note="Trajne stvari koje pomeneš u privatnim chatovima. Idu uz svako pitanje, i NVIDIA-i, koja sme da ih koristi za svoje modele."
+        note="Trajne stvari koje pomeneš u privatnim chatovima, i ono što je u ostalim razgovorima. Ide uz pitanja, i NVIDIA-i, koja sme da to koristi za svoje modele."
       >
         <SettingsSwitch
           id="pamcenje"
@@ -96,6 +96,13 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
           onChange={(remembers) => save({ remembers })}
         />
         <SettingsButton id="zapamceno" title="Rajka je zapamtila" value={memories.at(-1)?.content ?? "Još ništa"} onClick={() => setOpen("memories")} />
+        <SettingsSwitch
+          id="vidi-chatove"
+          title="Gleda ostale kanale i chatove"
+          value={settings.seesChats ? "Potraži ih kad joj zatrebaju za odgovor" : "Isključeno"}
+          isOn={settings.seesChats}
+          onChange={(seesChats) => save({ seesChats })}
+        />
       </SettingsGroup>
 
       <SettingsGroup

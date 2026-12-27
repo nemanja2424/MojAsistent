@@ -48,7 +48,7 @@ export function cleanTitle(answer: string): string | null {
 export const chatName = ({ title, excerpt }: Pick<Chat, "title" | "excerpt">) =>
   title || excerpt.replace(/\s+/g, " ").trim() || "Novi chat";
 
-/** Zakačeni prvi, a ostali po danu poslednje poruke. Prazne grupe se izostavljaju. */
+/** Obični chatovi, bez kanala i „Sve“. Zakačeni prvi, a ostali po danu poslednje poruke. Prazne grupe se izostavljaju. */
 export function groupChats(chats: Chat[], today: Day): { title: string; chats: Chat[] }[] {
   const groups = [
     { title: "Zakačeno", chats: [] as Chat[] },

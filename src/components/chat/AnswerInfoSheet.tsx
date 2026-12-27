@@ -34,15 +34,15 @@ function Group({ title, rows, children }: { title: string; rows: Row[]; children
 
 /** Svaki pogled u obaveze: šta je model popunio, kako je to shvaćeno i koliko je nađeno. */
 function PlannerCalls({ planner, model }: { planner: PlannerLog | null; model: string }) {
-  if (!planner) return <Group title="Obaveze i navike" rows={[["Pristup", "Nije bio uključen"]]} />;
+  if (!planner) return <Group title="Obaveze i chatovi" rows={[["Pristup", "Nije bio uključen"]]} />;
   const { isShared, isDirect, isBroken, calls } = planner;
   const changes = calls.filter(({ result }) => result !== undefined).length;
   const looks = calls.length - changes;
   return (
     <Group
-      title="Obaveze i navike"
+      title="Obaveze i chatovi"
       rows={[
-        ["Pristup", isShared ? "Samo zajedničke" : "Sve tvoje i zajedničke"],
+        ["Pristup", isShared ? "Samo zajedničko" : "Sve tvoje i zajedničko"],
         ["Šta se traži bira", isDirect ? model : model.startsWith("GPT") ? `${model}, pre odgovora` : `${MAIN_MODEL.label}, pre odgovora`],
         ["Traženo", looks > 0 ? looks : isBroken ? "Izbor nije uspeo" : "Nije bilo potrebno"],
         ["Izmene", changes || null],
@@ -95,7 +95,7 @@ function Usage({ info, sources }: { info: AnswerInfo; sources: number }) {
           ]}
         >
           <p className={styles.hint}>
-            Poslato su uputstva, razgovor, prilozi, nađene strane i pogledane obaveze. Ime chata i sažimanje razgovora se ovde ne broje.
+            Poslato su uputstva, razgovor, prilozi, nađene strane, obaveze i delovi drugih chatova. Ime chata i sažimanje razgovora se ovde ne broje.
           </p>
         </Group>
       ) : (

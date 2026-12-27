@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, Ellipsis, Pin, Search, Settings, SquarePen, Users, X } from "lucide-react";
+import { CircleHelp, Ellipsis, Hash, Pin, Plus, Search, Settings, SquarePen, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -10,8 +10,10 @@ import { EMPTY_FILTERS, MIN_QUERY, searchHref } from "@/lib/search";
 import type { Chat } from "@/lib/types";
 import { MAX_SEARCH } from "@/lib/validation";
 import { useApp } from "../AppProvider";
+import { RajkaIcon } from "../RajkaIcon";
 import ui from "../ui.module.css";
 import { useSwipeClose } from "../useSwipeClose";
+import { ChannelIcon } from "./ChannelIcon";
 import styles from "./chat.module.css";
 import { PopMenu } from "./PopMenu";
 
@@ -19,12 +21,13 @@ type Props = {
   chats: Chat[];
   currentId: string | null;
   onNew: () => void;
+  onNewChannel: () => void;
   onOptions: (chat: Chat) => void;
   onClose: () => void;
 };
 
-/** Svi chatovi, u prozoru koji izlazi sa desne strane i zatvara se povlačenjem udesno. */
-export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: Props) {
+/** „Sve“, kanali i chatovi, u prozoru koji izlazi sa desne strane i zatvara se povlačenjem udesno. */
+export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions, onClose }: Props) {
   const { today, user, others } = useApp();
   const router = useRouter();
   // Strana pamti odakle je otvorena, zbog povratka na chat.
@@ -43,17 +46,64 @@ export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: P
 
   const chats = all.filter(({ isIncognito }) => !isIncognito);
   const wanted = plainText(search).trim();
-  const found = wanted ? chats.filter((chat) => plainText(chatName(chat)).includes(wanted)) : chats;
+  const matching = wanted ? chats.filter((chat) => plainText(chatName(chat)).includes(wanted)) : chats;
+  const found = matching.filter(({ kind }) => kind === "chat");
+  const main = matching.find(({ kind }) => kind === "main");
+  const channels = matching.filter(({ kind }) => kind === "channel");
   const sharedNote = (chat: Chat) => {
     if (chat.isPrivate) return null;
     return chat.ownerId === user.id ? `Vidi i ${others.join(", ")}` : `Deli ${chat.ownerName}`;
+  };
+
+  /** „Sve“ ili kanal. */
+  const talkRow = (talk: Chat) => {
+    const isUnread = talk.isUnread && talk.id !== currentId;
+    return (
+      <li key={talk.id} data-current={talk.id === currentId || undefined}>
+        <Link
+          href={`/agent?chat=${talk.id}`}
+          prefetch={false}
+          className={styles.talk}
+          data-unread={isUnread || undefined}
+          aria-current={talk.id === currentId ? "page" : undefined}
+          onClick={onClose}
+        >
+          <span className={styles.talkIcon} data-unread={isUnread || undefined}>
+            {talk.kind === "main" ? <RajkaIcon size={22} aria-hidden="true" /> : <ChannelIcon icon={talk.icon} />}
+          </span>
+          <span className={styles.talkText}>
+            <span className={styles.rowName}>
+              {talk.isPinned && <Pin size={14} aria-label="Zakačeno" />}
+              <span>{talk.title}</span>
+              {!talk.isPrivate && <Users size={14} aria-label={sharedNote(talk) ?? undefined} />}
+              {isUnread && <span className={ui.srOnly}>Ima novih poruka</span>}
+            </span>
+            <small>
+              <span>{talk.isAnswering ? "Rajka odgovara…" : talk.preview || (talk.kind === "main" ? "Razgovor o svemu" : "Još nema poruka")}</span>
+            </small>
+          </span>
+        </Link>
+        {talk.ownerId === user.id && talk.kind === "channel" && (
+          <button
+            type="button"
+            className={ui.iconButton}
+            aria-haspopup="dialog"
+            aria-label={`Podešavanja kanala: ${talk.title}`}
+            title="Naziv, ikonica, opis i brisanje"
+            onClick={() => onOptions(talk)}
+          >
+            <Ellipsis size={20} aria-hidden="true" />
+          </button>
+        )}
+      </li>
+    );
   };
 
   return (
     <dialog
       ref={ref}
       className={styles.drawer}
-      aria-label="Chatovi"
+      aria-label="Kanali i chatovi"
       onClose={() => {
         // U razvoju React dva puta pokreće efekat, pa „close“ može da stigne i dok je prozor otvoren.
         if (!ref.current?.open) onClose();
@@ -73,8 +123,8 @@ export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: P
               enterKeyHint="search"
               autoFocus
               className={ui.input}
-              aria-label="Pretraži chatove po imenu"
-              placeholder="Pretraži chatove"
+              aria-label="Pretraži kanale i chatove po imenu"
+              placeholder="Pretraži kanale i chatove"
               autoComplete="off"
               maxLength={MAX_SEARCH}
               value={search}
@@ -101,14 +151,24 @@ export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: P
           )}
         </header>
         <div className={styles.drawerList}>
-          {found.length === 0 && (
-            <p className={ui.muted}>{wanted ? "Nema chata sa tim imenom." : "Ovde će stajati tvoji chatovi."}</p>
-          )}
+          {wanted && matching.length === 0 && <p className={ui.muted}>Nema kanala ni chata sa tim imenom.</p>}
           {search.trim().length >= MIN_QUERY && (
             <Link href={searchHref(search.trim(), EMPTY_FILTERS, "rajka")} className={styles.searchInside} onClick={onClose}>
               <Search size={18} aria-hidden="true" />
               <span>Traži „{search.trim()}“ i u porukama</span>
             </Link>
+          )}
+          {main && <ul>{talkRow(main)}</ul>}
+          {(channels.length > 0 || !wanted) && (
+            <section>
+              <div className={styles.listHeading}>
+                <h3>Kanali</h3>
+                <button type="button" className={ui.iconButton} aria-haspopup="dialog" aria-label="Nov kanal" title="Nov kanal" onClick={onNewChannel}>
+                  <Plus size={20} aria-hidden="true" />
+                </button>
+              </div>
+              {channels.length > 0 ? <ul>{channels.map(talkRow)}</ul> : <p className={ui.muted}>Kanal je stalan razgovor o jednoj temi, npr. Kuća ili Ispit.</p>}
+            </section>
           )}
           {groupChats(found, today).map((group) => (
             <section key={group.title}>
@@ -160,11 +220,12 @@ export function ChatList({ chats: all, currentId, onNew, onOptions, onClose }: P
             iconSize={22}
             align="right"
             items={[
+              { name: "Nov kanal", Icon: Hash, onSelect: onNewChannel },
               { name: "Pomoć", Icon: CircleHelp, onSelect: () => router.push(`/agent/pomoc${from}`) },
               { name: "Podešavanja", Icon: Settings, onSelect: () => router.push(`/podesavanja/rajka${from}`) },
             ]}
           />
-          <Link href="/agent" className={`button ${styles.newChat}`} aria-label="Novi chat" onClick={onNew}>
+          <Link href="/agent?nov" className={`button ${styles.newChat}`} aria-label="Novi chat" onClick={onNew}>
             <SquarePen size={20} aria-hidden="true" />
             Chat
           </Link>

@@ -7,7 +7,9 @@ export type ChatEvent =
   | { type: "searching" }
   /** Gleda obaveze i navike. */
   | { type: "looking" }
-  /** Menja ih. */
+  /** Gleda ostale kanale i chatove. */
+  | { type: "recalling" }
+  /** Menja obaveze i navike. */
   | { type: "changing" }
   | { type: "text"; text: string }
   /** Agent je završio korak. Stiže ceo pregled posla. */

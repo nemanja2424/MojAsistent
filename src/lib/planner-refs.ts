@@ -6,8 +6,8 @@ import type { ItemStatus } from "./types";
 // Nazivi obaveza i navika u Rajkinom odgovoru koji mogu da se dodirnu. Model o tome ne zna ništa: aplikacija
 // pamti šta mu je dala, pa te nazive traži u onome što je napisao.
 
-/** Obaveza, navika ili samostalan podsetnik koji je Rajka dobila. `name` je naziv kakav je tada bio. */
-export type PlannerRef = { kind: "task" | "habit" | "reminder"; id: string; name: string };
+/** Obaveza, navika, samostalan podsetnik ili chat koji je Rajka dobila. `name` je naziv kakav je tada bio. */
+export type PlannerRef = { kind: "task" | "habit" | "reminder" | "chat"; id: string; name: string; /** Poruka nađena u chatu. */ messageId?: string };
 
 /** Ista, kako stoji sada. Status ima samo obaveza, a dan i podsetnik. */
 export type ShownRef = PlannerRef & { title: string; day: Day | null; status: ItemStatus | null };
@@ -24,6 +24,8 @@ const MIN_NAME = 3;
 export function groupRefs(refs: ShownRef[]): RefGroup[] {
   const groups = new Map<string, RefGroup>();
   for (const ref of refs) {
+    // Imena kanala su obične reči, kao „Sve“ i „Kuća“, pa se u tekstu ne označavaju.
+    if (ref.kind === "chat") continue;
     const name = oneLine(ref.name);
     // Naziv upisan ćirilicom Rajka piše latinicom.
     const keys = [...new Set([fold(toLatin(name)), fold(name)])];

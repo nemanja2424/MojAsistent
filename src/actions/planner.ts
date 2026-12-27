@@ -12,7 +12,7 @@ import { isId } from "@/lib/validation";
 export type OpenedRef = { item: Item } | { habit: Habit } | { reminder: Reminder } | { error: string };
 
 /** Obaveza, navika ili samostalan podsetnik iz Rajkinog odgovora, kakvi su sada. */
-export async function openRef(kind: PlannerRef["kind"], id: string): Promise<OpenedRef> {
+export async function openRef(kind: Exclude<PlannerRef["kind"], "chat">, id: string): Promise<OpenedRef> {
   const user = await requireSession();
   if (isId(id) && kind === "task") {
     const item = await getItem(user, id);

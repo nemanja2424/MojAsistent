@@ -12,7 +12,7 @@ function mouthAt(level: number): string {
  * Rajka sa ikonice, ali živa: preko nepomičnih očiju i usta stoje ista takva koja mogu da se pomeraju.
  * Mere su iz crteža `public/rajka.svg` razvučenog na 500 × 500. Kad se on zameni, menjaju se i ovde.
  */
-export function RajkaFace({ mood, getLevel }: { mood: TalkState; getLevel: () => number }) {
+export function RajkaFace({ mood, getLevel }: { /** „idle“: miruje van razgovora. */ mood: TalkState | "idle"; getLevel: () => number }) {
   const root = useRef<HTMLDivElement>(null);
   const mouth = useRef<SVGPathElement>(null);
 

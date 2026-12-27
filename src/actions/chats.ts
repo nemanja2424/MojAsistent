@@ -25,7 +25,7 @@ export async function renameChat(id: string, input: string): Promise<ActionResul
   const name = checkName(input);
   if (name.error !== undefined) return { error: name.error };
   if (!isId(id)) return { error: MISSING };
-  const { rowCount } = await db().query("UPDATE chats SET title = $3 WHERE id = $2 AND owner_id = $1", [user.id, id, name.value]);
+  const { rowCount } = await db().query("UPDATE chats SET title = $3 WHERE id = $2 AND owner_id = $1 AND kind = 'chat'", [user.id, id, name.value]);
   return finish(rowCount);
 }
 
@@ -33,7 +33,7 @@ export async function setChatPrivate(id: string, isPrivate: boolean): Promise<Ac
   const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
   // Nejasan zahtev ne sme da otkrije chat.
-  const { rowCount } = await db().query("UPDATE chats SET is_private = $3 WHERE id = $2 AND owner_id = $1", [
+  const { rowCount } = await db().query("UPDATE chats SET is_private = $3 WHERE id = $2 AND owner_id = $1 AND kind <> 'main'", [
     user.id, id, isPrivate !== false,
   ]);
   return finish(rowCount);
@@ -55,13 +55,13 @@ export async function setChatPinned(id: string, isPinned: boolean): Promise<Acti
   const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
   const { rowCount } = await db().query(
-    "UPDATE chats SET pinned_at = CASE WHEN $3::boolean THEN now() END WHERE id = $2 AND owner_id = $1",
+    "UPDATE chats SET pinned_at = CASE WHEN $3::boolean THEN now() END WHERE id = $2 AND owner_id = $1 AND kind <> 'main'",
     [user.id, id, isPinned === true],
   );
   return finish(rowCount);
 }
 
-/** Ispravka onoga što Rajka pamti iz starijeg dela razgovora. */
+/** Ispravka onoga što Rajka pamti iz starijeg dela razgovora, ili beležaka kanala. */
 export async function saveSummary(id: string, input: string): Promise<ActionResult> {
   const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
@@ -77,7 +77,7 @@ export async function saveSummary(id: string, input: string): Promise<ActionResu
 export async function deleteChat(id: string): Promise<ActionResult> {
   const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
-  const { rowCount } = await db().query("DELETE FROM chats WHERE id = $2 AND owner_id = $1", [user.id, id]);
+  const { rowCount } = await db().query("DELETE FROM chats WHERE id = $2 AND owner_id = $1 AND kind <> 'main'", [user.id, id]);
   if (rowCount === 1) runningAnswers.get(id)?.abort();
   return finish(rowCount);
 }

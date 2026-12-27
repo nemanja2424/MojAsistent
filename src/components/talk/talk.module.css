@@ -42,7 +42,7 @@
 .face {
   --level: 0;
   position: relative;
-  width: min(15rem, 56vw, 34dvh);
+  width: var(--face, min(15rem, 56vw, 34dvh));
   aspect-ratio: 897 / 981;
 }
 
@@ -57,6 +57,10 @@
   margin: -45%;
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, transparent), transparent 66%);
+}
+
+.face[data-mood="idle"] .glow {
+  opacity: 0.4;
 }
 
 .face[data-mood="listening"] .glow,

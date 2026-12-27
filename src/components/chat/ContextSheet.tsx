@@ -48,12 +48,15 @@ export function ContextSheet({
   chatId,
   memory,
   model,
+  isChannel,
   canEdit,
   onClose,
 }: {
   chatId: string | null;
   memory: ChatMemory | null;
   model: ChatModel;
+  /** U kanalu su to beleške o celom kanalu. */
+  isChannel: boolean;
   canEdit: boolean;
   onClose: () => void;
 }) {
@@ -64,7 +67,7 @@ export function ContextSheet({
   const percent = contextPercent(tokens, model);
 
   return (
-    <Sheet title="Kontekst" isDirty={draft !== null && draft !== summary} onClose={onClose}>
+    <Sheet title={isChannel ? "Beleške kanala" : "Kontekst"} isDirty={draft !== null && draft !== summary} onClose={onClose}>
       <div className={ui.form}>
         <div>
           <div className={styles.meterText}>
@@ -78,13 +81,14 @@ export function ContextSheet({
           </div>
           <p className={styles.hint}>{describe(tokens, model)}</p>
           <p className={styles.hint}>
-            Granica je za {model.name}. Sažetak pravi {model.provider === "chatgpt" ? GPT_SUMMARIZER.name : MAIN_MODEL.name}.
+            Granica je za {model.name}. {isChannel ? "Beleške" : "Sažetak"} pravi {model.provider === "chatgpt" ? GPT_SUMMARIZER.name : MAIN_MODEL.name}.
           </p>
         </div>
+        {isChannel && !summary && <p className={styles.hint}>Još ništa. Rajka ih dopunjava posle odgovora i koristi ih i u „Sve“.</p>}
         {summary && draft === null && (
           <section>
             <div className={styles.summaryHeader}>
-              <h3>Šta Rajka pamti iz starijeg dela</h3>
+              <h3>{isChannel ? "Šta je Rajka zapisala" : "Šta Rajka pamti iz starijeg dela"}</h3>
               {canEdit && (
                 <button
                   type="button"

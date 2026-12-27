@@ -18,7 +18,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards; ?dan=2026-12-24 opens that day" },
   { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week; ?od=2026-12-14 opens the week of that day" },
   { href: "/pretraga", about: "Pretraga: searches the whole app (tasks, notes, reminders, habits, chats, what Rajka remembers, areas, screens and settings), with filters for tasks; ?q=zubar searches right away" },
-  { href: "/agent", about: "Rajka, a new chat" },
+  { href: "/agent", about: "Rajka, opened on Sve: the main thread about anything" },
   { href: "/agent/pomoc", about: "Pomoć: detailed help about Rajka" },
   { href: "/podesavanja", about: "Podešavanja" },
   { href: "/podesavanja#tema", about: "Tema: dark, light or like the device (Tamna, Svetla, Kao uređaj), only for this device" },
@@ -39,6 +39,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#duzina", about: "Dužina odgovora: Kratko, Srednje, Detaljno" },
   { href: "/podesavanja/rajka#pamcenje", about: "Sama pamti o meni: memory on or off" },
   { href: "/podesavanja/rajka#zapamceno", about: "Rajka je zapamtila: list of remembered things, edit or delete" },
+  { href: "/podesavanja/rajka#vidi-chatove", about: "Gleda ostale kanale i chatove: whether Rajka may look into the user's other conversations" },
   { href: "/podesavanja/rajka#vidi-obaveze", about: "Vidi obaveze i navike: whether Rajka may look at tasks and habits" },
   { href: "/podesavanja/rajka#menja-obaveze", about: "Sme da menja obaveze i navike: whether Rajka may add, change, finish, drop and delete tasks and habits when asked" },
   { href: "/podesavanja/rajka#novi-model", about: "Model for new chats" },
@@ -61,9 +62,11 @@ const CHAT_PLACES = {
   "nova-navika": "window for adding a habit. Can be prefilled with its name: /agent#nova-navika=čitanje",
   "nov-podsetnik": "window for adding a separate reminder. Can be prefilled: /agent#nov-podsetnik=pozovi+banku+sutra+u+9h",
   "plan-nedelje": "window for planning a whole week (Pon–ned)",
+  sve: "the main thread Sve",
   "novi-chat": "starts a new chat",
-  chatovi: "list of all chats",
-  "podesavanja-chata": "this chat: name, pin, privacy, delete",
+  "nov-kanal": "window for adding a channel. Can be prefilled with its name: /agent#nov-kanal=Kuća",
+  chatovi: "list of all channels and chats",
+  "podesavanja-chata": "this chat or channel: name, pin, privacy, delete; for a channel also its icon and description, and for a chat turning it into a channel",
   model: "choice of the model for this chat",
   internet: "internet for this chat",
   razmisljanje: "longer thinking for this chat",
@@ -96,7 +99,7 @@ export function readAppLink(href: string): OpenedLink | null {
   const path = start.replace(/(.)\/$/, "$1");
   if (!HREFS.has(path)) return null;
   const [option, ...rest] = fragment.split("=");
-  if (path === "/agent") return { place: isPlace(option) ? option : "novi-chat", text: decode(rest.join("=")) };
+  if (path === "/agent") return { place: isPlace(option) ? option : "sve", text: decode(rest.join("=")) };
   const name = PARAMS[path];
   const value = name && new URLSearchParams(search).get(name);
   return { path, query: value ? { [name]: value } : {}, option: HREFS.has(`${path}#${option}`) ? option : "" };
@@ -118,7 +121,7 @@ export function findLinkToOpen(message: string, answer: string): OpenedLink | nu
 }
 
 const GUIDE = `Screens and navigation
-- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Podsetnici, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of chats is there instead, and its own search also offers "Traži i u porukama".
+- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of channels and chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Podsetnici, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of channels and chats is there instead, and its own search also offers "Traži i u porukama".
 
 Tasks (obaveze) and decisions (odluke)
 - Add: the + button on Danas, Plan and the current Pregled nedelje. Type naturally: "zubar 14.2. u 15h", "sutra pozovi Marka", "odluka: naziv firme". The app shows how it understood date, time and area; tap any of them to change it, then save. "Pon–ned" in the same window plans a whole week.
@@ -140,14 +143,22 @@ Habits (navike)
 - Add: the + button on Navike. Schedules: Svaki dan, Određeni dani, X puta nedeljno. Habits are always personal.
 - Check off on Danas; earlier days of this week on Navike, the previous 7 days in Vremeplov. The pencil on a habit edits it or archives it; archived ones are at the bottom of Navike and can be returned or deleted forever.
 
+Channels and Sve
+- "Sve" opens first on Rajka's screen and with a tap on Rajka in the bottom bar; swiping there returns to the chat that was open. It is one endless thread about anything, always private, and there Rajka knows the notes of all channels.
+- A channel ("Kanal") is a lasting conversation about one topic, such as Kuća or Ispit, with its own name, icon and description of what Rajka should know there. Rajka keeps notes of each channel; the ring at the top opens them, and the owner can correct them. Add one with the plus next to "Kanali" in the list, or with "Pretvori u kanal" in the settings of a chat. "Zajednički kanal" lets the other account read and write in it.
+- When a message in Sve belongs to a channel, "Ovo liči na kanal …" with "Premesti" appears under the answer. Any answer in the user's own chat can be moved with its question: three dots under it, then "Premesti u kanal".
+- A gold dot marks a channel with something new, and Sve shows it under "Novo u kanalima".
+- With "Gleda ostale kanale i chatove" on, Rajka searches the other conversations when needed. In a shared chat she sees only shared ones, and in an Inkognito chat none; Inkognito chats are never searched.
+
 Chat with Rajka
 - Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model), microphone (dictation in Serbian: speech is written into the field, where it can be corrected before sending; it goes on through pauses and turns off after a minute of silence or a tap; it needs Chrome or Edge, or the Android app). Every chat remembers its own choice, except for the microphone.
 - Voice conversation: when the field is empty, the send button becomes a sound wave. It opens a conversation over the chat: the user talks, a pause sends the message, Rajka answers aloud in short sentences and then listens again. Tapping Rajka interrupts her or sends at once; the bottom buttons pause and end it. Everything stays in the chat. It uses the same monthly voice limit as reading aloud.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
-- Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
+- Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open Sve, all channels and chats.
+- The new chat screen: tapping Rajka starts a voice conversation, "Složimo dan" sends a question that asks her to arrange today (shown when "Vidi obaveze i navike" is on and today has something), and Slikaj, Napiši, Istraži, Nacrtaj and Smisli only start a sentence and turn on what it needs.
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
-- Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
+- Memory: Rajka saves lasting facts from private chats, up to 300, and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
 - Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she does with tasks and habits everything the user can: adds, edits, moves, finishes, drops, deletes, makes them repeat or stops that, changes the following dates, checks off, archives and restores habits, and adds, changes and deletes reminders. Every change is written under her answer with "Poništi". Only permanent deletion and changes of several tasks at once first wait for a tap ("Obriši zauvek" or "Potvrdi"). She cannot change areas, accounts or settings. Tapping an underlined task name in her answer opens it.
 
 Other
@@ -160,7 +171,7 @@ export type AppState = {
   dayEndsAt: string;
   startPage: StartPage;
   newItemsPrivate: boolean;
-  settings: Pick<RajkaSettings, "seesPlanner" | "changesPlanner" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
+  settings: Pick<RajkaSettings, "seesPlanner" | "changesPlanner" | "seesChats" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
 };
 
 const onOff = (isOn: boolean) => (isOn ? "on" : "off");
@@ -193,6 +204,7 @@ Početna strana: ${START_PAGES.find(({ value }) => value === startPage)?.label ?
 New tasks: ${newItemsPrivate ? "private" : "shared"}
 Vidi obaveze i navike: ${onOff(settings.seesPlanner)}
 Sme da menja obaveze i navike: ${onOff(settings.seesPlanner && settings.changesPlanner)}
+Gleda ostale kanale i chatove: ${onOff(settings.seesChats)}
 Sama pamti o meni: ${onOff(settings.remembers)}
 Dužina odgovora: ${ANSWER_LENGTHS.find(({ value }) => value === settings.answerLength)?.label}
 Prvo mi pokaži plan: ${onOff(settings.showPlan)}

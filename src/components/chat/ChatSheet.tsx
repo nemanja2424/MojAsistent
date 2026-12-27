@@ -1,6 +1,6 @@
 "use client";
 
-import { Pin, PinOff, X } from "lucide-react";
+import { Hash, Pin, PinOff, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { deleteChat, renameChat, setChatPinned, setChatPrivate } from "@/actions/chats";
 import type { Chat } from "@/lib/types";
@@ -12,7 +12,7 @@ import ui from "../ui.module.css";
 import styles from "./chat.module.css";
 
 /** Ime, kačenje, privatnost i brisanje. Otvara ga samo vlasnik chata. */
-export function ChatSheet({ chat, onDeleted, onClose }: { chat: Chat; onDeleted: () => void; onClose: () => void }) {
+export function ChatSheet({ chat, onConvert, onDeleted, onClose }: { chat: Chat; onConvert: () => void; onDeleted: () => void; onClose: () => void }) {
   const { others } = useApp();
   const { pending, run } = useAction();
   const id = useId();
@@ -98,6 +98,12 @@ export function ChatSheet({ chat, onDeleted, onClose }: { chat: Chat; onDeleted:
           </p>
         </div>
         <div className={ui.buttonRow}>
+          <button type="button" className="button secondary" aria-haspopup="dialog" disabled={pending} onClick={onConvert}>
+            <span className={styles.withIcon}>
+              <Hash size={18} aria-hidden="true" />
+              Pretvori u kanal
+            </span>
+          </button>
           <button
             type="button"
             className="button secondary"

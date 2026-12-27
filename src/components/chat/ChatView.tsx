@@ -4,10 +4,12 @@ import { ArrowDown, Bookmark, ChevronDown, FileText, Film, HatGlasses, Lock, Men
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { markRead } from "@/actions/channels";
 import { keepIncognito, stopAnswer } from "@/actions/chats";
 import type { AgentAction, AgentTask } from "@/lib/agent-state";
 import { findLinkToOpen, type ChatPlace, type OpenedLink } from "@/lib/app-guide";
 import { MAX_FILES } from "@/lib/chat-files";
+import { limitFor } from "@/lib/chat-memory";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
@@ -27,6 +29,9 @@ import type { Follow } from "../talk/conversation";
 import ui from "../ui.module.css";
 import { AgentCard } from "./AgentCard";
 import { AnswerMenu } from "./AnswerMenu";
+import { ChannelIcon } from "./ChannelIcon";
+import { ChannelIntro, EmptyMain, FitNote, MainSheet, MoveSheet, News } from "./Channels";
+import { ChannelSheet } from "./ChannelSheet";
 import { prepareFile, toShown, type Draft, type ShownFile } from "./attachments";
 import { ChatImage } from "./ChatImage";
 import { ChatList } from "./ChatList";
@@ -45,15 +50,12 @@ import { useIncognito } from "./useIncognito";
 import { useSwipeOpen } from "./useSwipeOpen";
 import { useChatChoice } from "./useChatChoice";
 import { WebSheet } from "./WebSheet";
+import { Welcome, type Tool } from "./Welcome";
 import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
-const SUGGESTIONS = [
-  "Kako da lepo odbijem sastanak?",
-  "Napiši kratak mejl klijentu da kasnim sa rokom",
-  "Napravi mi plan učenja za ispit za 7 dana",
-  "Šta da spremim za brzu večeru od jaja i povrća?",
-];
+/** Šta piše dok Rajka nešto radi pre odgovora. */
+const WORKING = { looking: "Gledam obaveze…", recalling: "Tražim po chatovima…", changing: "Upisujem izmenu…" };
 
 const LOST = "Veza je pukla. Odgovor će stići u chat.";
 
@@ -74,7 +76,7 @@ type Live = {
   replacedId: string | null;
   text: string;
   /** Šta radi dok ne piše. */
-  status: "thinking" | "searching" | "looking" | "changing" | null;
+  status: "thinking" | "searching" | keyof typeof WORKING | null;
   /** Šta piše dok koristi internet. */
   searching: string;
   /** Šta piše dok se čeka prva reč. */
@@ -173,6 +175,10 @@ function useStickToBottom(chatId: string | null, messageId: string | null, word:
 }
 
 type Props = {
+  /** „Sve“, koje se otvara kad u adresi nije izabrano ništa drugo. */
+  mainId: string;
+  /** Pozdrav i rečenica o danu, samo na ekranu za nov chat. */
+  welcome: { greeting: string; day: string } | null;
   chats: Chat[];
   messages: ChatMessage[];
   /** null u novom chatu */
@@ -185,12 +191,14 @@ type Props = {
   settings: RajkaSettings;
 };
 
-export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage, settings }: Props) {
+export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chatGpt, searchUsage, settings }: Props) {
   const { user, others, showToast, startAdding } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
   const params = useSearchParams();
-  const chatId = params.get("chat");
+  /** null je nov chat. */
+  const idIn = (address: Pick<URLSearchParams, "get" | "has">) => address.get("chat") || (address.has("nov") ? null : mainId);
+  const chatId = idIn(params);
   const chat = chats.find(({ id }) => id === chatId) ?? null;
 
   const [live, setLive] = useState<Live | null>(null);
@@ -232,6 +240,11 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   useSwipeOpen(root, openList);
   const [isContextOpen, setIsContextOpen] = useState(false);
   const [optionsId, setOptionsId] = useState<string | null>(null);
+  /** Prozor za nov kanal, ili za chat koji postaje kanal. */
+  const [newChannel, setNewChannel] = useState<{ from: Chat | null; name: string } | null>(params.get("nov") === "kanal" ? { from: null, name: "" } : null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  /** Šta je uključio izabrani alat na ekranu za nov chat, da se vrati kad se izabere drugi. */
+  const [switched, setSwitched] = useState<Tool["needs"]>(undefined);
   const field = useRef<HTMLTextAreaElement>(null);
   const lastRun = useRef(0);
   /** Otvara link iz upravo završenog odgovora, sa stanjem chata koje tada važi. */
@@ -260,7 +273,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const isAnsweringElsewhere = !active && chat !== null && chat.isAnswering;
   const isBusy = active !== null || isAnsweringElsewhere;
   const isMissing = chatId !== null && !chat && !active;
-  const incognito = useIncognito(chatId, isMissing);
+  const incognito = useIncognito(chatId, !params.has("chat") && !params.has("nov"), isMissing);
 
   const { questionId } = active ?? {};
   const shown = questionId ? messages.filter((message) => !isAfter(message, questionId) && message.id !== questionId) : messages;
@@ -282,6 +295,12 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
     return () => clearInterval(timer);
   }, [router, refreshEvery]);
 
+  const channels = chats.filter(({ kind }) => kind === "channel");
+  const seenId = chat?.isUnread && !active ? messages.at(-1)?.id : undefined;
+  useEffect(() => {
+    if (chatId && seenId) markRead(chatId, seenId).catch(() => {}); // Ako ne uspe, kanal samo ostaje označen.
+  }, [chatId, seenId]);
+
   const focusField = () => {
     // Na telefonu bi ovo samo otvorilo tastaturu.
     if (!window.matchMedia("(pointer: coarse)").matches) field.current?.focus();
@@ -291,6 +310,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
     incognito.discard();
     setIsNewIncognito(false);
     setIsNewPrivate(settings.isPrivate);
+    setSwitched(undefined);
     request.current?.abort();
     setLive(null);
     setProblem(null);
@@ -370,10 +390,10 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             if (chatId === null && isNewIncognito) incognito.remember(event.chatId);
             update({ chatId: event.chatId, questionId: event.questionId });
             // Ako je u međuvremenu otvoren drugi chat, ostaje on.
-            const isStillHere = !new URLSearchParams(window.location.search).has("chat");
+            const isStillHere = idIn(new URLSearchParams(window.location.search)) === null;
             if (!isStillHere && chatId === null && isNewIncognito) incognito.discard();
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
-          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "changing") update({ status: event.type });
+          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "recalling" || event.type === "changing") update({ status: event.type });
           else if (event.type === "task") update({ task: event.task, status: null });
           else if (event.type === "paused") {
             isFinished = true;
@@ -397,7 +417,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             // Ako je u međuvremenu otvoreno nešto drugo, ostaje samo link.
             const isWatching =
               document.visibilityState === "visible" && !document.querySelector("dialog[open]") &&
-              new URLSearchParams(window.location.search).get("chat") === savedIn;
+              idIn(new URLSearchParams(window.location.search)) === savedIn;
             if (link && isWatching) openLink.current(link);
           }
         }
@@ -444,6 +464,21 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const options = chats.find(({ id }) => id === optionsId);
   const isOwner = chat?.ownerId === user.id;
   const isEmpty = !active && !isMissing && messages.length === 0;
+  const contextModel = { ...model, contextLimit: limitFor(chat?.kind ?? "chat", model.contextLimit) };
+  const targets = chat && isOwner && !isIncognito && !isBusy ? channels.filter(({ id }) => id !== chat.id) : [];
+  const moving = messages.find(({ id }) => id === movingId);
+  const lastChat = chats.filter(({ kind, isIncognito: isHidden }) => kind === "chat" && !isHidden).sort((one, other) => other.updatedAt - one.updatedAt)[0] ?? null;
+
+  /** Započinje rečenicu i uključuje ono što za nju treba. Ono što je uključio prethodni alat se vraća. */
+  const chooseTool = (tool: Tool | null) => {
+    const isOn = { web: web !== "off" && switched !== "web", visuals: visuals && switched !== "visuals" };
+    const needs = tool?.needs && !isOn[tool.needs] ? tool.needs : undefined;
+    const mode: WebMode = needs === "web" ? "search" : isOn.web ? web : "off";
+    choose({ web: mode, creditCap: mode === web ? creditCap : capAfter(mode, { web, creditCap }, settings), visuals: isOn.visuals || needs === "visuals" });
+    setSwitched(needs);
+    setText(tool?.start ?? "");
+    if (tool) field.current?.focus();
+  };
 
   const startTalk = (from: { x: number; y: number }) => {
     const obstacle = findObstacle();
@@ -454,6 +489,14 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   /** Zadnji odgovor iz razgovora glasom, zbog izmena koje čekaju potvrdu. */
   const talked = talk && !active && last && last.id !== talk.after ? last : null;
 
+  /** Obrisan je chat ili kanal iz liste. Ako je bio otvoren, ide se u „Sve“. */
+  const leaveDeleted = (id: string) => {
+    setOptionsId(null);
+    if (id !== chatId) return;
+    startNew();
+    router.replace("/agent");
+  };
+
   /** Link iz odgovora koji nešto otvara preko razgovora. */
   const openHere = (place: ChatPlace, entry: string) => {
     switch (place) {
@@ -461,9 +504,13 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       case "nova-navika": return startAdding({ what: "habit", text: entry });
       case "nov-podsetnik": return startAdding({ what: "reminder", text: entry });
       case "plan-nedelje": return startAdding({ what: "week" });
+      case "sve":
+        setIsListOpen(false);
+        return router.push(`/agent?chat=${mainId}`);
       case "novi-chat":
         startNew();
-        return router.push("/agent");
+        return router.push("/agent?nov");
+      case "nov-kanal": return setNewChannel({ from: null, name: entry });
       case "chatovi": return setIsListOpen(true);
       case "podesavanja-chata":
         if (chat && isOwner && !isIncognito) return setOptionsId(chat.id);
@@ -502,9 +549,10 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               <button
                 type="button"
                 aria-haspopup="dialog"
-                title="Ime, kačenje na vrh, privatnost i brisanje"
+                title={chat.kind === "channel" ? "Naziv, ikonica, opis i brisanje" : chat.kind === "main" ? "O glavnom razgovoru" : "Ime, kačenje na vrh, privatnost i brisanje"}
                 onClick={() => setOptionsId(chat.id)}
               >
+                {chat.kind === "channel" && <ChannelIcon icon={chat.icon} size={18} />}
                 <span>{chatName(chat)}</span>
                 <ChevronDown size={18} aria-hidden="true" />
               </button>
@@ -520,21 +568,23 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               ? isNewPrivate
                 ? "AI asistent"
                 : `Rajka, AI · videće i ${others.join(", ") || "drugi nalozi"}`
-              : chat.isPrivate
-                ? "Rajka, AI · privatno"
+              : chat.kind === "main"
+                ? "Rajka, AI · tvoj glavni razgovor"
+                : chat.isPrivate
+                ? `Rajka, AI · ${chat.kind === "channel" ? "tvoj kanal" : "privatno"}`
                 : `Rajka, AI · ${isOwner ? `vidi i ${others.join(", ")}` : `deli ${chat.ownerName}`}`}
           </p>
         </div>
-        <ContextButton tokens={memory?.tokens ?? 0} model={model} onClick={() => setIsContextOpen(true)} />
-        <Link href="/agent" className={ui.iconButton} aria-label="Novi chat" title="Novi chat" onClick={startNew}>
+        <ContextButton tokens={memory?.tokens ?? 0} model={contextModel} onClick={() => setIsContextOpen(true)} />
+        <Link href="/agent?nov" className={ui.iconButton} aria-label="Novi chat" title="Novi chat" onClick={startNew}>
           <SquarePen size={22} aria-hidden="true" />
         </Link>
         <button
           type="button"
           className={ui.iconButton}
           aria-haspopup="dialog"
-          aria-label="Svi chatovi"
-          title="Svi chatovi"
+          aria-label="Kanali i chatovi"
+          title="Kanali i chatovi"
           onClick={() => setIsListOpen(true)}
         >
           <Menu size={24} aria-hidden="true" />
@@ -544,47 +594,41 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       <OpenHere value={openHere}>
       <PlannerRefs messages={messages}>
       <div ref={scroller} className={styles.scroller} onScroll={onScroll}>
-        <div ref={content} className={styles.thread}>
+        <div ref={content} className={styles.thread} data-full={isEmpty || undefined}>
           {isMissing && (
             <div className={styles.empty}>
               <h2>Ovaj chat nije dostupan</h2>
               <p>Obrisan je ili je privatan.</p>
-              <Link href="/agent" className={ui.chip} onClick={startNew}>
+              <Link href="/agent?nov" className={ui.chip} onClick={startNew}>
                 Novi chat
               </Link>
             </div>
           )}
-          {isEmpty && (
-            <div className={styles.empty}>
-              <h2>{isIncognito ? "Ovaj chat ne ostaje u listi" : `Zdravo, ${user.name}. Šta te zanima?`}</h2>
-              <p>
-                {isIncognito
-                  ? `Briše se kad otvoriš drugi chat, a možeš i da ga sačuvaš. ${settings.seesPlanner ? "Rajka vidi tvoje obaveze i navike, ali ne i ono što zna o tebi" : "Rajka u njemu ne koristi ono što zna o tebi"}. Pitanja i dalje idu AI servisu.`
-                  : "Ja sam Rajka, AI asistent. Umem da pogrešim, pa važne stvari proveri."}
-              </p>
-              <button type="button" className={ui.chip} aria-pressed={isIncognito} onClick={() => setIsNewIncognito(!isIncognito)}>
-                <HatGlasses size={20} aria-hidden="true" />
-                Inkognito chat
-              </button>
-              {!settings.isPrivate && !isIncognito && (
-                <label className={ui.checkLabel}>
-                  Privatan chat
-                  <input type="checkbox" role="switch" checked={isNewPrivate} onChange={(event) => setIsNewPrivate(event.target.checked)} />
-                </label>
-              )}
-              <ul>
-                {SUGGESTIONS.map((suggestion) => (
-                  <li key={suggestion}>
-                    <button type="button" onClick={() => send(suggestion)}>
-                      {suggestion}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {isEmpty && chatId === null && (
+            <Welcome
+              greeting={welcome?.greeting ?? `Zdravo, ${user.name}`}
+              day={welcome?.day ?? ""}
+              last={lastChat}
+              text={text}
+              isIncognito={isIncognito}
+              privacy={settings.isPrivate ? null : { isPrivate: isNewPrivate, onChange: setIsNewPrivate }}
+              seesPlanner={settings.seesPlanner}
+              onIncognito={setIsNewIncognito}
+              onTalk={startTalk}
+              onTool={chooseTool}
+              onText={(next) => {
+                setText(next);
+                field.current?.focus();
+              }}
+              onSend={send}
+              onAddFiles={(added) => void addFiles(added)}
+            />
           )}
+          {isEmpty && chat?.kind === "main" && <EmptyMain channels={channels} onNew={() => setNewChannel({ from: null, name: "" })} />}
+          {isEmpty && chat?.kind === "chat" && <p className={styles.hint}>Ovaj chat je prazan.</p>}
+          {!isMissing && chat?.kind === "channel" && <ChannelIntro channel={chat} isEmpty={isEmpty} canEdit={isOwner} onEdit={() => setOptionsId(chat.id)} />}
 
-          {shown.map((message) => (
+          {shown.map((message, index) => (
             <Fragment key={message.id}>
               {message.role === "user" ? (
                 <>
@@ -616,6 +660,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                   <ChangeNotes changes={message.changes} />
                   <Looked message={message} />
                   <MemoryNotes changes={message.memory} />
+                  <FitNote message={message} channels={channels} isBusy={isBusy} />
                   <div className={styles.actions}>
                     <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
                     <button
@@ -644,7 +689,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                         <RefreshCw size={18} aria-hidden="true" />
                       </button>
                     )}
-                    <AnswerMenu message={message} />
+                    <AnswerMenu message={message} onMove={targets.length > 0 && shown[index - 1]?.role === "user" ? () => setMovingId(message.id) : null} />
                     <Sources sources={message.sources} />
                   </div>
                 </article>
@@ -662,7 +707,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
                 ))}
               {memory?.summary && message.id === memory.until && (
                 <button type="button" className={styles.divider} aria-haspopup="dialog" onClick={() => setIsContextOpen(true)}>
-                  <span>Rajka stariji deo pamti kao sažetak</span>
+                  <span>{chat?.kind === "channel" ? "Stariji deo Rajka pamti kroz beleške" : "Rajka stariji deo pamti kao sažetak"}</span>
                 </button>
               )}
             </Fragment>
@@ -674,10 +719,10 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               {active.task && <AgentCard task={active.task} isRunning onAction={null} cap={taskCap} />}
               <article className={styles.answer} aria-label="Rajka" aria-busy="true" hidden={active.task !== null && !active.text}>
                 {active.text && <Answer text={active.text} isLive />}
-                {(!active.text || active.status === "searching" || active.status === "looking" || active.status === "changing") && (
+                {(!active.text || (active.status !== null && active.status !== "thinking")) && (
                   <Writing
                     label={
-                      active.status === "searching" ? active.searching : active.status === "looking" ? "Gledam obaveze…" : active.status === "changing" ? "Upisujem izmenu…" : active.status ? "Razmišlja…" : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
+                      active.status === "searching" ? active.searching : active.status === "thinking" ? "Razmišlja…" : active.status ? WORKING[active.status] : active.questionId === null && active.question.files.length > 0 ? "Pripremam fajlove…" : active.waiting
                     }
                   />
                 )}
@@ -704,6 +749,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
               )}
             </div>
           )}
+          {chat?.kind === "main" && !isEmpty && !active && <News channels={channels.filter(({ isUnread }) => isUnread)} />}
         </div>
       </div>
       {talk && (
@@ -711,7 +757,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           from={talk.from}
           ask={(question, follow) => void ask("send", question, [], model, null, follow)}
           stop={() => stop?.()}
-          thinking={active?.status === "searching" ? "Tražim na internetu…" : active?.status === "looking" ? "Gledam obaveze…" : active?.status === "changing" ? "Upisujem izmenu…" : "Razmišljam…"}
+          thinking={active?.status === "searching" ? "Tražim na internetu…" : active?.status && active.status !== "thinking" ? WORKING[active.status] : "Razmišljam…"}
           onClose={closeTalk}
         >
           {talked && <ChangeNotes changes={talked.changes} />}
@@ -789,6 +835,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           chats={chats}
           currentId={chatId}
           onNew={startNew}
+          onNewChannel={() => setNewChannel({ from: null, name: "" })}
           onOptions={({ id }) => setOptionsId(id)}
           onClose={() => setIsListOpen(false)}
         />
@@ -797,7 +844,8 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
         <ContextSheet
           chatId={chatId}
           memory={memory}
-          model={model}
+          model={contextModel}
+          isChannel={chat?.kind === "channel"}
           canEdit={isOwner}
           onClose={() => setIsContextOpen(false)}
         />
@@ -818,19 +866,49 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       {isModelOpen && (
         <ModelSheet current={model} chatGpt={chatGpt} onChoose={chooseModel} onClose={() => setIsModelOpen(false)} />
       )}
-      {options && (
+      {options?.kind === "chat" && (
         <ChatSheet
           key={options.id}
           chat={options}
-          onClose={() => setOptionsId(null)}
-          onDeleted={() => {
+          onConvert={() => {
             setOptionsId(null);
-            if (options.id !== chatId) return;
-            startNew();
-            router.replace("/agent");
+            setNewChannel({ from: options, name: "" });
+          }}
+          onClose={() => setOptionsId(null)}
+          onDeleted={() => leaveDeleted(options.id)}
+        />
+      )}
+      {options?.kind === "main" && (
+        <MainSheet
+          onCleared={() => {
+            setOptionsId(null);
+            setLive(null);
+            setProblem(null);
+          }}
+          onClose={() => setOptionsId(null)}
+        />
+      )}
+      {(options?.kind === "channel" || newChannel) && (
+        <ChannelSheet
+          key={options?.id ?? newChannel?.from?.id ?? "nov"}
+          from={options ?? newChannel?.from ?? null}
+          startName={newChannel?.name}
+          onSaved={(id) => {
+            const wasOpen = options !== undefined;
+            setOptionsId(null);
+            setNewChannel(null);
+            if (wasOpen) return;
+            setIsListOpen(false);
+            if (id !== chatId) router.push(`/agent?chat=${id}`);
+          }}
+          onDeleted={() => leaveDeleted(options!.id)}
+          onClose={() => {
+            setOptionsId(null);
+            setNewChannel(null);
           }}
         />
       )}
+      {moving && <MoveSheet message={moving} channels={targets} onClose={() => setMovingId(null)} />}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { APP_LINKS, describeApp, findLinkToOpen, readAppLink, type AppState } fr
 
 const state: AppState = {
   isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true,
-  settings: { seesPlanner: true, changesPlanner: true, remembers: true, answerLength: "short", showPlan: true, taskCredits: 50 },
+  settings: { seesPlanner: true, changesPlanner: true, seesChats: true, remembers: true, answerLength: "short", showPlan: true, taskCredits: 50 },
 };
 
 test("svaki link iz uputstva ima svoju stranu i svoj red", () => {
@@ -33,7 +33,8 @@ test("prozor preko chata, sa unapred upisanim tekstom", () => {
   assert.deepEqual(readAppLink("/agent#nova-obaveza=zubar+sutra+u+15:30"), { place: "nova-obaveza", text: "zubar sutra u 15:30" });
   assert.deepEqual(readAppLink("/agent#nova-navika=%C4%8Ditanje"), { place: "nova-navika", text: "čitanje" });
   assert.deepEqual(readAppLink("/agent#nova-obaveza=popust 50%"), { place: "nova-obaveza", text: "popust 50%" });
-  assert.deepEqual(readAppLink("/agent"), { place: "novi-chat", text: "" });
+  assert.deepEqual(readAppLink("/agent"), { place: "sve", text: "" });
+  assert.deepEqual(readAppLink("/agent#nov-kanal=Kuća"), { place: "nov-kanal", text: "Kuća" });
 });
 
 test("samo se otvara prvi link, i to kad je traženo otvaranje", () => {
