@@ -43,6 +43,7 @@ import { CopyButton } from "./Markdown";
 import { ChangeNotes } from "./ChangeNotes";
 import { MemoryNotes } from "./MemoryNote";
 import { ModelSheet, type ChatGptChoice } from "./ModelSheet";
+import { NewChatLink } from "./NewChatLink";
 import { OpenHere, pageHref } from "./OpenHere";
 import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
@@ -576,9 +577,9 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
           </p>
         </div>
         <ContextButton tokens={memory?.tokens ?? 0} model={contextModel} onClick={() => setIsContextOpen(true)} />
-        <Link href="/agent?nov" className={ui.iconButton} aria-label="Novi chat" title="Novi chat" onClick={startNew}>
+        <NewChatLink className={ui.iconButton} onNew={startNew} onNewChannel={() => setNewChannel({ from: null, name: "" })}>
           <SquarePen size={22} aria-hidden="true" />
-        </Link>
+        </NewChatLink>
         <button
           type="button"
           className={ui.iconButton}

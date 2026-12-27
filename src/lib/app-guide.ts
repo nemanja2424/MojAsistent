@@ -145,7 +145,7 @@ Habits (navike)
 
 Channels and Sve
 - "Sve" opens first on Rajka's screen and with a tap on Rajka in the bottom bar; swiping there returns to the chat that was open. It is one endless thread about anything, always private, and there Rajka knows the notes of all channels.
-- A channel ("Kanal") is a lasting conversation about one topic, such as Kuća or Ispit, with its own name, icon and description of what Rajka should know there. Rajka keeps notes of each channel; the ring at the top opens them, and the owner can correct them. Add one with the plus next to "Kanali" in the list, or with "Pretvori u kanal" in the settings of a chat. "Zajednički kanal" lets the other account read and write in it.
+- A channel ("Kanal") is a lasting conversation about one topic, such as Kuća or Ispit, with its own name, icon and description of what Rajka should know there. Rajka keeps notes of each channel; the ring at the top opens them, and the owner can correct them. Add one by holding the new chat button, with the plus next to "Kanali" in the list, or with "Pretvori u kanal" in the settings of a chat. "Zajednički kanal" lets the other account read and write in it.
 - When a message in Sve belongs to a channel, "Ovo liči na kanal …" with "Premesti" appears under the answer. Any answer in the user's own chat can be moved with its question: three dots under it, then "Premesti u kanal".
 - A gold dot marks a channel with something new, and Sve shows it under "Novo u kanalima".
 - With "Gleda ostale kanale i chatove" on, Rajka searches the other conversations when needed. In a shared chat she sees only shared ones, and in an Inkognito chat none; Inkognito chats are never searched.

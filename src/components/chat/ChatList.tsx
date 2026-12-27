@@ -15,6 +15,7 @@ import ui from "../ui.module.css";
 import { useSwipeClose } from "../useSwipeClose";
 import { ChannelIcon } from "./ChannelIcon";
 import styles from "./chat.module.css";
+import { NewChatLink } from "./NewChatLink";
 import { PopMenu } from "./PopMenu";
 
 type Props = {
@@ -225,10 +226,10 @@ export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions
               { name: "Podešavanja", Icon: Settings, onSelect: () => router.push(`/podesavanja/rajka${from}`) },
             ]}
           />
-          <Link href="/agent?nov" className={`button ${styles.newChat}`} aria-label="Novi chat" onClick={onNew}>
+          <NewChatLink className={`button ${styles.newChat}`} onNew={onNew} onNewChannel={onNewChannel}>
             <SquarePen size={20} aria-hidden="true" />
             Chat
-          </Link>
+          </NewChatLink>
         </div>
         {/* Prstom se zatvara povlačenjem ili dodirom pored, a ovo je za čitač ekrana. */}
         <button type="button" className={ui.srOnly} onClick={() => ref.current?.close()}>

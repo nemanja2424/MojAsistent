@@ -41,7 +41,7 @@ const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`;
 
 const CHANNELS: Row[] = [
   ["Sve", "Otvara se prvo kod Rajke. Jedan razgovor za sve što ti padne na pamet. Rajka tu zna šta ima u svim tvojim kanalima i povezuje ih. Vidiš ga samo ti.", RajkaIcon],
-  ["Kanal", "Stalan razgovor o jednoj temi, npr. Kuća ili Ispit. Dodaješ ga na plus u listi. U opis upiši ono što Rajka tu treba da zna.", Hash],
+  ["Kanal", "Stalan razgovor o jednoj temi, npr. Kuća ili Ispit. Zadrži dugme za nov chat, ili dodirni plus u listi. U opis upiši ono što Rajka tu treba da zna.", Hash],
   ["Od chata kanal", "Dodirni ime chata, pa „Pretvori u kanal“. Sve poruke ostaju.", MessageCircle],
   ["Beleške", "Rajka posle odgovora zapisuje šta je u kanalu odlučeno i šta je otvoreno. Krug na vrhu ih otvara, a u svom kanalu možeš i da ih ispraviš.", NotebookPen],
   ["Premeštanje", "Kad pitanje iz „Sve“ liči na neki kanal, ispod odgovora se ponudi „Premesti“. Bilo koji odgovor možeš da premestiš i preko tri tačke ispod njega.", CornerUpRight],
@@ -159,6 +159,7 @@ const GESTURES: Row[] = [
   ["Kod Rajke zdesna nalevo", "Otvara listu kanala i chatova, a sleva nadesno je zatvara."],
   ["Povuci nadole", "Zatvara meni. Radi i kad prst krene iznad menija."],
   ["Zadrži globus", "Gasi internet."],
+  ["Zadrži „Novi chat“", "Otvara prozor za nov kanal. Radi na dugmetu na vrhu i na zlatnom dugmetu u listi."],
 ];
 
 const PRIVACY: Row[] = [
