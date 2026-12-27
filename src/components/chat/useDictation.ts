@@ -3,7 +3,7 @@ import { placeSpoken } from "@/lib/dictation-text";
 import { toLatin } from "@/lib/latin";
 import { useApp } from "../AppProvider";
 import { isAndroidApp } from "../nativeApp";
-import { findObstacle, listen, type EndReason, type Listening } from "../speechInput";
+import { describeEnd, findObstacle, listen, type Listening } from "../speechInput";
 
 /** Koliko se posle zaustavljanja čeka ostatak teksta. */
 const STOP_LIMIT = 3000;
@@ -25,21 +25,6 @@ type Session = {
 };
 
 const spokenIn = ({ done, current }: Session) => `${done} ${current}`;
-
-const describe = (reason: EndReason): string => {
-  switch (reason) {
-    case "silence": return "Ništa se nije čulo. Dodirni mikrofon i pokušaj ponovo.";
-    case "permission": return isAndroidApp()
-      ? "Mikrofon nije dozvoljen. Uključi ga u podešavanjima telefona: Aplikacije > MojAsistent > Dozvole."
-      : "Mikrofon nije dozvoljen. Uključi ga za ovaj sajt, levo od adrese.";
-    case "network": return isAndroidApp()
-      ? "Diktiranje traži internet. Proveri vezu, pa pokušaj ponovo."
-      : "Prepoznavanje govora se ne javlja. Proveri vezu, ili probaj u Chrome-u.";
-    case "language": return "Ovaj uređaj ne prepoznaje srpski govor.";
-    case "unavailable": return isAndroidApp() ? "Diktiranje traži aplikaciju Google na telefonu." : "Mikrofon nije pronađen.";
-    default: return "Diktiranje je prekinuto. Pokušaj ponovo.";
-  }
-};
 
 /** Govor ide u polje dok traje, na mesto kursora. Posle kratke pauze se sluša dalje, a posle duže tišine se samo gasi. */
 export function useDictation({ field, text, onText, onStart }: {
@@ -91,7 +76,7 @@ export function useDictation({ field, text, onText, onStart }: {
         finish();
         // Tišina posle izgovorenog je uobičajen kraj.
         if (own.isStopping || reason === null || reason === "stopped" || (reason === "silence" && own.done)) return;
-        showToast({ message: describe(reason) });
+        showToast({ message: describeEnd(reason) });
       },
     });
   };

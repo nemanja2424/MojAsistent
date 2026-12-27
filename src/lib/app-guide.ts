@@ -131,6 +131,7 @@ Habits (navike)
 
 Chat with Rajka
 - Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model), microphone (dictation in Serbian: speech is written into the field, where it can be corrected before sending; it needs Chrome or Edge, or the Android app). Every chat remembers its own choice, except for the microphone.
+- Voice conversation: when the field is empty, the send button becomes a sound wave. It opens a conversation over the chat: the user talks, a pause sends the message, Rajka answers aloud in short sentences and then listens again. Tapping Rajka interrupts her or sends at once; the bottom buttons pause and end it. Everything stays in the chat. It uses the same monthly voice limit as reading aloud.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
 - Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.

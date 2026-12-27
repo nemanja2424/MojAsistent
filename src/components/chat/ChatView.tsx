@@ -21,6 +21,9 @@ import type { Chat, ChatMemory, ChatMessage } from "@/lib/types";
 import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
 import { useAction, useApp } from "../AppProvider";
 import { useReadAloud } from "../ReadAloud";
+import { findObstacle } from "../speechInput";
+import { Talk } from "../talk/Talk";
+import type { Follow } from "../talk/conversation";
 import ui from "../ui.module.css";
 import { AgentCard } from "./AgentCard";
 import { AnswerMenu } from "./AnswerMenu";
@@ -51,6 +54,8 @@ const SUGGESTIONS = [
   "Napravi mi plan učenja za ispit za 7 dana",
   "Šta da spremim za brzu večeru od jaja i povrća?",
 ];
+
+const LOST = "Veza je pukla. Odgovor će stići u chat.";
 
 type ShownQuestion = Pick<ChatMessage, "content" | "authorId" | "authorName"> & { files: ShownFile[] };
 
@@ -235,6 +240,9 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId, params.get("poruka"), params.get("rec") ?? "");
   const { isReading, start: startReading, stop: stopReading, player } = useReadAloud();
   const [readId, setReadId] = useState<string | null>(null);
+  /** Otvoren razgovor glasom: odakle se širi, i poslednja poruka pre njega. */
+  const [talk, setTalk] = useState<{ from: { x: number; y: number }; after: string | null } | null>(null);
+  const closeTalk = useCallback(() => setTalk(null), []);
   useKeyboardFlag();
 
   // Čitanje ne prelazi u drugi chat.
@@ -303,7 +311,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
     if (refusals.length > 0) setProblem({ chatId, message: refusals.join(" "), isSaved: false });
   };
 
-  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = [], asked = model, action: AgentAction | null = null) => {
+  const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = [], asked = model, action: AgentAction | null = null, follow: Follow | null = null) => {
     const run = ++lastRun.current;
     request.current?.abort();
     const controller = new AbortController();
@@ -314,6 +322,12 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       files: mode === "edit" ? target!.files.map(toShown) : attached,
     };
     let savedIn: string | null = null;
+    let hasEnded = false;
+    /** Javlja razgovoru glasom, samo prvi put: posle odgovora stižu još ime chata i sažetak. */
+    const end = (reason: string | null) => {
+      if (!hasEnded) follow?.onEnd(reason);
+      hasEnded = true;
+    };
 
     setProblem(null);
     setLive({
@@ -336,7 +350,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
       });
 
     const body = new FormData();
-    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, guide, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, isIncognito: isNewIncognito, ...(action && { action }) }));
+    body.set("question", JSON.stringify({ chatId, mode, text: content, model: asked.id, think, effort: findEffort(asked, effort), visuals, guide, spoken: follow !== null, web, creditCap: action ? taskCap : creditCap, isPrivate: isNewPrivate, isIncognito: isNewIncognito, ...(action && { action }) }));
     for (const { blob, name } of attached) body.append("files", blob, name);
 
     let refusal = "Poruka nije poslata. Proveri vezu, pa pokušaj ponovo.";
@@ -363,6 +377,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           else if (event.type === "task") update({ task: event.task, status: null });
           else if (event.type === "paused") {
             isFinished = true;
+            end(null);
             giveUp(null);
           }
           else if (event.type === "text") {
@@ -370,10 +385,13 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             hasText = true;
           } else if (event.type === "error") {
             isFinished = true;
+            end(event.message);
             giveUp({ chatId: savedIn, message: event.message, isSaved: true });
           } else {
             // „done“, „title“, „summary“ i „memory“
             isFinished = true;
+            if (hasText) follow?.onText(answer);
+            end(null);
             startTransition(() => router.refresh());
             const link = event.type === "done" && !event.isPartial ? findLinkToOpen(content, answer) : null;
             // Ako je u međuvremenu otvoreno nešto drugo, ostaje samo link.
@@ -383,11 +401,15 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             if (link && isWatching) openLink.current(link);
           }
         }
-        if (hasText) update({ text: answer, status: null });
+        if (!hasText) continue;
+        update({ text: answer, status: null });
+        follow?.onText(answer);
       }
+      end(LOST);
       if (!isFinished) giveUp(null);
     } catch {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return end(null);
+      end(savedIn ? LOST : refusal);
       if (savedIn) return giveUp(null); // Veza je pukla, a server i dalje piše odgovor.
       if (mode !== "retry") setText((current) => current || content);
       if (attached.length > 0) setFiles((current) => (current.length > 0 ? current : attached));
@@ -422,6 +444,15 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
   const options = chats.find(({ id }) => id === optionsId);
   const isOwner = chat?.ownerId === user.id;
   const isEmpty = !active && !isMissing && messages.length === 0;
+
+  const startTalk = (from: { x: number; y: number }) => {
+    const obstacle = findObstacle();
+    if (obstacle) return showToast({ message: obstacle });
+    stopReading();
+    setTalk({ from, after: messages.at(-1)?.id ?? null });
+  };
+  /** Zadnji odgovor iz razgovora glasom, zbog izmena koje čekaju potvrdu. */
+  const talked = talk && !active && last && last.id !== talk.after ? last : null;
 
   /** Link iz odgovora koji nešto otvara preko razgovora. */
   const openHere = (place: ChatPlace, entry: string) => {
@@ -674,6 +705,17 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
           )}
         </div>
       </div>
+      {talk && (
+        <Talk
+          from={talk.from}
+          ask={(question, follow) => void ask("send", question, [], model, null, follow)}
+          stop={() => stop?.()}
+          thinking={active?.status === "searching" ? "Tražim na internetu…" : active?.status === "looking" ? "Gledam obaveze…" : active?.status === "changing" ? "Upisujem izmenu…" : "Razmišljam…"}
+          onClose={closeTalk}
+        >
+          {talked && <ChangeNotes changes={talked.changes} />}
+        </Talk>
+      )}
       </PlannerRefs>
       </OpenHere>
 
@@ -726,6 +768,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
             isBusy={isBusy}
             onStop={stop}
             onSend={send}
+            onTalk={startTalk}
             onCancelEdit={
               isEditing
                 ? () => {

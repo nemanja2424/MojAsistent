@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { numberWords, ordinalWords, readAnswer, timeWords, toCyrillic, toSpoken } from "../src/lib/speech.ts";
+import { findSpokenEnd, numberWords, ordinalWords, readAnswer, timeWords, toCyrillic, toSpoken } from "../src/lib/speech.ts";
 
 test("brojevi u reči", () => {
   assert.equal(numberWords(0), "nula");
@@ -54,4 +54,23 @@ test("Rajkin odgovor", () => {
   assert.ok(read("Ovo je rečenica koja se ponavlja. ".repeat(40)).every((text) => text.length <= 300));
   assert.ok(read("reč ".repeat(400)).every((text) => text.length <= 300));
   assert.equal(readAnswer("This is what you should do with the rice.")[0].isEnglish, true);
+});
+
+test("odgovor koji stiže se čita po celim rečenicama", () => {
+  const next = (text: string, from = 0, isDone = false) => text.slice(from, findSpokenEnd(text, from, isDone));
+  assert.equal(next("Imaš tri obave"), "");
+  assert.equal(next("Imaš tri obaveze."), "", "možda tačka nije kraj rečenice");
+  assert.equal(next("Imaš tri obaveze. Prva je"), "Imaš tri obaveze. ");
+  assert.equal(next("Imaš tri obaveze. Prva je", 18), "");
+  assert.equal(next("Imaš tri obaveze. Prva je", 18, true), "Prva je");
+  assert.equal(next("Zubar je 14. januara u podne"), "");
+  assert.ok(next("Ovo je rečenica. ".repeat(40)).length <= 300);
+});
+
+test("blok koda se čita tek kad je ceo", () => {
+  const next = (text: string, from = 0, isDone = false) => text.slice(from, findSpokenEnd(text, from, isDone));
+  assert.equal(next("Evo.\n```js\nlet a"), "Evo.\n");
+  assert.equal(next("Evo.\n```js\nlet a", 5), "");
+  assert.equal(next("Evo.\n```js\nlet a\n```\nTo je to.", 5), "```js\nlet a\n```\n");
+  assert.equal(next("Evo.\n```js\nlet a", 5, true), "```js\nlet a");
 });

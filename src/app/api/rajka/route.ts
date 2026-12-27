@@ -28,7 +28,7 @@ const busySeconds = (model: ChatModel, web: WebMode) =>
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
-type Asked = Omit<Question, "files" | "choice" | "options"> & { action: AgentAction | null; modelId: unknown; think: boolean; effort: unknown; visuals: boolean; guide: boolean; web: WebMode; creditCap: number };
+type Asked = Omit<Question, "files" | "choice" | "options"> & { action: AgentAction | null; modelId: unknown; think: boolean; effort: unknown; visuals: boolean; guide: boolean; spoken: boolean; web: WebMode; creditCap: number };
 
 /** Izbor sa kartice agenta. */
 function readAction(input: unknown): AgentAction | null {
@@ -52,7 +52,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
     return null;
   }
   if (typeof body !== "object" || body === null) return null;
-  const { chatId, mode, text, model, think, effort, visuals, guide, web, creditCap, isPrivate, isIncognito, action: choice } = body as Record<string, unknown>;
+  const { chatId, mode, text, model, think, effort, visuals, guide, spoken, web, creditCap, isPrivate, isIncognito, action: choice } = body as Record<string, unknown>;
   // Nastavak posla agenta je nov odgovor na isto pitanje.
   const action = body && "action" in body ? readAction(choice) : null;
   if ("action" in body && (!action || mode !== "retry")) return null;
@@ -64,7 +64,7 @@ function readQuestion(input: unknown, hasFiles: boolean): Asked | null {
   // Uz fajl pitanje može biti i bez teksta.
   if (!question && mode !== "retry" && !(mode === "send" && hasFiles)) return null;
   return {
-    chatId, mode, text: question, action, modelId: model, think: think === true, effort, visuals: visuals === true, guide: guide === true,
+    chatId, mode, text: question, action, modelId: model, think: think === true, effort, visuals: visuals === true, guide: guide === true, spoken: spoken === true,
     web: findWebChoice(web).id, creditCap: findCreditCap(creditCap), isPrivate: isPrivate !== false, isIncognito: isIncognito === true,
   };
 }
@@ -94,11 +94,13 @@ export async function POST(request: Request) {
   }
 
   const [today, settings] = await Promise.all([getToday(user), getRajkaSettings(user)]);
-  const { think, visuals, guide, creditCap, action } = question;
+  const { think, visuals, guide, spoken, creditCap, action } = question;
   // Agent radi samo sa NVIDIA modelima. Započet posao se nastavlja i kad je u chatu u međuvremenu izabran drugi.
   const worker = action && model.provider !== "nvidia" ? MAIN_MODEL : model;
   // ChatGPT modeli imaju samo svoju pretragu, a chat i dalje pamti način izabran za NVIDIA modele.
-  const web = action ? "agent" : worker.provider === "nvidia" || question.web === "off" ? question.web : "search";
+  // Istraživanje traje predugo za razgovor glasom, pa tada samo pretražuje.
+  const chosen = spoken && question.web === "agent" ? "search" : question.web;
+  const web = action ? "agent" : worker.provider === "nvidia" || chosen === "off" ? chosen : "search";
   const effort = findEffort(model, question.effort);
   let started: Started;
   try {
@@ -130,7 +132,7 @@ export async function POST(request: Request) {
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
       const { about, rules, answerLength, showPlan } = settings;
-      void answer(started, today, { model: worker, think, effort, visuals, guide: guide ? describeApp({ ...user, settings }) : null, web, creditCap, planner, memories, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, canRemember ? { user, model } : null, send).finally(() => {
+      void answer(started, today, { model: worker, think, effort, visuals: visuals && !spoken, guide: guide ? describeApp({ ...user, settings }) : null, web, creditCap, spoken, planner, memories, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, canRemember ? { user, model } : null, send).finally(() => {
         if (!isGone) output.close();
       });
     },

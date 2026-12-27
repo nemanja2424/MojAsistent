@@ -48,6 +48,21 @@ export function findObstacle(): string | null {
   return window.isSecureContext ? null : "Diktiranje radi samo preko https adrese.";
 }
 
+export function describeEnd(reason: EndReason): string {
+  switch (reason) {
+    case "silence": return "Ništa se nije čulo. Dodirni mikrofon i pokušaj ponovo.";
+    case "permission": return isAndroidApp()
+      ? "Mikrofon nije dozvoljen. Uključi ga u podešavanjima telefona: Aplikacije > MojAsistent > Dozvole."
+      : "Mikrofon nije dozvoljen. Uključi ga za ovaj sajt, levo od adrese.";
+    case "network": return isAndroidApp()
+      ? "Prepoznavanje govora traži internet. Proveri vezu, pa pokušaj ponovo."
+      : "Prepoznavanje govora se ne javlja. Proveri vezu, ili probaj u Chrome-u.";
+    case "language": return "Ovaj uređaj ne prepoznaje srpski govor.";
+    case "unavailable": return isAndroidApp() ? "Prepoznavanje govora traži aplikaciju Google na telefonu." : "Mikrofon nije pronađen.";
+    default: return "Slušanje je prekinuto. Pokušaj ponovo.";
+  }
+}
+
 export function listen({ onText, onEnd }: Handlers): Listening {
   const startedAt = Date.now();
   const source: Source = { onText, onEnd: (reason) => onEnd(reason, Date.now() - startedAt) };

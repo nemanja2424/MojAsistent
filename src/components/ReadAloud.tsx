@@ -5,39 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SpeechPart } from "@/lib/speech";
 import { useApp } from "./AppProvider";
 import styles from "./read-aloud.module.css";
+import { describeVoiceError, fetchVoice, playVoice, savedSpeed, saveSpeed, SPEEDS } from "./voice";
 
-const SPEEDS = [0.85, 1, 1.2, 1.4];
-const DEFAULT_SPEED = 1.2;
-const SPEED_KEY = "brzina-citanja";
 // Pušta se odmah na dodir, jer telefon posle toga dozvoljava i zvuk koji stigne kasnije.
 const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQIAAAAAAA==";
-
-// Ponovno slušanje istog teksta ne troši znakove dok je strana otvorena.
-const heard = new Map<string, Blob>();
-const MAX_HEARD = 100;
-
-async function fetchVoice({ text, isEnglish }: SpeechPart, signal: AbortSignal): Promise<Blob | null> {
-  const known = heard.get(text);
-  if (known) return known;
-  const response = await fetch("/api/glas", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, isEnglish }),
-    signal,
-  });
-  if (response.status === 204) return null;
-  if (response.status === 429) throw new Error(await response.text());
-  if (!response.ok) throw new Error(response.status === 503 ? "Glas nije spreman na serveru." : "Čitanje nije uspelo.");
-  const voice = await response.blob();
-  if (heard.size >= MAX_HEARD) heard.delete(heard.keys().next().value!);
-  heard.set(text, voice);
-  return voice;
-}
-
-const savedSpeed = () => {
-  const saved = Number(localStorage.getItem(SPEED_KEY));
-  return SPEEDS.includes(saved) ? saved : DEFAULT_SPEED;
-};
 
 /** Čitanje naglas. `player` je traka sa pauzom i brzinom, i mora da bude na strani. */
 export function useReadAloud() {
@@ -48,7 +19,7 @@ export function useReadAloud() {
   const skip = useRef<() => void>(() => {});
   const [current, setCurrent] = useState<SpeechPart | null>(null);
   const [isPaused, setPaused] = useState(false);
-  const [speed, setSpeed] = useState(DEFAULT_SPEED);
+  const [speed, setSpeed] = useState(1);
 
   const stop = useCallback(() => {
     running.current?.abort();
@@ -72,36 +43,6 @@ export function useReadAloud() {
       delete row.dataset.reading;
     };
   }, [target]);
-
-  /** Pušta jedan deo i čeka da se završi, preskoči ili prekine. */
-  const play = (player: HTMLAudioElement, voice: Blob, rate: number, signal: AbortSignal) =>
-    new Promise<void>((resolve, reject) => {
-      const url = URL.createObjectURL(voice);
-      const finish = (error?: Error) => {
-        URL.revokeObjectURL(url);
-        player.onended = null;
-        player.onerror = null;
-        signal.removeEventListener("abort", onAbort);
-        skip.current = () => {};
-        if (error) reject(error);
-        else resolve();
-      };
-      const onAbort = () => finish();
-      signal.addEventListener("abort", onAbort);
-      player.onended = () => finish();
-      player.onerror = () => finish(new Error("Zvuk ne može da se pusti."));
-      skip.current = () => {
-        player.pause();
-        finish();
-      };
-      player.src = url;
-      player.defaultPlaybackRate = rate;
-      player.playbackRate = rate;
-      player.play().catch((error: Error) => {
-        // AbortError je samo znak da je u međuvremenu pritisnuta pauza ili stop.
-        if (error.name !== "AbortError") finish(new Error("Telefon nije dozvolio zvuk. Pokušaj ponovo."));
-      });
-    });
 
   /** Poziva se odmah na dodir. `isGone` preskače ono što u međuvremenu više ne treba čitati. */
   const start = async (queue: SpeechPart[], isGone: (part: SpeechPart) => boolean = () => false) => {
@@ -131,15 +72,16 @@ export function useReadAloud() {
         if (!voice || isGone(part)) continue;
         setCurrent(part);
         setPaused(false);
-        await play(player, voice, player.defaultPlaybackRate || rate, signal);
+        await playVoice(player, voice, player.defaultPlaybackRate || rate, signal, (next) => {
+          skip.current = next;
+        });
         if (signal.aborted) return;
       }
       stop();
     } catch (error) {
       if (signal.aborted) return;
       stop();
-      const isOffline = error instanceof TypeError;
-      showToast({ message: isOffline || !(error instanceof Error) ? "Nema veze sa serverom." : error.message });
+      showToast({ message: describeVoiceError(error) });
     }
   };
 
@@ -153,7 +95,7 @@ export function useReadAloud() {
 
   const changeSpeed = () => {
     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-    localStorage.setItem(SPEED_KEY, String(next));
+    saveSpeed(next);
     setSpeed(next);
     if (!audio.current) return;
     audio.current.defaultPlaybackRate = next;

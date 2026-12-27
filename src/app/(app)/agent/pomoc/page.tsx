@@ -1,5 +1,5 @@
 import {
-  AppWindow, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle, Mic,
+  AppWindow, AudioLines, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, Ellipsis, FileText, Film, Globe, Hand, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle, Mic,
   Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -56,6 +56,7 @@ const TOOLS: Row[] = [
   ["Prozor", "Upravljanje aplikacijom: Rajka zna gde je šta i otvara ono što tražiš. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", AppWindow],
   ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upravljanje aplikacijom.", RajkaIcon],
   ["Mikrofon", "Diktiranje na srpskom. Tekst se ispisuje dok govoriš, na mestu kursora, i možeš da ga ispraviš pre slanja. Posle duže tišine se samo gasi. Na računaru radi u Chrome-u i Edge-u, a u Operi i Firefox-u ne.", Mic],
+  ["Razgovor glasom", "Talas stoji umesto strelice kad je polje prazno. Pričaš, napraviš pauzu i Rajka odgovara naglas, pa sluša ponovo. Dodirni je da je prekineš. Sve ostaje u chatu, a čitanje troši istu mesečnu granicu glasa. Istraživanje tada ne radi, samo obična pretraga.", AudioLines],
 ];
 
 const CHOOSING: Row[] = [
@@ -152,7 +153,7 @@ const PRIVACY: Row[] = [
   ["Nemotron i Qwen", "Razgovor i fajlovi idu NVIDIA-i, koja sme da ih koristi za svoje modele. Ne šalji lozinke ni poverljive podatke."],
   ["GPT modeli", "Razgovor i fajlovi idu OpenAI-ju, preko povezane ChatGPT pretplate."],
   ["Internet i glas", "Upiti i linkovi uz Nemotron i Qwen idu Tavily-ju, a tekst koji se čita naglas Google-u."],
-  ["Diktiranje", "Govor u tekst pretvara servis telefona ili pregledača, najčešće Google. Aplikacija ne čuva snimak."],
+  ["Diktiranje i razgovor", "Govor u tekst pretvara servis telefona ili pregledača, najčešće Google. Aplikacija ne čuva snimak."],
 ];
 
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {

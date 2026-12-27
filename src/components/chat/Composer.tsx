@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, ArrowUp, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Mic, Plus, Square, X } from "lucide-react";
+import { AppWindow, ArrowUp, AudioLines, Brain, ChartColumn, ChevronDown, FileText, Film, Globe, Mic, Plus, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ACCEPTED_FILES } from "@/lib/chat-files";
 import { describeEffort, type ChatModel } from "@/lib/chat-models";
@@ -48,6 +48,8 @@ type Props = {
   /** null dok server ne potvrdi pitanje, jer dotle nema šta da se zaustavi. */
   onStop: (() => void) | null;
   onSend: (text: string) => void;
+  /** Razgovor glasom, iz dugmeta čija je sredina `from`. */
+  onTalk: (from: { x: number; y: number }) => void;
   /** Postoji samo dok se menja poslednje pitanje. */
   onCancelEdit: (() => void) | null;
   error: string;
@@ -58,7 +60,7 @@ const keepKeyboard = { onMouseDown: (event: React.MouseEvent) => event.preventDe
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
-  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onCancelEdit, onDictate, error } = props;
+  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onTalk, onCancelEdit, onDictate, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const dictation = useDictation({ field: ref, text, onText, onStart: onDictate });
@@ -290,6 +292,21 @@ export function Composer(props: Props) {
               onClick={onStop ?? undefined}
             >
               <Square size={16} fill="currentColor" aria-hidden="true" />
+            </button>
+          ) : text.trim() === "" && files.length === 0 && !isPreparing && !isEditing ? (
+            // Nema šta da se pošalje, pa na istom mestu počinje razgovor.
+            <button
+              type="button"
+              className={styles.send}
+              aria-label="Razgovor glasom"
+              title="Razgovaraj sa Rajkom"
+              onClick={(event) => {
+                dictation.cancel();
+                const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+                onTalk({ x: left + width / 2, y: top + height / 2 });
+              }}
+            >
+              <AudioLines size={22} aria-hidden="true" />
             </button>
           ) : (
             <button type="submit" className={styles.send} aria-label="Pošalji" title="Pošalji" disabled={!canSend}>

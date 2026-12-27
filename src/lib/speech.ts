@@ -222,8 +222,7 @@ function plainAnswer(markdown: string, isEnglish: boolean): string {
 }
 
 /** Rajkin odgovor u delovima do MAX_PART znakova, podeljen na kraju rečenice kad god može. */
-export function readAnswer(markdown: string): SpeechPart[] {
-  const isEnglish = detectLanguage(markdown) === "en";
+export function readAnswer(markdown: string, isEnglish = detectLanguage(markdown) === "en"): SpeechPart[] {
   const parts: string[] = [];
   let part = "";
   const add = (piece: string) => {
@@ -239,4 +238,26 @@ export function readAnswer(markdown: string): SpeechPart[] {
   }
   if (part) parts.push(part);
   return parts.map((text) => ({ text, isEnglish }));
+}
+
+const SENTENCE_END = /[.?!…]["”“)]*\s+(?=[\p{Lu}„"])|\n+/gu;
+const CODE_START = /^ *(?:```|~~~)/m;
+const CODE = /^ *(```|~~~)[^\n]*\n[\s\S]*?^ *\1 *$\n?/m;
+
+/** Dokle odgovor koji još stiže može da se čita, od mesta `from`: cele rečenice, do MAX_PART znakova. Vraća `from` dok nema nijedne. */
+export function findSpokenEnd(answer: string, from: number, isDone: boolean): number {
+  const rest = answer.slice(from);
+  const code = rest.search(CODE_START);
+  // Blok koda se preskače ceo, pa se čeka da se zatvori.
+  if (code === 0) return isDone && !CODE.test(rest) ? answer.length : from + (CODE.exec(rest)?.[0].length ?? 0);
+  const text = code > 0 ? rest.slice(0, code) : rest;
+  const isWhole = isDone || code > 0;
+  if (isWhole && text.length <= MAX_PART) return from + text.length;
+  let end = 0;
+  for (const match of text.matchAll(SENTENCE_END)) {
+    const next = match.index + match[0].length;
+    if (end > 0 && next > MAX_PART) break;
+    end = next;
+  }
+  return from + (end === 0 && isWhole ? text.length : end);
 }
