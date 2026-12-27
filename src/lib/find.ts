@@ -7,12 +7,13 @@ import { describeSchedule } from "./habit-schedule";
 import { findCloseItems, searchItems, type FoundItem } from "./items";
 import { getMemories } from "./memory";
 import { findPlaces, type Place } from "./places";
+import { firstOfSeries, getReminders } from "./reminders";
 import { countFilters, type SearchFilters, type Where } from "./search";
 import { hasWords, isCloseTo, snippet, wordsOf } from "./search-match";
 import type { User } from "./session";
-import { getAreas, getRajkaSettings } from "./settings";
+import { getAreas, getNow, getRajkaSettings } from "./settings";
 import { habitTarget } from "./speech";
-import type { Area } from "./types";
+import type { Area, Reminder } from "./types";
 import { withoutVisuals } from "./visuals";
 
 // Jedna pretraga za celu aplikaciju. Svaki deo sam pazi šta ovaj nalog sme da vidi.
@@ -21,10 +22,12 @@ import { withoutVisuals } from "./visuals";
 type Group<T> = { list: T[]; isClose: boolean };
 
 export type FoundRow = { key: string; title: string; about: string; href: string };
+export type FoundReminder = Reminder & { isPast: boolean };
 export type Found = {
   /** Reči koje se ističu u rezultatima. */
   words: string[];
   tasks: Group<FoundItem>;
+  reminders: Group<FoundReminder>;
   habits: Group<FoundRow>;
   chats: Group<FoundRow & { day: Day }>;
   memories: Group<FoundRow>;
@@ -50,6 +53,17 @@ async function findTasks(user: User, query: string, filters: SearchFilters, toda
   const ids = await findCloseItems(user, words);
   const close = ids.length > 0 ? await searchItems(user, "", filters, today, ids) : [];
   return { list: close, isClose: close.length > 0 };
+}
+
+/** Koliko prošlih podsetnika se pretražuje. */
+const PAST_REMINDERS = 500;
+
+/** Naslov i tekst. Dok se traži svuda, samo samostalni, jer se obaveza sa podsetnikom već vidi među obavezama. */
+async function findReminders(user: User, words: string[], isAll: boolean): Promise<Group<FoundReminder>> {
+  const { upcoming, past } = await getReminders(user, await getNow(), false, PAST_REMINDERS);
+  const wasSent = new Set(past);
+  const all = firstOfSeries([...upcoming, ...past]).map((reminder) => ({ ...reminder, isPast: wasSent.has(reminder) }));
+  return pick(isAll ? all.filter(({ itemId }) => !itemId) : all, ({ title, note }) => `${title} ${note}`, words);
 }
 
 async function findHabits(user: User, today: Day, words: string[]): Promise<Group<FoundRow>> {
@@ -105,8 +119,9 @@ async function findMemories(user: User, words: string[]): Promise<Group<FoundRow
 export async function searchApp(user: User, query: string, where: Where, filters: SearchFilters, today: Day): Promise<Found> {
   const words = wordsOf(query);
   const isAll = where === "";
-  const [tasks, habits, chats, memories, areas] = await Promise.all([
+  const [tasks, reminders, habits, chats, memories, areas] = await Promise.all([
     isAll || where === "obaveze" ? findTasks(user, query, filters, today, words) : none<FoundItem>(),
+    isAll || where === "podsetnici" ? findReminders(user, words, isAll) : none<FoundReminder>(),
     isAll || where === "navike" ? findHabits(user, today, words) : none<FoundRow>(),
     isAll || where === "rajka" ? findInChats(user, words) : none<FoundRow & { day: Day }>(),
     isAll || where === "rajka" ? findMemories(user, words) : none<FoundRow>(),
@@ -114,5 +129,5 @@ export async function searchApp(user: User, query: string, where: Where, filters
     isAll || (where === "obaveze" && words.length > 0 && countFilters(filters) === 0) ? getAreas(user).then((all) => pick(all, ({ name }) => name, words)) : none<Area>(),
   ]);
   const { places, isExact } = isAll || where === "strane" ? findPlaces(words, user.isAdmin) : { places: [], isExact: false };
-  return { words, tasks, habits, chats, memories, areas, places, isPlaceFirst: isExact };
+  return { words, tasks, reminders, habits, chats, memories, areas, places, isPlaceFirst: isExact };
 }

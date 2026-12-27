@@ -17,10 +17,11 @@ export const APP_LINKS: AppLink[] = [
   { href: "/juce", about: "Jučerašnji izveštaj: what was left and done yesterday, and older unfinished tasks" },
   { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards; ?dan=2026-12-24 opens that day" },
   { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week; ?od=2026-12-14 opens the week of that day" },
-  { href: "/pretraga", about: "Pretraga: searches the whole app (tasks, notes, habits, chats, what Rajka remembers, areas, screens and settings), with filters for tasks; ?q=zubar searches right away" },
+  { href: "/pretraga", about: "Pretraga: searches the whole app (tasks, notes, reminders, habits, chats, what Rajka remembers, areas, screens and settings), with filters for tasks; ?q=zubar searches right away" },
   { href: "/agent", about: "Rajka, a new chat" },
   { href: "/agent/pomoc", about: "Pomoć: detailed help about Rajka" },
   { href: "/podesavanja", about: "Podešavanja" },
+  { href: "/podesavanja#tema", about: "Tema: dark, light or like the device (Tamna, Svetla, Kao uređaj), only for this device" },
   { href: "/podesavanja/obavestenja", about: "Obaveštenja: turn notifications for reminders on or off on this device, and send a test one" },
   { href: "/podesavanja/nalog", about: "Nalog: account settings and Odjavi se (sign out, at the bottom)" },
   { href: "/podesavanja/nalog#ime", about: "Ime: change your name" },
@@ -117,7 +118,7 @@ export function findLinkToOpen(message: string, answer: string): OpenedLink | nu
 }
 
 const GUIDE = `Screens and navigation
-- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of chats is there instead, and its own search also offers "Traži i u porukama".
+- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Podsetnici, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of chats is there instead, and its own search also offers "Traži i u porukama".
 
 Tasks (obaveze) and decisions (odluke)
 - Add: the + button on Danas, Plan and the current Pregled nedelje. Type naturally: "zubar 14.2. u 15h", "sutra pozovi Marka", "odluka: naziv firme". The app shows how it understood date, time and area; tap any of them to change it, then save. "Pon–ned" in the same window plans a whole week.
@@ -140,7 +141,7 @@ Habits (navike)
 - Check off on Danas; earlier days of this week on Navike, the previous 7 days in Vremeplov. The pencil on a habit edits it or archives it; archived ones are at the bottom of Navike and can be returned or deleted forever.
 
 Chat with Rajka
-- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model), microphone (dictation in Serbian: speech is written into the field, where it can be corrected before sending; it needs Chrome or Edge, or the Android app). Every chat remembers its own choice, except for the microphone.
+- Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model), microphone (dictation in Serbian: speech is written into the field, where it can be corrected before sending; it goes on through pauses and turns off after a minute of silence or a tap; it needs Chrome or Edge, or the Android app). Every chat remembers its own choice, except for the microphone.
 - Voice conversation: when the field is empty, the send button becomes a sound wave. It opens a conversation over the chat: the user talks, a pause sends the message, Rajka answers aloud in short sentences and then listens again. Tapping Rajka interrupts her or sends at once; the bottom buttons pause and end it. Everything stays in the chat. It uses the same monthly voice limit as reading aloud.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
 - Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open all chats.
@@ -152,7 +153,7 @@ Chat with Rajka
 Other
 - The speaker icon on Danas reads the day aloud.
 - A forgotten password: the owner of the app gives a new code in Upravljaj nalozima.
-- The app does not have: offline work, a light theme, calendar sync, a page for notes. Say so plainly when asked.`;
+- The app does not have: offline work, calendar sync, a page for notes. Say so plainly when asked.`;
 
 export type AppState = {
   isAdmin: boolean;

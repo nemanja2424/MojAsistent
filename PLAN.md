@@ -65,8 +65,8 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - **Android aplikacija** (`src/lib/firebase.ts`, `src/components/nativePush.ts`): preko Firebase-a, dodatkom `@capacitor/push-notifications`. Tekst tu nije šifrovan, pa ga Google vidi. Ključ servisnog naloga je na serveru, u `.mojasistent/firebase.json`, a `google-services.json` samo na računaru na kome se pravi APK. Nijedan ne ide u git.
 
 ### Pretraga
-- Ikonica na vrhu svakog ekrana osim kod Rajke, a na računaru i Ctrl+K. Jedno polje traži svuda, bez obzira na kvačice i pismo: obaveze i odluke (naziv, beleška i oblast, i zatvorene), navike i arhivirane, imena i poruke chatova (bez inkognito), ono što Rajka pamti, oblasti, i strane, podešavanja i pomoć.
-- Ispod polja se bira deo: Sve, Obaveze, Navike, Rajka, Strane. „Sve“ pokazuje po nekoliko rezultata iz svakog dela, a „Prikaži sve“ ostale. Izabran deo bez reči pokazuje sve iz njega.
+- Ikonica na vrhu svakog ekrana osim kod Rajke, a na računaru i Ctrl+K. Jedno polje traži svuda, bez obzira na kvačice i pismo: obaveze i odluke (naziv, beleška i oblast, i zatvorene), podsetnike (naslov i tekst, i prošle), navike i arhivirane, imena i poruke chatova (bez inkognito), ono što Rajka pamti, oblasti, i strane, podešavanja i pomoć.
+- Ispod polja se bira deo: Sve, Obaveze, Podsetnici, Navike, Rajka, Strane. „Sve“ pokazuje po nekoliko rezultata iz svakog dela, a „Prikaži sve“ ostale. Izabran deo bez reči pokazuje sve iz njega.
 - Nađene reči su zlatne, i u delu beleške ili poruke gde stoje. Dodir otvara baš to: prozor obaveze, karticu navike, poruku u chatu, opciju u podešavanjima ili deo pomoći.
 - Kad u nekom delu nema tačnog pogotka, vide se slični nazivi, za slovnu grešku i drugi padež (`src/lib/search-match.ts`).
 - Pre kucanja stoje poslednje pretrage sa tog uređaja i gotovi filteri. Kad nema ničega, upisano može da se doda kao obaveza.
@@ -93,7 +93,7 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - Zvučnik ispod odgovora čita ga naglas, istim glasom i iz istog brojača kao ekran Danas; engleski odgovor čita engleski glas. Kod se preskače.
 - Kopiranje svoje poruke, odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
 - Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine), ikonica grafikona, globus, prozor (upravljanje aplikacijom), izbor modela i mikrofon. Krug popunjenosti konteksta je gore, pored „Novi chat“.
-- Diktiranje (mikrofon): govor na srpskom se ispisuje u polje dok traje, latinicom, i ne šalje se sam. Posle kratke pauze sluša se dalje, a posle duže tišine se gasi. U Android aplikaciji prepoznaje telefon (`DictationPlugin.java`), a na računaru Chrome ili Edge; gde toga nema (npr. Opera), dodir na mikrofon kaže zašto.
+- Diktiranje (mikrofon): govor na srpskom se ispisuje u polje dok traje, latinicom, i ne šalje se sam. Kroz pauze se sluša dalje, a gasi se dodirom ili posle minuta tišine i tada se više ne pali samo. U aplikaciji je za to vreme zvuk medija ugašen, da se ne čuje signal posle svake pauze. U Android aplikaciji prepoznaje telefon (`DictationPlugin.java`), a na računaru Chrome ili Edge; gde toga nema (npr. Opera), dodir na mikrofon kaže zašto.
 - Razgovor glasom (talas umesto strelice kad je polje prazno, `src/components/talk`): otvara se preko chata, a ne kao strana. Sluša do pauze, pošalje pitanje u isti chat, čita odgovor rečenicu po rečenicu dok stiže, pa sluša ponovo. Ekran za to vreme ostaje upaljen. Dok Rajka priča mikrofon je ugašen, a prekida se dodirom na nju. Uz takvo pitanje ide uputstvo za kratak odgovor bez formatiranja; prikazi su isključeni, a „Rajka istražuje“ postaje obična pretraga. Lice je iz `public/rajka.svg`, sa očima i ustima nacrtanim preko (`RajkaFace.tsx`).
 - Ispod odgovora su kopiranje, čitanje naglas, nov odgovor i tri tačke. U meniju tri tačke je Info: model, podešavanja, tokeni, krediti, upiti i brzina, onako kako ih je aplikacija zabeležila.
 - Pretraga interneta (globus, osnovno isključen, pamti ga svaki chat): Rajka sama odlučuje da li pitanje traži pretragu, a izvori se otvaraju dugmetom ispod odgovora. Pročitane strane ne ostaju u kontekstu. ChatGPT modeli pretražuju preko OpenAI-ja, iz pretplate. Uz ChatGPT modele globus samo uključuje i isključuje. Uz Nemotron i Qwen otvara meni sa Tavily uslugama: isključeno, pretraga, napredna pretraga, čitanje linka, mapa sajta, čitanje sajta, izveštaj i veliki izveštaj. Na vrhu su „Isključeno“ i „Rajka istražuje“, a ostale su skupljene u „Druge opcije“. Izbor ne zatvara meni. Ispod je klizač za najviše kredita po pitanju, do 250, a kad Rajka istražuje do 1.000. Šta se traži određuje Nemotron, a ograničenja po pitanju su u `src/lib/web-modes.ts`. Svaki Tavily ključ ima 1.000 besplatnih kredita mesečno, a aplikacija za svaki staje na 980. Pitanje koristi ključ koji je najmanje potrošio, a kad ga potroši, nastavlja sledećim. Ukupna potrošnja i potrošnja po ključu su u Podešavanjima > Rajka.
@@ -110,7 +110,6 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - Upravljanje aplikacijom (ikonica prozora, osnovno isključeno, pamti ga svaki chat): uz pitanje ide uputstvo o svim ekranima i opcijama (`src/lib/app-guide.ts`), sa trenutnim izborima naloga, pa Rajka odgovara linkom koji otvara baš tu opciju i kratko je označi. Dozvoljene su samo adrese iz tog spiska; izmišljena ostaje običan tekst. Link može i da otvori prozor: na strani (npr. Lozinka) ili preko samog chata (nova obaveza, navika, plan nedelje, model, lista chatova), a nova obaveza može unapred da bude popunjena; čuva se tek dodirom na „Sačuvaj“. Kad u poruci piše „otvori…“, prvi link iz odgovora se otvara sam čim se odgovor završi, osim ako je u međuvremenu otvoreno nešto drugo. Sama ne menja podešavanja. Kad se doda ili promeni opcija, dopuni i taj fajl.
 - Pomoć (`/agent/pomoc`) otvara se iz liste chatova, sa tri tačke iznad dugmeta „Chat“. Kad Rajka dobije novu mogućnost, dopuni i nju.
 - Pamćenje (`src/lib/memory-rules.ts`, tabele `rajka_memories` i `rajka_memory_changes`): uporedo sa odgovorom se u pozadini čita poslednja korisnikova poruka i pamte trajne stvari o njemu, najviše 60. Posle GPT modela to radi GPT-6.1 Terra, posle Nemotrona i Qwena Nemotron; kad Terra ne može, ne prelazi se na Nemotron. Model predlaže, a kod proverava: podatak mora da piše u poruci, pravilo ulazi samo kad je jasno traženo (inače se nudi dugme), osetljivo samo uz „zapamti“, a lozinke i brojevi kartica nikad. Ispod odgovora piše šta je zapamćeno i može da se poništi; poništeno se ne upisuje ponovo. U inkognito i zajedničkom chatu se ne pamti i zapamćeno se ne koristi.
-- Kasnije: dugme „Dodaj u obaveze“ na planu koji Rajka napravi.
 
 ### Brzi unos (+)
 - Jedno polje. Primeri: `zubar 14.2. u 15h`, `sutra pozovi Marka`, `za 2 dana predaja projekta`, `odluka: pravila giveawaya`.
@@ -145,7 +144,7 @@ Kratka lista redova, a svaki vodi na svoju stranu sa vezom za povratak:
 - **Rajka** (`/podesavanja/rajka`, otvara se i iz liste chatova): kako odgovara, sa čim počinje nov chat, kad istražuje, glas za čitanje, internet i ChatGPT. Sve se čuva odmah, osim teksta. Naš brojač glasa resetuje i njegovu granicu menja samo Nemanjin nalog, po ID-u; mesečni zbir za Google ne može da se resetuje.
 - **Upravljaj nalozima**: vidi samo Nemanjin nalog.
 
-Kasnije: svetla tema.
+- **Tema** (na samoj strani Podešavanja): tamna, svetla ili kao uređaj. Važi za taj uređaj i čuva se u kolačiću (`src/lib/theme.ts`), a boje su u `globals.css`. Android aplikacija prati izbor i na sistemskim trakama; njen početni ekran je uvek taman.
 
 **Početne oblasti:** ASI Solutions, Čuvar, Fakultet, Kuća, Lično.
 
@@ -241,7 +240,7 @@ Sinhronizacija sa Google kalendarom, veza sa WorkPulse-om, detaljna statistika.
 ## Odlučeno 25. decembra 2026.
 
 - Telefon je Android.
-- Boje su crno-zlatne, kao na asi-solution.com (`#050505`, `#d4af37`, `#f5efe2`).
+- Boje su crno-zlatne, kao na asi-solution.com (`#050505`, `#d4af37`, `#f5efe2`), a od 27. decembra postoji i svetla tema.
 - Dan se završava u 05:00.
 - Do prelaska na VPS backup se pravi ručno: `npm run backup`.
 - Za sada aplikacija radi samo lokalno. VPS, poddomen i backup van računara dolaze kasnije.

@@ -239,7 +239,7 @@
 }
 
 .change[data-tone="good"] {
-  color: #6fcf97;
+  color: var(--good);
 }
 
 .change[data-tone="bad"] {

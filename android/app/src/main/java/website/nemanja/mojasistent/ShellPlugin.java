@@ -40,6 +40,14 @@ public class ShellPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void setTheme(PluginCall call) {
+        MainActivity activity = (MainActivity) getActivity();
+        String theme = call.getString("theme", "dark");
+        activity.runOnUiThread(() -> activity.changeTheme(theme));
+        call.resolve();
+    }
+
     /** Za razgovor glasom: ekran ostaje upaljen dok traje. */
     @PluginMethod
     public void keepAwake(PluginCall call) {

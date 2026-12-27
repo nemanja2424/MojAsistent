@@ -8,6 +8,7 @@ import { isDay, isId } from "./validation.ts";
 export const WHERE = [
   { value: "", label: "Sve" },
   { value: "obaveze", label: "Obaveze" },
+  { value: "podsetnici", label: "Podsetnici" },
   { value: "navike", label: "Navike" },
   { value: "rajka", label: "Rajka" },
   { value: "strane", label: "Strane" },

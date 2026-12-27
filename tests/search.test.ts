@@ -39,6 +39,7 @@ test("adresa čuva reč, deo i filtere", () => {
   assert.equal(searchHref("", EMPTY_FILTERS, "navike"), "/pretraga?gde=navike");
   const filters = readFilters({ status: "zavrseno", oblast: "7", datum: "izmisljeno" });
   assert.equal(readWhere("navike", filters), "obaveze", "filteri važe samo za obaveze");
+  assert.equal(readWhere("podsetnici", EMPTY_FILTERS), "podsetnici");
   assert.equal(readWhere("izmisljeno", EMPTY_FILTERS), "");
   assert.deepEqual(activeFilters(filters, { areas: [{ id: "7", name: "Posao" }], people: [] }), [
     { name: "status", label: "Završeno" },

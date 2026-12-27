@@ -16,7 +16,7 @@
     },
     "SystemBars": {
       "insetsHandling": "disable",
-      "style": "DARK"
+      "style": "DEFAULT"
     }
   }
 }

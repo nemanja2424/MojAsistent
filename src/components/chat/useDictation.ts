@@ -7,9 +7,11 @@ import { describeEnd, findObstacle, listen, type Listening } from "../speechInpu
 
 /** Koliko se posle zaustavljanja čeka ostatak teksta. */
 const STOP_LIMIT = 3000;
-/** Android ume da javi tišinu čim ponovo počne da sluša, pa se tako kratko slušanje ne računa. */
-const TOO_SHORT = 1500;
-const MAX_TOO_SHORT = 3;
+/** Posle toliko tišine se gasi i više se ne pali samo. */
+const SILENCE_LIMIT = 60_000;
+/** Kad telefon ili pregledač odmah javi tišinu, malo se sačeka pre novog slušanja. */
+const TOO_SHORT = 1000;
+const RESTART_DELAY = 400;
 
 type Session = {
   /** Šta je u polju stajalo pre i posle kursora. */
@@ -18,15 +20,14 @@ type Session = {
   /** Gotove rečenice, i ona koja još traje. */
   done: string;
   current: string;
+  /** null dok se čeka novo slušanje. */
   listening: Listening | null;
-  /** Koliko puta zaredom je tišina javljena prerano. */
-  tooShort: number;
   isStopping: boolean;
 };
 
 const spokenIn = ({ done, current }: Session) => `${done} ${current}`;
 
-/** Govor ide u polje dok traje, na mesto kursora. Posle kratke pauze se sluša dalje, a posle duže tišine se samo gasi. */
+/** Govor ide u polje dok traje, na mesto kursora. Prepoznavanje staje na svakoj pauzi, pa se sluša dalje dok ne prođe ceo minut tišine. */
 export function useDictation({ field, text, onText, onStart }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -37,6 +38,7 @@ export function useDictation({ field, text, onText, onStart }: {
   const [state, setState] = useState<"off" | "on" | "stopping">("off");
   const session = useRef<Session | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
   const write = useRef(onText);
   useEffect(() => {
     write.current = onText;
@@ -44,6 +46,7 @@ export function useDictation({ field, text, onText, onStart }: {
 
   const finish = useCallback(() => {
     clearTimeout(timer.current);
+    clearTimeout(silence.current);
     session.current = null;
     setState("off");
   }, []);
@@ -56,29 +59,47 @@ export function useDictation({ field, text, onText, onStart }: {
     listening?.cancel();
   }, [finish]);
 
+  const stop = useCallback(() => {
+    const own = session.current;
+    if (!own) return;
+    if (own.isStopping || !own.listening) return cancel();
+    own.isStopping = true;
+    setState("stopping");
+    clearTimeout(silence.current);
+    timer.current = setTimeout(cancel, STOP_LIMIT);
+    own.listening.stop();
+  }, [cancel]);
+
+  const waitForSpeech = () => {
+    clearTimeout(silence.current);
+    silence.current = setTimeout(stop, SILENCE_LIMIT);
+  };
+
   const hear = (own: Session) => {
     own.current = "";
     own.listening = listen({
       onText: (heard) => {
         if (session.current !== own) return;
         own.current = toLatin(heard);
+        if (!own.isStopping) waitForSpeech();
         write.current(placeSpoken(own.before, spokenIn(own), own.after).text);
       },
       onEnd: (reason, duration) => {
         if (session.current !== own) return;
-        const hasHeard = own.current !== "";
+        own.listening = null;
         own.done = spokenIn(own).trim();
         own.current = "";
         const isPause = reason === null || reason === "silence";
-        const isTooShort = !hasHeard && duration < TOO_SHORT;
-        own.tooShort = isTooShort ? own.tooShort + 1 : 0;
-        if (isPause && !own.isStopping && (hasHeard || (isTooShort && own.tooShort <= MAX_TOO_SHORT))) return hear(own);
+        if (isPause && !own.isStopping) {
+          if (duration >= TOO_SHORT) return hear(own);
+          timer.current = setTimeout(() => hear(own), RESTART_DELAY);
+          return;
+        }
         finish();
-        // Tišina posle izgovorenog je uobičajen kraj.
-        if (own.isStopping || reason === null || reason === "stopped" || (reason === "silence" && own.done)) return;
+        if (isPause || own.isStopping || reason === "stopped") return;
         showToast({ message: describeEnd(reason) });
       },
-    });
+    }, SILENCE_LIMIT);
   };
 
   const start = () => {
@@ -90,23 +111,14 @@ export function useDictation({ field, text, onText, onStart }: {
     const own: Session = {
       before: isWriting ? text.slice(0, element.selectionStart) : text,
       after: isWriting ? text.slice(element.selectionEnd) : "",
-      done: "", current: "", listening: null, tooShort: 0, isStopping: false,
+      done: "", current: "", listening: null, isStopping: false,
     };
     onStart();
     session.current = own;
     setState("on");
+    waitForSpeech();
     hear(own);
   };
-
-  const stop = useCallback(() => {
-    const own = session.current;
-    if (!own) return;
-    if (own.isStopping) return cancel();
-    own.isStopping = true;
-    setState("stopping");
-    timer.current = setTimeout(cancel, STOP_LIMIT);
-    own.listening?.stop();
-  }, [cancel]);
 
   // Kursor i vidljiv deo polja prate govor.
   useLayoutEffect(() => {

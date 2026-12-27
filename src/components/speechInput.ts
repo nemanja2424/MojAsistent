@@ -7,7 +7,7 @@ export type EndReason = "silence" | "stopped" | "permission" | "network" | "lang
 type Handlers = {
   /** Ceo tekst od početka ovog slušanja. Dok se govori, menja se i ono što je već stiglo. */
   onText: (text: string) => void;
-  /** Tačno jednom. Sluša se do prve duže pauze. `duration` je koliko je trajalo, u milisekundama. */
+  /** Tačno jednom. `duration` je koliko je trajalo, u milisekundama. */
   onEnd: (reason: EndReason, duration: number) => void;
 };
 type Source = { onText: (text: string) => void; onEnd: (reason: EndReason) => void };
@@ -22,7 +22,7 @@ const LANGUAGE = "sr-RS";
 /** Android deo je u DictationPlugin.java. Starija instalirana aplikacija ga nema. */
 type DictationEvent = { type: "text"; text: string } | { type: "end"; reason: EndReason };
 const Dictation = registerPlugin<{
-  listen(options: { language: string }, onEvent: (event: DictationEvent | null) => void): Promise<string>;
+  listen(options: { language: string; silence: number }, onEvent: (event: DictationEvent | null) => void): Promise<string>;
   stop(): Promise<void>;
   cancel(): Promise<void>;
 }>("Dictation");
@@ -63,14 +63,15 @@ export function describeEnd(reason: EndReason): string {
   }
 }
 
-export function listen({ onText, onEnd }: Handlers): Listening {
+/** `silence`: koliko tišine sme da prođe, u milisekundama, gde telefon to ume. Bez toga se staje posle prve pauze. */
+export function listen({ onText, onEnd }: Handlers, silence = 0): Listening {
   const startedAt = Date.now();
   const source: Source = { onText, onEnd: (reason) => onEnd(reason, Date.now() - startedAt) };
-  return isAndroidApp() ? listenOnAndroid(source) : listenInBrowser(source);
+  return isAndroidApp() ? listenOnAndroid(source, silence) : listenInBrowser(source);
 }
 
-function listenOnAndroid({ onText, onEnd }: Source): Listening {
-  Dictation.listen({ language: LANGUAGE }, (event) => {
+function listenOnAndroid({ onText, onEnd }: Source, silence: number): Listening {
+  Dictation.listen({ language: LANGUAGE, silence }, (event) => {
     if (event?.type === "text") onText(event.text);
     else onEnd(event ? event.reason : "failed");
   }).catch(() => onEnd("failed"));

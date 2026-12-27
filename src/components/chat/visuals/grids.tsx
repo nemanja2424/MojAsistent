@@ -50,7 +50,7 @@ export function Heatmap({ chart: { unit, labels, series } }: PlotProps) {
               {values.map((value, index) => {
                 if (value === null) return <td key={index}>–</td>;
                 const share = strength(value);
-                const background = `color-mix(in srgb, var(--primary) ${Math.round(8 + share * 92)}%, var(--surface))`;
+                const background = `color-mix(in srgb, var(--gold) ${Math.round(8 + share * 92)}%, var(--surface))`;
                 return (
                   <td key={index} title={`${name}, ${labels[index]}: ${formatValue(value, unit)}`} style={{ background, color: share > 0.5 ? "#050505" : undefined }}>
                     {formatValue(value)}

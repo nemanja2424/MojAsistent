@@ -68,7 +68,7 @@
   border: 1px solid var(--border-soft);
   border-radius: 1rem;
   background: var(--raised);
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.7);
+  box-shadow: 0 0.5rem 2rem var(--shadow);
   animation: menu-in 140ms ease-out;
 }
 

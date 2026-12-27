@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#050505</color>
-
-    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
-        <item name="colorAccent">#d4af37</item>
+        <item name="colorAccent">@color/accent</item>
     </style>
 
     <!-- Ovo ime traži Capacitor. -->
@@ -13,9 +11,9 @@
         <item name="windowNoTitle">true</item>
     </style>
 
-    <!-- Početni ekran, dok se ne učita prva strana. -->
+    <!-- Početni ekran, dok se ne učita prva strana. Uvek je taman, jer ga telefon crta pre nego što se zna tema. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/background</item>
+        <item name="windowSplashScreenBackground">@color/splash</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>

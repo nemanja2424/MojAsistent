@@ -6,7 +6,7 @@ import {
 } from "react";
 import { currentDay, type Day, type Time } from "@/lib/day";
 import type { ActionResult, Area } from "@/lib/types";
-import { isAndroidApp } from "./nativeApp";
+import { isAndroidApp, syncAppTheme } from "./nativeApp";
 import { hasNativePush, onNativePushTap } from "./nativePush";
 import styles from "./ui.module.css";
 
@@ -131,6 +131,8 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
     const timer = setTimeout(() => setToast(null), TOAST_DURATION);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  useEffect(syncAppTheme, []);
 
   const value = useMemo(
     () => ({ today, dayEndsAt, timezone, areas, user, newItems, others, showToast, adding, startAdding, stopAdding }),

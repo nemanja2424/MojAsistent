@@ -15,6 +15,7 @@ import { EmptyState } from "./EmptyState";
 import { ItemRow } from "./ItemRow";
 import { Marked } from "./Marked";
 import type { AppIcon } from "./RajkaIcon";
+import { ReminderRow } from "./ReminderRow";
 import { FilterSheet } from "./SearchFilters";
 import styles from "./search.module.css";
 import { Section } from "./Section";
@@ -23,7 +24,17 @@ import { useRecentSearches } from "./useRecentSearches";
 
 const DELAY = 250;
 /** Koliko se iz svakog dela vidi dok se traži svuda. */
-const PREVIEW = { obaveze: 5, navike: 3, rajka: 3, strane: 4 };
+const PREVIEW = { obaveze: 5, podsetnici: 3, navike: 3, rajka: 3, strane: 4 };
+
+/** Šta se nudi da se doda kad pretraga ništa ne nađe. */
+const ADDS = {
+  "": { what: "one", label: "Dodaj obavezu" },
+  obaveze: { what: "one", label: "Dodaj obavezu" },
+  podsetnici: { what: "reminder", label: "Dodaj podsetnik" },
+  navike: { what: "habit", label: "Dodaj naviku" },
+  rajka: null,
+  strane: null,
+} as const;
 
 type State = { where: Where; filters: SearchFilters };
 type Props = State & {
@@ -76,6 +87,7 @@ export function SearchView({ query, where: savedWhere, filters: savedFilters, fo
   const active = activeFilters(filters, { areas, people });
   const count = countFilters(filters);
   const hasFilters = where === "" || where === "obaveze";
+  const add = ADDS[savedWhere];
 
   return (
     <>
@@ -220,19 +232,19 @@ export function SearchView({ query, where: savedWhere, filters: savedFilters, fo
               </div>
             </section>
             <p className={styles.hint}>
-              Traži se svuda: obaveze i beleške, navike, razgovori sa Rajkom, ono što pamti o tebi, strane i podešavanja. Kvačice i pismo nisu važni.
+              Traži se svuda: obaveze i beleške, podsetnici, navike, razgovori sa Rajkom, ono što pamti o tebi, strane i podešavanja. Kvačice i pismo nisu važni.
             </p>
           </>
         )}
-        {found && isEmpty(found) && !Object.values(savedFilters).some(Boolean) && query && (savedWhere === "" || savedWhere === "obaveze" || savedWhere === "navike") && (
+        {found && isEmpty(found) && !Object.values(savedFilters).some(Boolean) && query && add && (
           <button
             type="button"
             className={`${ui.chip} ${styles.add}`}
             aria-haspopup="dialog"
-            onClick={() => startAdding({ what: savedWhere === "navike" ? "habit" : "one", text: query })}
+            onClick={() => startAdding({ what: add.what, text: query })}
           >
             <Plus size={18} aria-hidden="true" />
-            <span>{savedWhere === "navike" ? `Dodaj naviku „${query}“` : `Dodaj obavezu „${query}“`}</span>
+            <span>{`${add.label} „${query}“`}</span>
           </button>
         )}
       </div>
@@ -252,8 +264,8 @@ export function SearchView({ query, where: savedWhere, filters: savedFilters, fo
 
 const countText = (count: number, limit: number) => (count >= limit ? `${limit}+` : String(count));
 
-const total = ({ tasks, habits, chats, memories, areas, places }: Found) =>
-  tasks.list.length + habits.list.length + chats.list.length + memories.list.length + areas.list.length + places.length;
+const total = ({ tasks, reminders, habits, chats, memories, areas, places }: Found) =>
+  tasks.list.length + reminders.list.length + habits.list.length + chats.list.length + memories.list.length + areas.list.length + places.length;
 const isEmpty = (found: Found) => total(found) === 0;
 
 function Results({
@@ -276,7 +288,7 @@ function Results({
   onClear: () => void;
 }) {
   const { today, startAdding } = useApp();
-  const { words, tasks, habits, chats, memories, areas, places, isPlaceFirst } = found;
+  const { words, tasks, reminders, habits, chats, memories, areas, places, isPlaceFirst } = found;
   const isAll = where === "";
 
   if (isEmpty(found)) {
@@ -356,6 +368,9 @@ function Results({
       )}
       {group({ title: "Oblasti", to: "obaveze", list: areas.list, isClose: areas.isClose }, ({ id, name }) => (
         <ResultRow key={id} title={name} about="Sve obaveze iz ove oblasti" onClick={() => onArea(id)} Icon={Tag} words={words} />
+      ))}
+      {group({ title: "Podsetnici", to: "podsetnici", list: reminders.list, isClose: reminders.isClose }, (reminder) => (
+        <ReminderRow key={reminder.id} reminder={reminder} today={today} isPast={reminder.isPast} showDate words={words} />
       ))}
       {group({ title: "Navike", to: "navike", list: habits.list, isClose: habits.isClose }, (habit) => row(habit, Repeat))}
       {group({ title: "Razgovori sa Rajkom", to: "rajka", list: chats.list, isClose: chats.isClose }, (chat) => (

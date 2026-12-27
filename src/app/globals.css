@@ -16,8 +16,64 @@
   --column: 44rem;
   --side: max(0px, 50% - var(--column) / 2); /* prazno sa strane na širokom ekranu */
   --danger: #f98b8b;
+  --good: #6fcf97;
+  --gold: #d4af37; /* ista u obe teme; tekst i ikone koriste --primary */
+  --series-gold: #b8921f; /* prva boja grafikona */
+  --toast-action: #6b4f0c; /* obaveštenje ima obrnute boje */
+  --glow: #1c170a;
+  --shadow: rgb(0 0 0 / 60%);
+  --backdrop: rgb(0 0 0 / 65%);
   --radius: 0.75rem;
   --nav-height: 4rem;
+}
+
+/* Svetla tema. Stoji dva puta, jer „Kao uređaj“ važi samo uz media upit: menjaj oba spiska. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #faf7f0;
+  --surface: #ffffff;
+  --raised: #f3ecdc;
+  --border: #e7dfcc;
+  --border-soft: #d6cbb0;
+  --border-strong: #8b7d53;
+  --text: #1c180e;
+  --text-muted: #635c4c;
+  --primary: #7d5f00;
+  --primary-fill: linear-gradient(135deg, #917010, #7d5f00 60%);
+  --on-primary: #ffffff;
+  --selected: #f5e8c0;
+  --danger: #b3261e;
+  --good: #1b7a4b;
+  --series-gold: #a07c12;
+  --toast-action: #f0cf6b;
+  --glow: #f5e8c0;
+  --shadow: rgb(60 45 10 / 22%);
+  --backdrop: rgb(40 30 10 / 45%);
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --background: #faf7f0;
+    --surface: #ffffff;
+    --raised: #f3ecdc;
+    --border: #e7dfcc;
+    --border-soft: #d6cbb0;
+    --border-strong: #8b7d53;
+    --text: #1c180e;
+    --text-muted: #635c4c;
+    --primary: #7d5f00;
+    --primary-fill: linear-gradient(135deg, #917010, #7d5f00 60%);
+    --on-primary: #ffffff;
+    --selected: #f5e8c0;
+    --danger: #b3261e;
+    --good: #1b7a4b;
+    --series-gold: #a07c12;
+    --toast-action: #f0cf6b;
+    --glow: #f5e8c0;
+    --shadow: rgb(60 45 10 / 22%);
+    --backdrop: rgb(40 30 10 / 45%);
+  }
 }
 
 *,

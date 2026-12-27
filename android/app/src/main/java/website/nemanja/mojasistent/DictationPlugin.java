@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.media.AudioManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,7 +26,7 @@ import java.util.List;
 
 /**
  * Govor u tekst, preko prepoznavanja koje već postoji na telefonu. Druga strana je u src/components/speechInput.ts.
- * Jedan poziv sluša do prve duže pauze. Da li se sluša dalje odlučuje sajt. Sve ide na glavnoj niti, jer to traži SpeechRecognizer.
+ * Jedan poziv sluša do prve duže pauze, a uz `silence` (diktiranje) i kroz pauze, na telefonima koji to umeju. Da li se sluša dalje odlučuje sajt. Sve ide na glavnoj niti, jer to traži SpeechRecognizer.
  */
 @CapacitorPlugin(
     name = "Dictation",
@@ -35,6 +37,10 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
     static final String MICROPHONE = "microphone";
     private static final String GOOGLE = "com.google.android.googlequicksearchbox";
     private static final long BUSY_DELAY = 300;
+    /** Prvi zvučni signal se čuje, a oni posle svake pauze ne. */
+    private static final long TONE_LENGTH = 700;
+    /** Duže od razmaka između dva slušanja na sajtu (RESTART_DELAY). */
+    private static final long UNMUTE_DELAY = 1500;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     /** null kad se ne sluša i ne čeka dozvola. */
@@ -46,6 +52,12 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
     private boolean isListening = false;
     private boolean isReady = false;
     private boolean wasBusy = false;
+    /** Prepoznavanje na nekim telefonima ne prima slušanje kroz pauze. */
+    private boolean canSegment = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
+    private boolean isSegmented = false;
+    /** Gotovi delovi, kad se sluša kroz pauze. */
+    private String segments = "";
+    private boolean isMuted = false;
 
     @PluginMethod(returnType = PluginMethod.RETURN_CALLBACK)
     public void listen(PluginCall next) {
@@ -99,16 +111,25 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
                 : SpeechRecognizer.createSpeechRecognizer(getContext(), component);
             recognizer.setRecognitionListener(this);
         }
+        int silence = call.getInt("silence", 0);
         isReady = false;
         isListening = true;
+        isSegmented = silence > 0 && canSegment;
+        segments = "";
+        main.removeCallbacks(unmute);
+        if (silence == 0) setMuted(false);
         keepScreenOn(true);
-        recognizer.startListening(
-            new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, call.getString("language", "sr-RS"))
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        );
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, call.getString("language", "sr-RS"))
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        if (isSegmented) {
+            intent
+                .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silence);
+        }
+        recognizer.startListening(intent);
     }
 
     private List<ComponentName> findServices() {
@@ -135,6 +156,9 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
     private void end(String reason) {
         isListening = false;
         keepScreenOn(false);
+        main.removeCallbacks(mute);
+        main.removeCallbacks(unmute);
+        main.postDelayed(unmute, UNMUTE_DELAY);
         if (call == null) return;
         PluginCall ended = call;
         call = null;
@@ -146,14 +170,29 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
         ended.resolve(data);
     }
 
-    private void sendText(Bundle results) {
+    /** Šalje sve od početka ovog slušanja, i vraća to. */
+    private String sendText(Bundle results) {
         List<String> texts = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (call == null || texts == null || texts.isEmpty() || texts.get(0) == null || texts.get(0).trim().isEmpty()) return;
+        if (call == null || texts == null || texts.isEmpty() || texts.get(0) == null || texts.get(0).trim().isEmpty()) return segments;
+        String text = (segments + " " + texts.get(0)).trim();
         JSObject data = new JSObject();
         data.put("type", "text");
-        data.put("text", texts.get(0));
+        data.put("text", text);
         call.resolve(data);
+        return text;
     }
+
+    /** Prepoznavanje se posle pauze pali ponovo, a svaki put se čuje signal. Zato je zvuk medija ugašen dok diktiranje traje. */
+    private void setMuted(boolean isOn) {
+        if (isOn == isMuted) return;
+        AudioManager audio = getContext().getSystemService(AudioManager.class);
+        if (isOn && audio.isStreamMute(AudioManager.STREAM_MUSIC)) return; // ugasio ga je korisnik, pa se ne dira
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, isOn ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
+        isMuted = isOn;
+    }
+
+    private final Runnable mute = () -> setMuted(true);
+    private final Runnable unmute = () -> setMuted(false);
 
     private void destroyRecognizer() {
         if (recognizer != null) recognizer.destroy();
@@ -177,7 +216,14 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
         if (!isSilence) destroyRecognizer();
 
         boolean isLanguage = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE;
-        boolean isBroken = !isReady && (error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED);
+        boolean isRefused = error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED;
+        boolean isBroken = !isReady && isRefused;
+        if (isSegmented && segments.isEmpty() && (isRefused || error == SpeechRecognizer.ERROR_SERVER)) {
+            canSegment = false;
+            isListening = false;
+            main.post(retry);
+            return;
+        }
         if ((isLanguage || isBroken) && service + 1 < services.size()) {
             service++;
             isListening = false;
@@ -200,6 +246,17 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
     @Override
     public void onReadyForSpeech(Bundle params) {
         isReady = true;
+        if (call != null && call.getInt("silence", 0) > 0) main.postDelayed(mute, TONE_LENGTH);
+    }
+
+    @Override
+    public void onSegmentResults(Bundle results) {
+        if (isListening) segments = sendText(results);
+    }
+
+    @Override
+    public void onEndOfSegmentedSession() {
+        if (isListening) end(segments.isEmpty() ? "silence" : null);
     }
 
     @Override
@@ -233,11 +290,14 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
     @Override
     protected void handleOnPause() {
         if (isListening) drop();
+        setMuted(false);
     }
 
     @Override
     protected void handleOnDestroy() {
         drop();
+        main.removeCallbacks(unmute);
+        setMuted(false);
         destroyRecognizer();
     }
 }

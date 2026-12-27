@@ -1,5 +1,6 @@
 package website.nemanja.mojasistent;
 
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Environment;
@@ -14,10 +15,14 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 import com.getcapacitor.WebViewListener;
@@ -34,6 +39,7 @@ public class MainActivity extends BridgeActivity {
     /** Koliko najviše prođe od prekinutog dodira na ivici do „nazad“ koje je iz njega nastalo. */
     private static final long EDGE_LIMIT = 3000;
     private static final long DAY = 24 * 60 * 60 * 1000;
+    private static final String THEME = "theme";
 
     private boolean isLoaded = false;
     private long askedToLeave = -LEAVE_LIMIT;
@@ -51,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         long started = SystemClock.elapsedRealtime();
         splash.setKeepOnScreenCondition(() -> !isLoaded && SystemClock.elapsedRealtime() - started < SPLASH_LIMIT);
 
+        applyTheme(getPreferences(MODE_PRIVATE).getString(THEME, "dark"));
         registerPlugin(ShellPlugin.class);
         registerPlugin(DictationPlugin.class);
         super.onCreate(savedInstanceState);
@@ -67,6 +74,7 @@ public class MainActivity extends BridgeActivity {
             }
         );
         fitToBars();
+        fitColors();
         handleBack();
         deleteOldPhotos();
     }
@@ -89,6 +97,40 @@ public class MainActivity extends BridgeActivity {
                 .setVisible(keyboard, false)
                 .build();
         });
+    }
+
+    private void applyTheme(String theme) {
+        AppCompatDelegate.setDefaultNightMode(
+            "light".equals(theme) ? AppCompatDelegate.MODE_NIGHT_NO
+                : "system".equals(theme) ? AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                : AppCompatDelegate.MODE_NIGHT_YES
+        );
+    }
+
+    /** Tema izabrana na sajtu: „dark“, „light“ ili „system“. */
+    void changeTheme(String theme) {
+        getPreferences(MODE_PRIVATE).edit().putString(THEME, theme).apply();
+        applyTheme(theme);
+        fitColors();
+    }
+
+    /** Prostor iza sistemskih traka je iste boje kao strana, a sat i ikone se na njemu vide. */
+    private void fitColors() {
+        if (bridge == null) return;
+        boolean isLight = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+        int color = ContextCompat.getColor(this, R.color.background);
+        View decor = getWindow().getDecorView();
+        decor.setBackgroundColor(color);
+        bridge.getWebView().setBackgroundColor(color);
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), decor);
+        bars.setAppearanceLightStatusBars(isLight);
+        bars.setAppearanceLightNavigationBars(isLight);
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        fitColors();
     }
 
     private void handleBack() {

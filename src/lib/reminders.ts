@@ -19,8 +19,8 @@ export const PAST_LIMIT = 30;
 
 const byTime = (one: Reminder, other: Reminder) => (one.remindAt === other.remindAt ? 0 : one.remindAt < other.remindAt ? -1 : 1);
 
-/** Budući, i poslednji prošli. `isShared` izostavlja sve privatne. */
-export async function getReminders(user: User, now: LocalTime, isShared = false): Promise<{ upcoming: Reminder[]; past: Reminder[] }> {
+/** Budući, i poslednji prošli, najviše `pastLimit`. `isShared` izostavlja sve privatne. */
+export async function getReminders(user: User, now: LocalTime, isShared = false, pastLimit = PAST_LIMIT): Promise<{ upcoming: Reminder[]; past: Reminder[] }> {
   await ensureOccurrences();
   const [{ rows }, { rows: past }] = await Promise.all([
     db().query<Reminder>(
@@ -29,8 +29,8 @@ export async function getReminders(user: User, now: LocalTime, isShared = false)
     ),
     db().query<Reminder>(
       `${SELECT_REMINDER} WHERE ${IS_VISIBLE} AND NOT ($3::boolean AND r.is_private) AND (r.sent_at IS NOT NULL OR (r.freq IS NULL AND r.remind_at <= $2::timestamp))
-       ORDER BY r.remind_at DESC, r.id DESC LIMIT ${PAST_LIMIT}`,
-      [user.id, now, isShared],
+       ORDER BY r.remind_at DESC, r.id DESC LIMIT $4`,
+      [user.id, now, isShared, pastLimit],
     ),
   ]);
   const upcoming: Reminder[] = [];

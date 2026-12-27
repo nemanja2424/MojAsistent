@@ -55,7 +55,7 @@ const TOOLS: Row[] = [
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
   ["Prozor", "Upravljanje aplikacijom: Rajka zna gde je šta i otvara ono što tražiš. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", AppWindow],
   ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upravljanje aplikacijom.", RajkaIcon],
-  ["Mikrofon", "Diktiranje na srpskom. Tekst se ispisuje dok govoriš, na mestu kursora, i možeš da ga ispraviš pre slanja. Posle duže tišine se samo gasi. Na računaru radi u Chrome-u i Edge-u, a u Operi i Firefox-u ne.", Mic],
+  ["Mikrofon", "Diktiranje na srpskom. Tekst se ispisuje dok govoriš, na mestu kursora, i možeš da ga ispraviš pre slanja. Pauze ne smetaju: gasi se dodirom ili posle minuta tišine. Na računaru radi u Chrome-u i Edge-u, a u Operi i Firefox-u ne.", Mic],
   ["Razgovor glasom", "Talas stoji umesto strelice kad je polje prazno. Pričaš, napraviš pauzu i Rajka odgovara naglas, pa sluša ponovo. Dodirni je da je prekineš. Sve ostaje u chatu, a čitanje troši istu mesečnu granicu glasa. Istraživanje tada ne radi, samo obična pretraga.", AudioLines],
 ];
 

@@ -534,7 +534,7 @@ button.rowMain:active,
 }
 
 .sheet::backdrop {
-  background: rgb(0 0 0 / 0.65);
+  background: var(--backdrop);
 }
 
 .sheet[open] {
@@ -1238,7 +1238,7 @@ select.input {
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: #6b4f0c;
+  color: var(--toast-action);
   font-weight: 700;
   cursor: pointer;
 }
