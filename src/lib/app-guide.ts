@@ -21,6 +21,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/agent", about: "Rajka, a new chat" },
   { href: "/agent/pomoc", about: "Pomoć: detailed help about Rajka" },
   { href: "/podesavanja", about: "Podešavanja" },
+  { href: "/podesavanja/obavestenja", about: "Obaveštenja: turn notifications for reminders on or off on this device, and send a test one" },
   { href: "/podesavanja/nalog", about: "Nalog: account settings and Odjavi se (sign out, at the bottom)" },
   { href: "/podesavanja/nalog#ime", about: "Ime: change your name" },
   { href: "/podesavanja/nalog#lozinka", about: "Lozinka: change the password; signs out the other devices" },
@@ -131,7 +132,8 @@ Reminders (podsetnici)
 - With a task: turn on "Podsetnik" in the window for adding or changing a task. The time is required; it takes the day and time of the task until another is chosen, for example the evening before. It moves with the task and does not remind once the task is finished. A repeating task has a reminder for every date.
 - Separate: the + button on Podsetnici, once or repeating, for example "pozovi banku sutra u 9h" or "račun svakog petka u 18h". Tap one to change it; "Preskoči sledeći" leaves out only the next time.
 - A shared one is for both accounts, a private one only for its owner. Habits have no reminders.
-- Notifications are not connected yet: reminders are saved and listed, but nothing arrives on the phone or computer. Say so when asked.
+- Notifications: each device is turned on separately in Podešavanja > Obaveštenja, where there is also a test button. They arrive even when the site is closed, on a computer as long as the browser is running. On an iPhone (iOS 16.4 or newer) the site must first be added to the Home Screen from the Share menu and opened from that icon. After signing out or changing the password they have to be turned on again. A reminder that is more than an hour late is not sent, it is only listed under "Prošli". Tapping a notification opens that task or reminder.
+- The Android app does not get notifications yet; until then they can be turned on in Chrome on the same phone.
 
 Habits (navike)
 - Add: the + button on Navike. Schedules: Svaki dan, Određeni dani, X puta nedeljno. Habits are always personal.
@@ -150,7 +152,7 @@ Chat with Rajka
 Other
 - The speaker icon on Danas reads the day aloud.
 - A forgotten password: the owner of the app gives a new code in Upravljaj nalozima.
-- The app does not have: notifications (they are planned), offline work, a light theme, calendar sync, a page for notes. Say so plainly when asked.`;
+- The app does not have: offline work, a light theme, calendar sync, a page for notes. Say so plainly when asked.`;
 
 export type AppState = {
   isAdmin: boolean;

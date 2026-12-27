@@ -33,6 +33,10 @@ Sa ključem `GOOGLE_TTS_KEY` u `.env.local` čita Google glas (Chirp3-HD), i ekr
 
 Bez ključa čitanje naglas ne radi.
 
+## Obaveštenja
+
+Podsetnike šalje sama aplikacija, svakog minuta, preko servisa pregledača (Web Push). Ključevi `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY` su u `.env.local`, a prave se jednom, na serveru, sa `npm run push-kljucevi`. Bez njih se ništa ne šalje. Ne menjaj ih, jer bi svi morali ponovo da uključe obaveštenja.
+
 ## Rajka
 
 Rajka radi preko NVIDIA servisa, sa ključem `NVIDIA_API_KEY` u `.env.local`. Tekst razgovora i priloženi fajlovi idu NVIDIA-i, koja na besplatnom pristupu sme da ga koristi za svoje modele, pa u chat ne stavljaj poverljive podatke.

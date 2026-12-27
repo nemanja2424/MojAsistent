@@ -29,7 +29,7 @@ const MORE = [
   { href: "/juce", label: "Jučerašnji izveštaj", hint: "Šta je juče završeno, a šta je ostalo", Icon: Newspaper },
   { href: "/vremeplov", label: "Vremeplov", hint: "Prethodnih 7 dana, i ono što si zaboravio da obeležiš", Icon: History },
   { href: "/nedelja", label: "Pregled nedelje", hint: "Šta je završeno, a šta je ostalo", Icon: ClipboardCheck },
-  { href: "/podesavanja", label: "Podešavanja", hint: "Nalog, oblasti i Rajka", Icon: Settings },
+  { href: "/podesavanja", label: "Podešavanja", hint: "Nalog, obaveštenja i Rajka", Icon: Settings },
 ];
 
 /** Prelaz povlačenjem vraća stranu kakva je ostavljena: isti chat, i isti prikaz i filter u Planu. */

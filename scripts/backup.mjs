@@ -29,7 +29,7 @@ mkdirSync(folder, { recursive: true });
 
 const result = spawnSync(
   findPgDump(),
-  ["-Fc", "--no-password", "--exclude-table-data=sessions", "--exclude-table-data=login_attempts", "-f", unfinished],
+  ["-Fc", "--no-password", "--exclude-table-data=sessions", "--exclude-table-data=push_subscriptions", "--exclude-table-data=login_attempts", "-f", unfinished],
   {
     stdio: "inherit",
     // Lozinka ide kroz okruženje, pa se ne vidi među pokrenutim programima.

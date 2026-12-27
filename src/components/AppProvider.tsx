@@ -91,6 +91,21 @@ function AutoRefresh({ today, dayEndsAt, timezone }: Pick<AppData, "today" | "da
   return null;
 }
 
+/** Dodir na obaveštenje dok je aplikacija već otvorena: `public/sw.js` javlja šta da se prikaže. */
+function NotificationLinks() {
+  const router = useRouter();
+  useEffect(() => {
+    // Nema ga na adresi bez HTTPS-a, npr. kad telefon otvori razvojni server.
+    const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    const onMessage = ({ data }: MessageEvent) => {
+      if (typeof data?.open === "string" && data.open.startsWith("/podsetnici")) router.push(data.open);
+    };
+    worker?.addEventListener("message", onMessage);
+    return () => worker?.removeEventListener("message", onMessage);
+  }, [router]);
+  return null;
+}
+
 const TOAST_DURATION = 7000;
 
 export function AppProvider({ children, ...data }: AppData & { children: React.ReactNode }) {
@@ -123,6 +138,7 @@ export function AppProvider({ children, ...data }: AppData & { children: React.R
     <AppContext value={value}>
       {children}
       <AutoRefresh today={today} dayEndsAt={dayEndsAt} timezone={timezone} />
+      <NotificationLinks />
       <div className={styles.toastArea} role="status">
         {toast && (
           <div key={toast.id} className={styles.toast}>

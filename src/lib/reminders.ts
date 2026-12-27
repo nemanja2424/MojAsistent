@@ -28,7 +28,7 @@ export async function getReminders(user: User, now: LocalTime, isShared = false)
       [user.id, now, isShared],
     ),
     db().query<Reminder>(
-      `${SELECT_REMINDER} WHERE ${IS_VISIBLE} AND NOT ($3::boolean AND r.is_private) AND r.freq IS NULL AND (r.sent_at IS NOT NULL OR r.remind_at <= $2::timestamp)
+      `${SELECT_REMINDER} WHERE ${IS_VISIBLE} AND NOT ($3::boolean AND r.is_private) AND (r.sent_at IS NOT NULL OR (r.freq IS NULL AND r.remind_at <= $2::timestamp))
        ORDER BY r.remind_at DESC, r.id DESC LIMIT ${PAST_LIMIT}`,
       [user.id, now, isShared],
     ),

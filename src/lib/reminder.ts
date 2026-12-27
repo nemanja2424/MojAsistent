@@ -33,6 +33,8 @@ export const toReminder = (at: LocalTime | null, { dueDate, dueTime }: Due): Rem
 const toMinutes = (at: LocalTime) => Date.parse(`${at}:00Z`) / 60_000;
 const fromMinutes = (minutes: number): LocalTime => new Date(minutes * 60_000).toISOString().slice(0, 16);
 
+export const addMinutes = (at: LocalTime, minutes: number): LocalTime => fromMinutes(toMinutes(at) + minutes);
+
 /** Kad se obaveza pomeri, podsetnik ostaje isto toliko pre nje. Bez datuma, ranijeg ili novog, ostaje gde jeste. */
 export function shiftReminder(at: LocalTime, from: Due, to: Due): LocalTime {
   if (!from.dueDate || !to.dueDate) return at;
@@ -78,8 +80,8 @@ export function toRepeatChoice({ freq, weekdays, monthDay, endsOn }: RepeatRule)
 /** „pet, 1. jan 2027. u 18:00“. Uvek datum, a ne „sutra“, jer se čita i kasnije. */
 export const formatReminderDate = (at: LocalTime, today: Day): string => `${formatShortDay(dayOf(at), today)} u ${timeOf(at)}`;
 
+/** „danas“, „petak, 1. januar 2027.“ */
+export const nameDate = (day: Day, today: Day): string => (day === today ? "danas" : day === addDays(today, 1) ? "sutra" : formatDay(day, today));
+
 /** „danas u 18:00“, „petak, 1. januar 2027. u 09:00“ */
-export function formatReminder(at: LocalTime, now: LocalTime): string {
-  const [day, today] = [dayOf(at), dayOf(now)];
-  return `${day === today ? "danas" : day === addDays(today, 1) ? "sutra" : formatDay(day, today)} u ${timeOf(at)}`;
-}
+export const formatReminder = (at: LocalTime, now: LocalTime): string => `${nameDate(dayOf(at), dayOf(now))} u ${timeOf(at)}`;

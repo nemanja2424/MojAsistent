@@ -107,7 +107,7 @@ const CHANGES: Row[] = [
   ["Završi", "„Ponuda za Marka je gotova“, ili „Vrati ponudu u plan“ ako je to bila greška. Radi i za prethodnih 7 dana: „Ponuda je završena juče“."],
   ["Otkaži", "„Otkaži zubara“ ga sklanja iz plana, a ostaje među zatvorenima i može da se vrati."],
   ["Navike", "„Štikliraj čitanje“, „Štikliraj trening za juče“, „Dodaj naviku šetnja tri puta nedeljno“, „Trening neka bude pon, sre i pet“ ili „Arhiviraj čitanje“."],
-  ["Podsetnici", "„Podseti me sutra u 9 da zovem banku“, „Podseti me svakog petka u 18h na račun“, „Za zubara me podseti veče ranije u 20h“ ili „Preskoči podsetnik za ovaj petak“. Vreme mora da se zna, pa pita ako ga nema."],
+  ["Podsetnici", "„Podseti me sutra u 9 da zovem banku“, „Podseti me svakog petka u 18h na račun“, „Za zubara me podseti veče ranije u 20h“ ili „Preskoči podsetnik za ovaj petak“. Vreme mora da se zna, pa pita ako ga nema. Stižu na uređaje na kojima uključiš Obaveštenja u Podešavanjima."],
   ["Stalne obaveze", "Izmena važi samo za taj termin, osim ako kažeš „i sve naredne“. Radi i „Neka se ovo ponavlja svakog ponedeljka“ i „Prekini ponavljanje treninga“."],
   ["Pomeri i izmeni", "„Pomeri zubara na petak u 10h“, „Stavi ponudu u oblast Posao“, „Neka bude privatna“ ili „Dopiši u belešku: poneti ugovor“."],
   ["Poništi", "Ispod odgovora piše šta je promenjeno. Dodirni „Poništi“ i sve je kao pre, osim ako je u međuvremenu menjano. Trajno obrisano ne može da se vrati."],

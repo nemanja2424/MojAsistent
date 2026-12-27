@@ -1,7 +1,7 @@
 # MojAsistent: plan prve verzije
 
 Aplikacija za Nemanju i Marka, koji zajedno vode firmu: navike i obaveze na jednom mestu, prvenstveno na telefonu.
-Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. Podsetnici (faza 4) se upisuju, a slanje obaveštenja tek treba da se napravi. 27. decembar 2026.
+Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. Podsetnici (faza 4) se upisuju i šalju u pregledače, a slanje u Android aplikaciju tek treba da se napravi. 27. decembar 2026.
 
 ## Pravila koja važe svuda
 
@@ -59,7 +59,10 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - **Samostalan:** naslov, tekst, datum, vreme i isto ponavljanje kao kod obaveza. Čuva se pravilo i samo sledeći put; „Preskoči sledeći“ izostavlja jedan.
 - Zajednički je za sve naloge, a privatan samo za vlasnika. Navike nemaju podsetnike.
 - Rajka ih gleda i menja (`reminders`, `add_reminder`, `edit_reminder`, `delete_reminder`, i polje `reminder` kod obaveza). Obrisan podsetnik može da se vrati sa „Poništi“.
-- Slanje još nije napravljeno. Kad se uključi, ono što je do tada prošlo ne sme da se pošalje odjednom.
+- **Slanje** (`src/lib/notifier.ts`): sama aplikacija svakog minuta proverava tabelu `reminders`, a pokreće se iz `src/instrumentation.ts`. Podsetnik se prvo upiše kao poslat, pa ne može da ode dvaput; samostalnom koji se ponavlja upiše se sledeći put. Ako server kasni do sat vremena, ipak se šalje, a posle toga ostaje samo među prošlima. Kad servis pregledača ne radi, pokušava se svakog minuta do isteka tog sata.
+- **Web Push** (`src/lib/push.ts`, `public/sw.js`): za pregledače i iPhone sa sajtom na početnom ekranu. Tekst je šifrovan, a ide preko servisa pregledača (Google, Apple, Mozilla, Microsoft). Ključevi su `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY` u `.env.local`, prave se jednom sa `npm run push-kljucevi`; bez njih se ništa ne šalje, pa je na laptopu isključeno.
+- Uključuje se posebno na svakom uređaju, u Podešavanja > Obaveštenja. Pripada prijavi, pa odjava uređaja gasi i obaveštenja. Dodir otvara tu obavezu ili podsetnik.
+- Android aplikacija još ne dobija obaveštenja; ide preko Firebase-a i traži nov APK.
 
 ### Pretraga
 - Ikonica na vrhu svakog ekrana osim kod Rajke, a na računaru i Ctrl+K. Jedno polje traži svuda, bez obzira na kvačice i pismo: obaveze i odluke (naziv, beleška i oblast, i zatvorene), navike i arhivirane, imena i poruke chatova (bez inkognito), ono što Rajka pamti, oblasti, i strane, podešavanja i pomoć.
@@ -138,10 +141,11 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 Kratka lista redova, a svaki vodi na svoju stranu sa vezom za povratak:
 
 - **Nalog**: ime, lozinka i prijavljeni uređaji; početna strana, kraj dana, privatnost i oblast za nove obaveze, oblasti (na svojoj strani, a oblast se menja u prozoru); odjava, odvojena na dnu. Promena lozinke traži sadašnju i odjavljuje ostale uređaje. Adresa „/“ vodi na početnu stranu, a Danas je na `/danas`.
+- **Obaveštenja**: prekidač za uređaj sa kog se gleda, probno obaveštenje i spisak ostalih uređaja na kojima su uključena. Na iPhone-u prvo stoji uputstvo za dodavanje na početni ekran.
 - **Rajka** (`/podesavanja/rajka`, otvara se i iz liste chatova): kako odgovara, sa čim počinje nov chat, kad istražuje, glas za čitanje, internet i ChatGPT. Sve se čuva odmah, osim teksta. Naš brojač glasa resetuje i njegovu granicu menja samo Nemanjin nalog, po ID-u; mesečni zbir za Google ne može da se resetuje.
 - **Upravljaj nalozima**: vidi samo Nemanjin nalog.
 
-Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
+Kasnije: svetla tema.
 
 **Početne oblasti:** ASI Solutions, Čuvar, Fakultet, Kuća, Lično.
 
@@ -153,7 +157,7 @@ Kasnije: obaveštenja po uređaju (faza 4) i svetla tema.
 | Baza | PostgreSQL, paket `pg`, numerisane SQL migracije koje se puštaju kroz psql |
 | Hosting | Postojeći VPS, Apache kao proxy, systemd servis |
 | Telefon | Android aplikacija (Capacitor 8) koja otvara sajt sa VPS-a, kao APK van prodavnice; ceo prikaz je umanjen na 80% (`PHONE_ZOOM` u `src/app/layout.tsx`) |
-| Podsetnici | systemd timer koji svakog minuta pokreće skriptu na serveru |
+| Podsetnici | Provera svakog minuta u samoj aplikaciji, bez systemd tajmera; Web Push (paket `web-push`) |
 | Prijava | Izbor naloga i lozinka, duga sesija u httpOnly kolačiću, ograničen broj pokušaja po nalogu |
 | Backup | Dnevni `pg_dump`, uz jednu kopiju van VPS-a |
 
@@ -190,7 +194,7 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 **habit_logs:** `habit_id`, `day`, `done_at`; primarni ključ je (`habit_id`, `day`), pa ista navika ne može dva puta u danu
 
-**push_subscriptions:** `id`, `endpoint` (jedinstven), `p256dh`, `auth`, `device_name`, `created_at`
+**push_subscriptions:** `id`, `session_id` (jedna po prijavi, briše se sa njom), `endpoint` (jedinstven), `p256dh`, `auth`, `created_at`
 
 **sessions:** `token_hash`, `user_id`, `created_at`, `expires_at`
 

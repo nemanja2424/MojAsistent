@@ -33,7 +33,8 @@ export const PLACES: Place[] = [
   { title: "Pregled nedelje", about: "Šta je završeno, a šta je ostalo", words: "statistika izveštaj", href: "/nedelja" },
   { title: "Rajka", about: "Novi chat", words: "ai asistent agent razgovor pitaj", href: "/agent" },
   { title: "Pomoć", about: "Šta sve Rajka ume i kako se koristi", words: "uputstvo help kako", href: "/agent/pomoc" },
-  { title: "Podešavanja", about: "Nalog, oblasti i Rajka", words: "opcije settings", href: "/podesavanja" },
+  { title: "Podešavanja", about: "Nalog, obaveštenja, oblasti i Rajka", words: "opcije settings", href: "/podesavanja" },
+  { title: "Obaveštenja", about: "Podešavanja > podsetnici na ovom uređaju", words: "notifikacije uključi isključi zvono push iphone proba", href: "/podesavanja/obavestenja" },
 
   { title: "Nalog", about: "Prijava, planiranje i odjava", words: "profil odjavi se odjava logout", href: "/podesavanja/nalog" },
   { title: "Ime", about: ACCOUNT, words: "promeni nadimak", href: "/podesavanja/nalog#ime" },
