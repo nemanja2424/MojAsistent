@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lock, Repeat, StickyNote } from "lucide-react";
+import { Bell, Check, Lock, Repeat, StickyNote } from "lucide-react";
 import { useOptimistic, useState } from "react";
 import { moveItem, setItemDoneOn, setItemStatus } from "@/actions/items";
 import { addDays, calendarDate, formatDay, formatShortDay, type Day } from "@/lib/day";
@@ -79,6 +79,7 @@ export function ItemRow({
     item.ownerId !== user.id && `Dodao ${item.ownerName}`,
   ].filter(Boolean);
 
+  const hasReminder = item.remindAt !== null && status === "open";
   const content = (
     <>
       <span className={styles.rowText}>
@@ -98,8 +99,9 @@ export function ItemRow({
           ))}
         </span>
       </span>
-      {(item.isPrivate || item.series || (isSelecting && item.note)) && (
+      {(item.isPrivate || item.series || hasReminder || (isSelecting && item.note)) && (
         <span className={styles.rowIcons}>
+          {hasReminder && <Bell size={16} role="img" aria-label="Ima podsetnik" />}
           {item.series && <Repeat size={16} role="img" aria-label="Ponavlja se" />}
           {item.isPrivate && <Lock size={16} role="img" aria-label="Privatno" />}
           {isSelecting && item.note && <StickyNote size={16} role="img" aria-label="Ima belešku" />}

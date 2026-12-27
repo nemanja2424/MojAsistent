@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
@@ -24,6 +24,7 @@ const SWIPED = [["/danas"], ["/plan", "/plan/mesec"], ["/agent"]];
 
 /** Iza tri tačkice */
 const MORE = [
+  { href: "/podsetnici", label: "Podsetnici", hint: "Svi podsetnici, uz obaveze i samostalni", Icon: Bell },
   { href: "/navike", label: "Navike", hint: "Navike, ova nedelja i istorija", Icon: Repeat },
   { href: "/juce", label: "Jučerašnji izveštaj", hint: "Šta je juče završeno, a šta je ostalo", Icon: Newspaper },
   { href: "/vremeplov", label: "Vremeplov", hint: "Prethodnih 7 dana, i ono što si zaboravio da obeležiš", Icon: History },
@@ -180,7 +181,7 @@ export function Navigation() {
           ref={moreButton}
           type="button"
           className={styles.link}
-          title="Navike, jučerašnji izveštaj, Vremeplov, pregled nedelje i podešavanja"
+          title="Podsetnici, navike, jučerašnji izveštaj, Vremeplov, pregled nedelje i podešavanja"
           aria-expanded={open}
           aria-controls="more-menu"
           aria-current={MORE.some(({ href }) => isCurrent(href)) || undefined}

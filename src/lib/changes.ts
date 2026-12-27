@@ -1,18 +1,20 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import {
-  BULK_KINDS, canUndo, CHANGE_LABELS, countTasksText, describeAdded, describeBulk, describeEdited, describeHabitInput, editTask,
+  BULK_KINDS, canUndo, CHANGE_LABELS, countTasksText, describeAdded, describeBulk, describeEdited, describeHabitInput, describeReminder, editTask,
   type Change, type ChangeKind, type ChangeNote, type ChangeState, type TaskRow,
 } from "./change-tools";
 import { addDays, formatShortDay, logicalDay, type Day } from "./day";
 import { db, transaction } from "./db";
 import type { PlannerRef } from "./planner-refs";
-import { describeRule, toRule } from "./repeat";
+import { dayOf, nextReminder, planReminder, remindAt, timeOf, toRepeatChoice, type LocalTime } from "./reminder";
+import { describeRule, toRule, type RepeatRule } from "./repeat";
 import { changeFollowing, endSeries, ensureOccurrences, startRepeating } from "./series";
 import type { User } from "./session";
+import { getNow } from "./settings";
 import type { HabitInput, ItemInput, ItemStatus } from "./types";
 
-// Rajkine izmene obaveza i navika. Prava su ista kao kad se menja rukom: tuđe privatno se ne vidi i ne menja, navike su lične,
+// Rajkine izmene obaveza, navika i podsetnika. Prava su ista kao kad se menja rukom: tuđe privatno se ne vidi i ne menja, navike su lične,
 // a zajedničku obavezu briše i njenu privatnost menja samo onaj ko ju je dodao.
 // Svaka izmena se upisuje zajedno sa onim što je pisalo pre nje, pa može da se poništi. Trajno brisanje ne može.
 
@@ -34,13 +36,13 @@ type State = Record<string, unknown>;
 type Rows = { series: State[]; items: State[] };
 const isRows = (state: State): state is State & Rows => Array.isArray(state.items) && Array.isArray(state.series);
 
-type Outcome = { kind: ChangeKind; title: string; details: string; itemId?: string; seriesId?: string; habitId?: string; before: State; after: State };
+type Outcome = { kind: ChangeKind; title: string; details: string; itemId?: string; seriesId?: string; habitId?: string; reminderId?: string; before: State; after: State };
 /** `expected` je ono što mora i dalje da piše, a `isDry` samo računa šta bi se promenilo. */
-type Options = { today: Day; expected?: State; isDry?: boolean };
+type Options = { today: Day; now: LocalTime; expected?: State; isDry?: boolean };
 type ItemRow = State & TaskRow & { id: number; owner_id: number; status: ItemStatus; series_id: number | null; occurrence_date: Day | null };
 
 const pick = (row: State, keys: string[]): State => Object.fromEntries(keys.map((key) => [key, row[key]]));
-const ITEM_KEYS = ["kind", "title", "note", "is_private", "area_id", "due_date", "due_time", "end_time", "status"];
+const ITEM_KEYS = ["kind", "title", "note", "is_private", "area_id", "due_date", "due_time", "end_time", "remind_at", "status"];
 const HABIT_KEYS = ["name", "area_id", "schedule", "weekdays", "weekly_target"];
 
 // --- redovi ---
@@ -48,8 +50,8 @@ const HABIT_KEYS = ["name", "area_id", "schedule", "weekdays", "weekly_target"];
 /** Upisuje samo zadata polja, i samo ako ostala pišu kako se očekuje. Vraća nov red, ili null. */
 async function setItem(client: PoolClient, user: User, id: string, expected: State, next: State): Promise<State | null> {
   const { rows } = await client.query<{ row: State }>(
-    `UPDATE items i SET (kind, title, note, is_private, area_id, due_date, due_time, end_time, status, done_at, closed_by, series_id, occurrence_date) =
-       (SELECT r.kind, r.title, r.note, r.is_private, r.area_id, r.due_date, r.due_time, r.end_time, r.status, r.done_at, r.closed_by, r.series_id, r.occurrence_date
+    `UPDATE items i SET (kind, title, note, is_private, area_id, due_date, due_time, end_time, remind_at, status, done_at, closed_by, series_id, occurrence_date) =
+       (SELECT r.kind, r.title, r.note, r.is_private, r.area_id, r.due_date, r.due_time, r.end_time, r.remind_at, r.status, r.done_at, r.closed_by, r.series_id, r.occurrence_date
         FROM jsonb_populate_record(i, $4::jsonb) r)
      WHERE i.id = $2 AND (i.owner_id = $1 OR NOT i.is_private) AND to_jsonb(i) @> $3::jsonb
      RETURNING to_jsonb(i) AS row`,
@@ -95,8 +97,8 @@ async function restoreRows(client: PoolClient, user: User, before: Rows, after: 
   for (const row of before.series) {
     if (newSeries.has(row.id)) {
       await client.query(
-        `UPDATE series s SET (kind, title, note, is_private, area_id, freq, weekdays, month_day, "time", end_time, starts_on, ends_on, generated_until) =
-           (SELECT r.kind, r.title, r.note, r.is_private, r.area_id, r.freq, r.weekdays, r.month_day, r."time", r.end_time, r.starts_on, r.ends_on, r.generated_until
+        `UPDATE series s SET (kind, title, note, is_private, area_id, freq, weekdays, month_day, "time", end_time, starts_on, ends_on, generated_until, remind_days, remind_time) =
+           (SELECT r.kind, r.title, r.note, r.is_private, r.area_id, r.freq, r.weekdays, r.month_day, r."time", r.end_time, r.starts_on, r.ends_on, r.generated_until, r.remind_days, r.remind_time
             FROM jsonb_populate_record(s, $2::jsonb) r) WHERE s.id = $1`,
         [row.id, JSON.stringify(row)],
       );
@@ -126,23 +128,28 @@ async function addTask(client: PoolClient, user: User, change: Extract<Change, {
   const outcome = { kind: "add" as const, title: item.title, details: describeAdded(change, today, user.dayEndsAt), before: {}, after: {} };
   if (isDry) return outcome;
   const { kind, title, note, isPrivate, areaId, dueDate, dueTime, endTime } = item;
+  // Zahtev koji je čekao potvrdu mogao je da nastane pre nego što su postojali podsetnici.
+  const reminder = remindAt(item.reminder ?? null, item);
   if (!repeat) {
     const { rows } = await client.query<{ id: string; row: State }>(
-      `INSERT INTO items AS i (owner_id, kind, title, note, is_private, area_id, due_date, due_time, end_time)
-       VALUES ($1, $2, $3, $4, $5, (SELECT a.id FROM areas a WHERE a.id = $6 AND (a.owner_id IS NULL OR a.owner_id = $1)), $7, $8, $9)
+      `INSERT INTO items AS i (owner_id, kind, title, note, is_private, area_id, due_date, due_time, end_time, remind_at)
+       VALUES ($1, $2, $3, $4, $5, (SELECT a.id FROM areas a WHERE a.id = $6 AND (a.owner_id IS NULL OR a.owner_id = $1)), $7, $8, $9, $10)
        RETURNING i.id, to_jsonb(i) AS row`,
-      [user.id, kind, title, note, isPrivate, areaId, dueDate, dueTime, endTime],
+      [user.id, kind, title, note, isPrivate, areaId, dueDate, dueTime, endTime, reminder],
     );
     return { ...outcome, itemId: rows[0].id, after: pick(rows[0].row, ITEM_KEYS) };
   }
   const { freq, weekdays, monthDay, endsOn } = repeat;
   // Termine posle ovoga pravi `ensureOccurrences`, kao i za rukom dodatu stalnu obavezu.
   const { rows } = await client.query<{ id: string; row: State }>(
-    `INSERT INTO series AS s (owner_id, kind, title, note, is_private, area_id, "time", end_time, freq, weekdays, month_day, starts_on, ends_on, generated_until)
+    `INSERT INTO series AS s (owner_id, kind, title, note, is_private, area_id, "time", end_time, freq, weekdays, month_day, starts_on, ends_on, generated_until, remind_days, remind_time)
      VALUES ($1, $2, $3, $4, $5, (SELECT a.id FROM areas a WHERE a.id = $6 AND (a.owner_id IS NULL OR a.owner_id = $1)),
-             $7, $8, $9, $10, $11, $12::date, $13, $12::date - 1)
+             $7, $8, $9, $10, $11, $12::date, $13, $12::date - 1, $14::timestamp::date - $15::date, $14::timestamp::time)
      RETURNING s.id, to_jsonb(s) - 'generated_until' AS row`,
-    [user.id, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, logicalDay(dueDate!, dueTime, user.dayEndsAt), endsOn],
+    [
+      user.id, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, logicalDay(dueDate!, dueTime, user.dayEndsAt), endsOn,
+      reminder, dueDate,
+    ],
   );
   return { ...outcome, seriesId: rows[0].id, after: rows[0].row };
 }
@@ -169,10 +176,13 @@ async function nextStatus(client: PoolClient, user: User, row: ItemRow, status: 
 const STATUS_KINDS = { done: "finish", open: "reopen", dropped: "drop" } as const;
 
 type EditChange = Extract<Change, { tool: "edit_task" }>;
-function readEdit(user: User, row: ItemRow, set: EditChange["set"], today: Day): Partial<TaskRow> {
+function readEdit(user: User, row: ItemRow, set: EditChange["set"], { today, now }: Pick<Options, "today" | "now">): Partial<TaskRow> {
   const edited = editTask(row, set, today, user.dayEndsAt);
   if ("error" in edited) throw new ChangeError(edited.error, "U belešci ove obaveze više nema mesta.");
   if ("is_private" in edited.next && !isOwn(user, row)) throw notOwner();
+  if (set.reminder && edited.next.remind_at && edited.next.remind_at <= now) {
+    throw new ChangeError(`The reminder would be at ${edited.next.remind_at.replace("T", " ")}, which is in the past. It is now ${now.replace("T", " ")}. Ask the user when to remind them.`, "Vreme podsetnika je već prošlo.");
+  }
   return edited.next;
 }
 
@@ -180,13 +190,13 @@ async function changeTask(
   client: PoolClient,
   user: User,
   change: EditChange | Extract<Change, { tool: "set_task_status" }>,
-  { today, expected = {}, isDry }: Options,
+  { today, now, expected = {}, isDry }: Options,
 ): Promise<Outcome> {
   const row = await lockItem(client, user, change.id);
   let next: State;
   let outcome: Pick<Outcome, "kind" | "details">;
   if (change.tool === "edit_task") {
-    const edited = readEdit(user, row, change.set, today);
+    const edited = readEdit(user, row, change.set, { today, now });
     next = edited;
     outcome = describeEdited(row, edited, change.set.areaName ?? "", today, user.dayEndsAt);
   } else {
@@ -209,15 +219,16 @@ async function toInput(client: PoolClient, user: User, row: TaskRow): Promise<It
   return {
     kind: row.kind, title: row.title, note: row.note, isPrivate: row.is_private, areaId: rows[0]?.id ?? null,
     dueDate: row.due_date, dueTime: row.due_time, endTime: row.end_time,
+    reminder: row.remind_at ? { day: dayOf(row.remind_at), time: timeOf(row.remind_at) } : null,
   };
 }
 
 /** Ovaj i svi naredni termini stalne obaveze. */
-async function changeAllFollowing(client: PoolClient, user: User, { id, set }: EditChange, { today, expected, isDry }: Options): Promise<Outcome> {
+async function changeAllFollowing(client: PoolClient, user: User, { id, set }: EditChange, { today, now, expected, isDry }: Options): Promise<Outcome> {
   if (expected && isRows(expected)) await requireSame(client, user, expected);
   const row = await lockItem(client, user, id);
   if (row.series_id === null) throw new ChangeError('This task does not repeat, so there are no following dates. Use scope "one".', "Ova obaveza se ne ponavlja.");
-  const next = readEdit(user, row, set, today);
+  const next = readEdit(user, row, set, { today, now });
   if (Object.keys(next).length === 0) throw same();
   if (row.due_date === null) throw new ChangeError("This date of the task has no day, so the following ones cannot be changed with it.", "Prvo ovom terminu upiši datum.");
   const { rows } = await client.query<{ id: string }>(
@@ -237,13 +248,13 @@ async function changeAllFollowing(client: PoolClient, user: User, { id, set }: E
 }
 
 /** Od obične obaveze pravi stalnu, sa njom kao prvim terminom. */
-async function makeRepeating(client: PoolClient, user: User, { id, set, repeat }: EditChange, { today, expected, isDry }: Options): Promise<Outcome> {
+async function makeRepeating(client: PoolClient, user: User, { id, set, repeat }: EditChange, { today, now, expected, isDry }: Options): Promise<Outcome> {
   if (expected && isRows(expected)) await requireSame(client, user, expected);
   const row = await lockItem(client, user, id);
   if (!isOwn(user, row)) throw notOwner();
   if (row.series_id !== null) throw new ChangeError("This task already repeats. To change how, use stop_repeat and then add_task.", "Ova obaveza se već ponavlja.");
   if (row.status !== "open") throw new ChangeError("This task is closed. Return it to the plan first.", "Ova obaveza je zatvorena.");
-  const next = readEdit(user, row, row.due_date === null && !set.day ? { ...set, day: today } : set, today);
+  const next = readEdit(user, row, row.due_date === null && !set.day ? { ...set, day: today } : set, { today, now });
   const item = await toInput(client, user, { ...row, ...next });
   if (!item.dueDate) throw new ChangeError("A repeating task needs a day.", "Stalna obaveza mora da ima datum.");
   const startsOn = logicalDay(item.dueDate, item.dueTime?.slice(0, 5) ?? null, user.dayEndsAt);
@@ -289,7 +300,7 @@ async function deleteTask(client: PoolClient, user: User, { id }: Extract<Change
 const BULK_STATUS = { finish: "done", reopen: "open", drop: "dropped" } as const;
 
 /** Isto sa više obaveza: sve ili ništa. */
-async function changeTasks(client: PoolClient, user: User, change: Extract<Change, { tool: "change_tasks" }>, { today, expected, isDry }: Options): Promise<Outcome> {
+async function changeTasks(client: PoolClient, user: User, change: Extract<Change, { tool: "change_tasks" }>, { today, now, expected, isDry }: Options): Promise<Outcome> {
   if (expected && isRows(expected)) await requireSame(client, user, expected);
   const { ids, action, day, areaId } = change;
   const { rows } = await client.query<{ row: ItemRow }>(
@@ -306,7 +317,7 @@ async function changeTasks(client: PoolClient, user: User, change: Extract<Chang
     const next: State =
       action === "delete" ? {}
       : action === "finish" || action === "reopen" || action === "drop" ? await nextStatus(client, user, row, BULK_STATUS[action], day)
-      : readEdit(user, row, action === "move" ? { day } : action === "area" ? { areaId } : { isPrivate: action === "private" }, today);
+      : readEdit(user, row, action === "move" ? { day } : action === "area" ? { areaId } : { isPrivate: action === "private" }, { today, now });
     if (action === "delete" || Object.keys(next).length > 0) steps.push({ row, next });
   }
   if (steps.length === 0) throw same();
@@ -407,6 +418,106 @@ async function changeHabit(client: PoolClient, user: User, change: Extract<Chang
   return { ...result, after: pick(saved, keys) };
 }
 
+// --- samostalni podsetnici ---
+
+type ReminderRow = State & {
+  id: number; owner_id: number; is_private: boolean; title: string; note: string; remind_at: string;
+  freq: RepeatRule["freq"] | null; weekdays: number[] | null; month_day: number | null; ends_on: Day | null;
+};
+const REMINDER_KEYS = ["title", "note", "is_private", "remind_at", "sent_at", "freq", "weekdays", "month_day", "ends_on"];
+const noReminder = () => new ChangeError("This reminder no longer exists.", "Ovaj podsetnik više ne postoji.");
+const ruleOf = ({ freq, weekdays, month_day, ends_on }: ReminderRow): RepeatRule | null => freq && { freq, weekdays, monthDay: month_day, endsOn: ends_on };
+const toColumns = (rule: RepeatRule): State => ({ freq: rule.freq, weekdays: rule.weekdays, month_day: rule.monthDay, ends_on: rule.endsOn });
+
+async function setReminder(client: PoolClient, user: User, id: string, expected: State, next: State): Promise<State | null> {
+  const { rows } = await client.query<{ row: State }>(
+    `UPDATE reminders r SET (title, note, is_private, remind_at, sent_at, freq, weekdays, month_day, ends_on) =
+       (SELECT n.title, n.note, n.is_private, n.remind_at, n.sent_at, n.freq, n.weekdays, n.month_day, n.ends_on FROM jsonb_populate_record(r, $4::jsonb) n)
+     WHERE r.id = $2 AND r.item_id IS NULL AND (r.owner_id = $1 OR NOT r.is_private) AND to_jsonb(r) @> $3::jsonb
+     RETURNING to_jsonb(r) AS row`,
+    [user.id, id, JSON.stringify(expected), JSON.stringify(next)],
+  );
+  return rows[0]?.row ?? null;
+}
+
+async function addReminder(client: PoolClient, user: User, { reminder, at: planned }: Extract<Change, { tool: "add_reminder" }>, { today, now, isDry }: Options): Promise<Outcome> {
+  const { title, note, isPrivate, repeat } = reminder;
+  // Dok je čekao potvrdu, vreme je moglo da prođe.
+  const plan = planReminder({ day: dayOf(planned), time: timeOf(planned), repeat }, now);
+  if ("error" in plan) throw new ChangeError("This time is in the past.", plan.error);
+  const outcome = { kind: "reminder_add" as const, title, details: describeReminder(reminder, plan.at, today), before: {}, after: {} };
+  if (isDry) return outcome;
+  const { rows } = await client.query<{ id: string; row: State }>(
+    `INSERT INTO reminders AS r (owner_id, title, note, is_private, remind_at, freq, weekdays, month_day, ends_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING r.id, to_jsonb(r) AS row`,
+    [user.id, title, note, isPrivate, plan.at, repeat?.freq, repeat?.weekdays, repeat?.monthDay, repeat?.endsOn],
+  );
+  return { ...outcome, reminderId: rows[0].id, after: pick(rows[0].row, REMINDER_KEYS) };
+}
+
+async function changeReminder(
+  client: PoolClient,
+  user: User,
+  change: Extract<Change, { tool: "edit_reminder" | "delete_reminder" }>,
+  { today, now, expected = {}, isDry }: Options,
+): Promise<Outcome> {
+  const { id } = change;
+  const { rows } = await client.query<{ row: ReminderRow }>(
+    "SELECT to_jsonb(r) AS row FROM reminders r WHERE r.id = $2 AND r.item_id IS NULL AND (r.owner_id = $1 OR NOT r.is_private) FOR UPDATE",
+    [user.id, id],
+  );
+  if (rows.length === 0) throw noReminder();
+  const [{ row }] = rows;
+  const isOwner = String(row.owner_id) === user.id;
+  const rule = ruleOf(row);
+  const saved = row.remind_at.slice(0, 16);
+  const current = rule && saved <= now ? (nextReminder(rule, dayOf(saved), timeOf(saved), now) ?? saved) : saved;
+  const describeRow = (from: ReminderRow, at: LocalTime) => describeReminder({ note: from.note, isPrivate: from.is_private, repeat: ruleOf(from) }, at, today);
+  const onlyOwner = () => new ChangeError("Only the one who added this shared reminder can do that.", "Ovo može samo onaj ko je podsetnik dodao.");
+
+  if (change.tool === "delete_reminder") {
+    if (!isOwner) throw onlyOwner();
+    // Ceo red ostaje zapisan, pa „Poništi“ može da ga vrati.
+    const outcome = { kind: "reminder_delete" as const, title: row.title, details: describeRow(row, current), before: row, after: {} };
+    if (isDry) return { ...outcome, reminderId: id };
+    const { rowCount } = await client.query("DELETE FROM reminders r WHERE r.id = $1 AND to_jsonb(r) @> $2::jsonb", [id, JSON.stringify(expected)]);
+    if (rowCount !== 1) throw changed();
+    return outcome;
+  }
+
+  const { set, skipsNext } = change;
+  const next: State = {};
+  if (set.title !== undefined && set.title !== row.title) next.title = set.title;
+  if (set.note !== undefined && set.note !== row.note) next.note = set.note;
+  if (set.isPrivate !== undefined && set.isPrivate !== row.is_private) {
+    if (!isOwner) throw onlyOwner();
+    next.is_private = set.isPrivate;
+  }
+  let at = current;
+  if (skipsNext) {
+    const later = rule && nextReminder(rule, addDays(dayOf(current), 1), timeOf(current), now);
+    if (!later) throw new ChangeError(rule ? "This is its last time, so there is nothing after it. Delete the reminder instead." : "This reminder does not repeat. Delete it instead.", "Nema sledećeg puta.");
+    at = later;
+  } else if (set.day || set.time || set.repeat) {
+    const day = set.day ?? dayOf(current);
+    // Nov datum bez novog pravila menja i dan ponavljanja, kao na ekranu.
+    const repeat = set.repeat ? toRule(set.repeat, day) : rule && set.day ? toRule({ ...toRepeatChoice(rule), monthDay: null }, day) : rule;
+    const plan = planReminder({ day, time: set.time ?? timeOf(current), repeat }, now);
+    if ("error" in plan) throw new ChangeError("This time is in the past, or the repetition ends before it. Ask the user when to remind them.", plan.error);
+    at = plan.at;
+    if (repeat && JSON.stringify(repeat) !== JSON.stringify(rule)) Object.assign(next, toColumns(repeat));
+  }
+  if (at !== current) Object.assign(next, { remind_at: at, sent_at: null });
+  const keys = Object.keys(next);
+  if (keys.length === 0) throw same();
+  const details = [next.title !== undefined && `ranije „${row.title}“`, describeRow({ ...row, ...next } as ReminderRow, at)].filter(Boolean).join(", ");
+  const result = { kind: "reminder_edit" as const, title: String(next.title ?? row.title), details, reminderId: id, before: pick(row, keys) };
+  if (isDry) return { ...result, after: next };
+  const written = await setReminder(client, user, id, expected, next);
+  if (!written) throw changed();
+  return { ...result, after: pick(written, keys) };
+}
+
 function apply(client: PoolClient, user: User, change: Change, options: Options): Promise<Outcome> {
   switch (change.tool) {
     case "add_task": return addTask(client, user, change, options);
@@ -420,6 +531,9 @@ function apply(client: PoolClient, user: User, change: Change, options: Options)
     case "add_habit": return addHabit(client, user, change, options);
     case "edit_habit":
     case "manage_habit": return changeHabit(client, user, change, options);
+    case "add_reminder": return addReminder(client, user, change, options);
+    case "edit_reminder":
+    case "delete_reminder": return changeReminder(client, user, change, options);
   }
 }
 
@@ -435,6 +549,7 @@ export type Made = { text: string; ref: PlannerRef | null; state: "done" | "pend
 
 /** Radi izmenu, ili je samo pripremi kad mora da se potvrdi. Baca `ChangeError` kad ne može. */
 export async function makeChange(user: User, change: Change, { questionId, today, mustConfirm }: { questionId: string; today: Day; mustConfirm: boolean }): Promise<Made> {
+  const now = await getNow();
   const outcome = await transaction(async (client) => {
     // Pitanje je u međuvremenu moglo da bude obrisano zajedno sa chatom.
     const { rowCount } = await client.query("SELECT 1 FROM chat_messages WHERE id = $1 FOR KEY SHARE", [questionId]);
@@ -444,13 +559,14 @@ export async function makeChange(user: User, change: Change, { questionId, today
       [questionId, user.id, JSON.stringify(change)],
     );
     if (repeated) throw new ChangeError("This was already done for this message, so it was not repeated.", CHANGED);
-    const result = await apply(client, user, change, { today, isDry: mustConfirm });
+    const result = await apply(client, user, change, { today, now, isDry: mustConfirm });
     await client.query(
-      `INSERT INTO rajka_changes (user_id, question_id, kind, item_id, series_id, habit_id, title, details, request, before, after, state)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      `INSERT INTO rajka_changes (user_id, question_id, kind, item_id, series_id, habit_id, title, details, request, before, after, state, reminder_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         user.id, questionId, result.kind, result.itemId ?? null, result.seriesId ?? null, result.habitId ?? null, result.title, result.details,
         JSON.stringify(change), JSON.stringify(result.before), JSON.stringify(result.after), mustConfirm ? "pending" : "done",
+        result.reminderId ?? null,
       ],
     );
     return result;
@@ -460,7 +576,7 @@ export async function makeChange(user: User, change: Change, { questionId, today
   return {
     text: describe(outcome, mustConfirm ? "ask" : "done"),
     state: mustConfirm ? "pending" : "done",
-    ref: outcome.habitId ? { kind: "habit", id: outcome.habitId, name: outcome.title } : itemId ? { kind: "task", id: itemId, name: outcome.title } : null,
+    ref: outcome.habitId ? { kind: "habit", id: outcome.habitId, name: outcome.title } : outcome.reminderId ? { kind: "reminder", id: outcome.reminderId, name: outcome.title } : itemId ? { kind: "task", id: itemId, name: outcome.title } : null,
   };
 }
 
@@ -470,11 +586,11 @@ async function firstOf(seriesId: string): Promise<string | null> {
   return rows[0]?.id ?? null;
 }
 
-type Stored = { id: string; questionId: string; kind: ChangeKind; title: string; details: string; state: ChangeState; itemId: string | null; habitId: string | null };
-const STORED = `SELECT c.id, c.question_id AS "questionId", c.kind, c.title, c.details, c.state, coalesce(c.item_id, ${FIRST_OF_SERIES}) AS "itemId", c.habit_id AS "habitId" FROM rajka_changes c`;
-const toNote = ({ id, kind, title, details, state, itemId, habitId }: Stored): ChangeNote => ({
+type Stored = { id: string; questionId: string; kind: ChangeKind; title: string; details: string; state: ChangeState; itemId: string | null; habitId: string | null; reminderId: string | null };
+const STORED = `SELECT c.id, c.question_id AS "questionId", c.kind, c.title, c.details, c.state, coalesce(c.item_id, ${FIRST_OF_SERIES}) AS "itemId", c.habit_id AS "habitId", c.reminder_id AS "reminderId" FROM rajka_changes c`;
+const toNote = ({ id, kind, title, details, state, itemId, habitId, reminderId }: Stored): ChangeNote => ({
   id, kind, title, details, state,
-  ref: itemId ? { kind: "task", id: itemId, name: title } : habitId ? { kind: "habit", id: habitId, name: title } : null,
+  ref: itemId ? { kind: "task", id: itemId, name: title } : habitId ? { kind: "habit", id: habitId, name: title } : reminderId ? { kind: "reminder", id: reminderId, name: title } : null,
 });
 
 /** Šta je promenjeno zbog kog pitanja u ovom chatu, samo za nalog koji je pitao. */
@@ -490,12 +606,12 @@ export async function getLiveChanges(user: User, questionId: string): Promise<{ 
   return rows.map((row) => ({ text: `${describe(row, row.state === "done" ? "done" : "ask")}${row.state === "pending" ? " (waits for the user's tap under the answer)" : ""}`, ref: toNote(row).ref }));
 }
 
-type Row = { kind: ChangeKind; item_id: string | null; series_id: string | null; habit_id: string | null; request: Change; before: State; after: State };
+type Row = { kind: ChangeKind; item_id: string | null; series_id: string | null; habit_id: string | null; reminder_id: string | null; request: Change; before: State; after: State };
 
 /** Izmena koja čeka jedan od dva dodira. Dva istovremena dodira idu jedan za drugim. */
 async function takeChange(client: PoolClient, user: User, id: string, state: ChangeState): Promise<Row> {
   const { rows } = await client.query<Row>(
-    "SELECT kind, item_id, series_id, habit_id, request, before, after FROM rajka_changes WHERE id = $2 AND user_id = $1 AND state = $3 FOR UPDATE",
+    "SELECT kind, item_id, series_id, habit_id, reminder_id, request, before, after FROM rajka_changes WHERE id = $2 AND user_id = $1 AND state = $3 FOR UPDATE",
     [user.id, id, state],
   );
   if (rows.length === 0) throw new ChangeError("Not available.", "Ova izmena više nije dostupna. Osveži stranu.");
@@ -536,6 +652,21 @@ async function undoHabit(client: PoolClient, user: User, { kind, habit_id, befor
   } else if (!(await setHabit(client, user, habit_id, after, before))) throw changed();
 }
 
+async function undoReminder(client: PoolClient, user: User, changeId: string, { kind, reminder_id, before, after }: Row) {
+  if (kind === "reminder_delete") {
+    await client.query("INSERT INTO reminders OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_record(NULL::reminders, $1::jsonb)", [JSON.stringify(before)]);
+    await client.query("UPDATE rajka_changes SET reminder_id = $2 WHERE id = $1", [changeId, before.id]);
+  } else if (kind === "reminder_add") {
+    // Kad je u međuvremenu obrisan, nema šta da se vraća.
+    if (!reminder_id) return;
+    const { rowCount } = await client.query("DELETE FROM reminders r WHERE r.id = $2 AND r.owner_id = $1 AND to_jsonb(r) @> $3::jsonb", [user.id, reminder_id, JSON.stringify(after)]);
+    if (rowCount !== 1) throw changed();
+  } else {
+    if (!reminder_id) throw noReminder();
+    if (!(await setReminder(client, user, reminder_id, after, before))) throw changed();
+  }
+}
+
 /** Vraća ono što je pisalo pre izmene, ali samo ako to u međuvremenu niko nije menjao. */
 export async function undoChange(user: User, id: string): Promise<void> {
   await transaction(async (client) => {
@@ -543,6 +674,7 @@ export async function undoChange(user: User, id: string): Promise<void> {
     const { kind, request, item_id, before, after } = row;
     if (!canUndo(kind)) throw new ChangeError("Final.", "Trajno obrisano ne može da se vrati.");
     if (request.tool === "add_task") await undoAdded(client, user, row);
+    else if (request.tool === "add_reminder" || request.tool === "edit_reminder" || request.tool === "delete_reminder") await undoReminder(client, user, id, row);
     else if (request.tool === "check_habit" || request.tool === "add_habit" || request.tool === "edit_habit" || request.tool === "manage_habit") await undoHabit(client, user, row);
     else if (isRows(before) && isRows(after)) await restoreRows(client, user, before, after);
     else {
@@ -555,13 +687,14 @@ export async function undoChange(user: User, id: string): Promise<void> {
 }
 
 export const confirmChange = async (user: User, id: string, today: Day): Promise<void> => {
+  const now = await getNow();
   const outcome = await transaction(async (client) => {
     const { request, before } = await takeChange(client, user, id, "pending");
     // Dok je čekala potvrdu, obaveza je mogla da se promeni, pa se proverava da li još piše ono što je bilo.
-    const result = await apply(client, user, request, { today, expected: Object.keys(before).length > 0 ? before : undefined });
+    const result = await apply(client, user, request, { today, now, expected: Object.keys(before).length > 0 ? before : undefined });
     await client.query(
-      `UPDATE rajka_changes SET state = 'done', item_id = $2, series_id = $3, habit_id = $4, title = $5, details = $6, before = $7, after = $8 WHERE id = $1`,
-      [id, result.itemId ?? null, result.seriesId ?? null, result.habitId ?? null, result.title, result.details, JSON.stringify(result.before), JSON.stringify(result.after)],
+      `UPDATE rajka_changes SET state = 'done', item_id = $2, series_id = $3, habit_id = $4, title = $5, details = $6, before = $7, after = $8, reminder_id = $9 WHERE id = $1`,
+      [id, result.itemId ?? null, result.seriesId ?? null, result.habitId ?? null, result.title, result.details, JSON.stringify(result.before), JSON.stringify(result.after), result.reminderId ?? null],
     );
     return result;
   });

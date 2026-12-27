@@ -92,7 +92,7 @@ const AGENT: Row[] = [
 const PREFERENCES: Row[] = [
   ["Gde su", "Tri tačke u listi chatova, pa „Podešavanja“. Ti i drugi nalog imate svako svoja."],
   ["Vidi obaveze i navike", "Kad uključiš, pitaj na primer „Šta mi kasni?“ ili „Koju naviku zapostavljam?“. Ispod odgovora piše šta je pogledala. U zajedničkom chatu vidi samo zajedničke obaveze, bez navika. U inkognito chatu radi isto kao u privatnom."],
-  ["Sme da menja obaveze i navike", "Kad uključiš, Rajka radi sa obavezama i navikama sve što možeš i ti, kad joj to kažeš. Radi u privatnom i inkognito chatu."],
+  ["Sme da menja obaveze i navike", "Kad uključiš, Rajka radi sa obavezama, navikama i podsetnicima sve što možeš i ti, kad joj to kažeš. Radi u privatnom i inkognito chatu."],
   ["Šta zna o meni", "Nekoliko rečenica koje Rajka ima u svakom chatu, da ih ne ponavljaš. Idu uz svako pitanje, pa ne upisuj ništa poverljivo."],
   ["Rajka pamti", "Kad u privatnom chatu pomeneš nešto trajno, npr. čime se baviš, sama to zapamti i napiše ispod odgovora, sa dugmetom „Poništi“. Ceo spisak je u podešavanjima. Kaži „zapamti da…“ ili „zaboravi da…“ kad želiš da budeš siguran."],
   ["Šta ne pamti", "Lozinke i brojeve kartica nikad, a zdravlje i novac samo kad kažeš „zapamti“. U inkognito i zajedničkom chatu ne pamti ništa."],
@@ -107,6 +107,7 @@ const CHANGES: Row[] = [
   ["Završi", "„Ponuda za Marka je gotova“, ili „Vrati ponudu u plan“ ako je to bila greška. Radi i za prethodnih 7 dana: „Ponuda je završena juče“."],
   ["Otkaži", "„Otkaži zubara“ ga sklanja iz plana, a ostaje među zatvorenima i može da se vrati."],
   ["Navike", "„Štikliraj čitanje“, „Štikliraj trening za juče“, „Dodaj naviku šetnja tri puta nedeljno“, „Trening neka bude pon, sre i pet“ ili „Arhiviraj čitanje“."],
+  ["Podsetnici", "„Podseti me sutra u 9 da zovem banku“, „Podseti me svakog petka u 18h na račun“, „Za zubara me podseti veče ranije u 20h“ ili „Preskoči podsetnik za ovaj petak“. Vreme mora da se zna, pa pita ako ga nema."],
   ["Stalne obaveze", "Izmena važi samo za taj termin, osim ako kažeš „i sve naredne“. Radi i „Neka se ovo ponavlja svakog ponedeljka“ i „Prekini ponavljanje treninga“."],
   ["Pomeri i izmeni", "„Pomeri zubara na petak u 10h“, „Stavi ponudu u oblast Posao“, „Neka bude privatna“ ili „Dopiši u belešku: poneti ugovor“."],
   ["Poništi", "Ispod odgovora piše šta je promenjeno. Dodirni „Poništi“ i sve je kao pre, osim ako je u međuvremenu menjano. Trajno obrisano ne može da se vrati."],
@@ -120,7 +121,7 @@ const CONTROL: Row[] = [
   ["Otvori mi…", "Na primer „Otvori mi promenu lozinke“ ili „Otvori mi kalendar za januar“. Otvara se samo, čim Rajka završi odgovor. Ako tražiš više stvari, otvori se prva, a ostale dodirneš."],
   ["Nova obaveza", "„Otvori mi novu obavezu: zubar sutra u 15h“ otvara već popunjen prozor preko chata. Čuva se tek kad dodirneš „Sačuvaj“."],
   ["Gde i kako", "Na „Gde menjam kraj dana?“ dobijaš objašnjenje i link. Kad ga dodirneš, opcija se otvori ili kratko označi zlatnim okvirom."],
-  ["Preko chata", "Nova obaveza, nova navika, plan nedelje, lista i podešavanja chata, model, razmišljanje i internet otvaraju se bez odlaska iz razgovora."],
+  ["Preko chata", "Nova obaveza, nova navika, nov podsetnik, plan nedelje, lista i podešavanja chata, model, razmišljanje i internet otvaraju se bez odlaska iz razgovora."],
   ["Kad se ne otvori samo", "Ako si zaustavio odgovor, već nešto otvorio ili počeo novu poruku, ostaje link koji možeš da dodirneš."],
   ["Šta ne može", "Podešavanja ne menja, samo ti ih otvori. Za izmenu obaveza nije potrebna ova ikonica, nego „Sme da menja obaveze i navike“ u podešavanjima."],
 ];
@@ -219,7 +220,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           <Rows rows={AGENT} />
           <p className={help.note}>Radi samo uz Nemotron i Qwen. Na obično pitanje odgovara odmah, bez plana.</p>
         </SettingsSection>
-        <SettingsSection Icon={CalendarPlus} id="pomoc-izmene" title="Izmena obaveza i navika" value="Dodaje, menja, otkazuje i briše">
+        <SettingsSection Icon={CalendarPlus} id="pomoc-izmene" title="Izmena obaveza, navika i podsetnika" value="Dodaje, menja, otkazuje i briše">
           <Rows rows={CHANGES} />
           <p className={help.note}>Prvo uključi „Sme da menja obaveze i navike“ u podešavanjima Rajke.</p>
         </SettingsSection>

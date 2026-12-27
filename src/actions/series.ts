@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { addDays, logicalDay } from "@/lib/day";
 import { db } from "@/lib/db";
+import { remindAt } from "@/lib/reminder";
 import type { RepeatRule } from "@/lib/repeat";
 import { changeFollowing, endSeries, startRepeating } from "@/lib/series";
 import { requireSession } from "@/lib/session";
@@ -31,11 +32,14 @@ export async function createSeries(input: ItemInput, repeat: RepeatRule): Promis
   if (endsOn && endsOn < startsOn) return { error: "Ponavljanje ne može da se završi pre nego što počne." };
   await db().query(
     `INSERT INTO series (owner_id, kind, title, note, is_private, area_id, "time", end_time,
-                         freq, weekdays, month_day, starts_on, ends_on, generated_until)
+                         freq, weekdays, month_day, starts_on, ends_on, generated_until, remind_days, remind_time)
      VALUES ($1, $2, $3, $4, $5,
              (SELECT a.id FROM areas a WHERE a.id = $6 AND (a.owner_id IS NULL OR a.owner_id = $1)),
-             $7, $8, $9, $10, $11, $12::date, $13, $12::date - 1)`,
-    [user.id, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, startsOn, endsOn],
+             $7, $8, $9, $10, $11, $12::date, $13, $12::date - 1, $14::timestamp::date - $15::date, $14::timestamp::time)`,
+    [
+      user.id, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, startsOn, endsOn,
+      remindAt(item.value.reminder, item.value), dueDate,
+    ],
   );
   return done();
 }

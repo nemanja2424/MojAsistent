@@ -20,7 +20,7 @@ type AppData = {
   others: string[];
 };
 /** Otvoreno dodavanje. `day` je unapred izabran dan, npr. iz kalendara, a `text` unapred upisan, npr. iz Rajkinog odgovora. */
-type Adding = { what: "one" | "week" | "habit"; day: Day | null; text: string };
+type Adding = { what: "one" | "week" | "habit" | "reminder"; day: Day | null; text: string };
 type AppControls = {
   showToast: (toast: Toast) => void;
   adding: Adding | null;

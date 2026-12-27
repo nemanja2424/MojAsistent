@@ -5,10 +5,11 @@ import { createContext, useCallback, useContext, useMemo, useState, useTransitio
 import { openRef } from "@/actions/planner";
 import { formatShortDay } from "@/lib/day";
 import { groupRefs, splitByRefs, type RefGroup, type ShownRef } from "@/lib/planner-refs";
-import type { ChatMessage, Habit, Item } from "@/lib/types";
+import type { ChatMessage, Habit, Item, Reminder } from "@/lib/types";
 import { useApp } from "../AppProvider";
 import { HabitSheet } from "../HabitSheet";
 import { ItemSheet } from "../ItemSheet";
+import { ReminderSheet } from "../ReminderSheet";
 import { Sheet } from "../Sheet";
 import ui from "../ui.module.css";
 import styles from "./refs.module.css";
@@ -26,7 +27,7 @@ export function PlannerRefs({ messages, children }: { messages: ChatMessage[]; c
   const { showToast } = useApp();
   const [isOpening, start] = useTransition();
   const [list, setList] = useState<{ title: string; refs: ShownRef[] } | null>(null);
-  const [opened, setOpened] = useState<{ item: Item } | { habit: Habit } | null>(null);
+  const [opened, setOpened] = useState<{ item: Item } | { habit: Habit } | { reminder: Reminder } | null>(null);
   // Skorašnji odgovori prvi, jer imaju novije stanje.
   const groups = useMemo(() => groupRefs(messages.toReversed().flatMap(({ refs }) => refs)), [messages]);
 
@@ -63,7 +64,9 @@ export function PlannerRefs({ messages, children }: { messages: ChatMessage[]; c
           </ul>
         </Sheet>
       )}
-      {opened && ("item" in opened ? <ItemSheet item={opened.item} onClose={close} /> : <HabitSheet habit={opened.habit} onClose={close} />)}
+      {opened && "item" in opened && <ItemSheet item={opened.item} onClose={close} />}
+      {opened && "habit" in opened && <HabitSheet habit={opened.habit} onClose={close} />}
+      {opened && "reminder" in opened && <ReminderSheet reminder={opened.reminder} onClose={close} />}
     </RefsContext>
   );
 }
@@ -73,6 +76,8 @@ function RefRow({ shown: { kind, title, day, status }, onOpen }: { shown: ShownR
   const details =
     kind === "habit"
       ? "Navika"
+      : kind === "reminder"
+      ? ["Podsetnik", day && formatShortDay(day, today)].filter(Boolean).join(" · ")
       : [day ? formatShortDay(day, today) : "Bez datuma", status === "done" ? "završeno" : status === "dropped" ? "otkazano" : day && day < today ? "kasni" : ""].filter(Boolean).join(" · ");
   return (
     <button type="button" className={styles.row} aria-haspopup="dialog" onClick={onOpen}>

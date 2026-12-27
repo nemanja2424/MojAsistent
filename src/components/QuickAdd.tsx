@@ -16,6 +16,7 @@ import {
 import { Segmented } from "./fields";
 import { HabitSheet } from "./HabitSheet";
 import { ItemFields, type ItemDetails } from "./ItemFields";
+import { ReminderSheet } from "./ReminderSheet";
 import { RepeatField } from "./RepeatField";
 import { Sheet } from "./Sheet";
 import styles from "./ui.module.css";
@@ -32,13 +33,19 @@ type Props = {
   suggestions: Suggestion[];
 };
 
-/** Dugme stoji samo tamo gde se planira: Danas, Plan i tekuća nedelja, a na strani Navike dodaje naviku. */
+/** Šta dodaje dugme na ovim stranama. Na ostalima dodaje obavezu. */
+const ADDS: Record<string, { what: "habit" | "reminder"; label: string }> = {
+  "/navike": { what: "habit", label: "Dodaj naviku" },
+  "/podsetnici": { what: "reminder", label: "Dodaj podsetnik" },
+};
+
+/** Dugme stoji samo tamo gde se planira: Danas, Plan i tekuća nedelja, a na stranama Navike i Podsetnici dodaje baš to. */
 function useHasButton(): boolean {
   const { today } = useApp();
   const pathname = usePathname();
   const week = useSearchParams().get("od");
   if (pathname === "/nedelja") return !isDay(week) || startOfWeek(week) >= startOfWeek(today);
-  return pathname === "/danas" || pathname === "/plan" || pathname === "/navike";
+  return pathname === "/danas" || pathname === "/plan" || pathname in ADDS;
 }
 
 /** Prozor se otvara i sa drugih mesta, npr. iz meseca za izabrani dan ili iz Rajkinog odgovora, pa radi i na stranama bez dugmeta. */
@@ -46,24 +53,25 @@ export function QuickAdd(props: Props) {
   const { adding, startAdding, stopAdding, showToast } = useApp();
   /** Nedovršen unos čeka dok se ne sačuva ili ne odbaci. Pamti i dan za koji je započet. */
   const [draft, setDraft] = useState<{ day: Day | null } | null>(null);
-  const isHabits = usePathname() === "/navike";
+  const adds = ADDS[usePathname()];
   const hasButton = useHasButton();
-  const isItem = adding !== null && adding.what !== "habit";
+  const isItem = adding?.what === "one" || adding?.what === "week";
   return (
     <>
       {hasButton && (
         <button
           type="button"
           className={styles.addButton}
-          title={isHabits ? "Dodaj naviku" : "Dodaj obavezu ili odluku"}
+          title={adds?.label ?? "Dodaj obavezu ili odluku"}
           aria-haspopup="dialog"
-          onClick={() => startAdding({ what: isHabits ? "habit" : "one" })}
+          onClick={() => startAdding({ what: adds?.what ?? "one" })}
         >
           <Plus size={28} aria-hidden="true" />
-          <span>{isHabits ? "Dodaj naviku" : "Dodaj"}</span>
+          <span>{adds?.label ?? "Dodaj"}</span>
         </button>
       )}
       {adding?.what === "habit" && <HabitSheet suggestedName={adding.text.slice(0, MAX_NAME)} onClose={stopAdding} />}
+      {adding?.what === "reminder" && <ReminderSheet text={adding.text.slice(0, MAX_TITLE)} onClose={stopAdding} />}
       {(draft || isItem) && (
         <QuickAddSheet
           {...props}

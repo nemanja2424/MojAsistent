@@ -43,7 +43,7 @@ export function readEntry(
     times: chosen.dueTime !== null,
   });
   // Privatnost i oblast su iz podešavanja naloga, dok tekst ili dodir ne kažu drugačije.
-  const details = { isPrivate: newItems.isPrivate, ...parsed, areaId: parsed.areaId ?? newItems.areaId, ...chosen };
+  const details = { isPrivate: newItems.isPrivate, reminder: null, ...parsed, areaId: parsed.areaId ?? newItems.areaId, ...chosen };
   return { title, details: normalizeDetails<ItemDetails>(details), repeat: chosenRepeat !== undefined ? chosenRepeat : repeat };
 }
 

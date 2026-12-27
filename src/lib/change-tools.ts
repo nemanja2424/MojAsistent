@@ -4,15 +4,17 @@ import { describeSchedule, historyStart } from "./habit-schedule.ts";
 import type { PlannerRef } from "./planner-refs.ts";
 import { isNamed, toFunction } from "./planner-tools.ts";
 import { plainText } from "./quick-entry.ts";
+import { dayOf, formatReminderDate, planReminder, remindAt, shiftReminder, type LocalTime, type ReminderChoice } from "./reminder.ts";
 import { describeRule, firstOccurrence, toRule, type RepeatChoice, type RepeatRule } from "./repeat.ts";
-import type { Area, HabitInput, ItemInput, ItemKind, ItemStatus } from "./types";
+import type { Area, HabitInput, ItemInput, ItemKind, ItemStatus, ReminderInput } from "./types";
 import { checkHabit, checkItem, isDay, isTime, MAX_NOTE, MAX_TITLE } from "./validation.ts";
 
-// Alati kojima Rajka menja obaveze i navike: obrazac za model, provera popunjenog i opis onoga što se menja.
+// Alati kojima Rajka menja obaveze, navike i podsetnike: obrazac za model, provera popunjenog i opis onoga što se menja.
 // Ovde se ništa ne upisuje, to radi `changes.ts`.
 
 export const CHANGE_TOOLS = [
   "add_task", "edit_task", "set_task_status", "change_tasks", "stop_repeat", "delete_task", "check_habit", "add_habit", "edit_habit", "manage_habit",
+  "add_reminder", "edit_reminder", "delete_reminder",
 ] as const;
 export type ChangeTool = (typeof CHANGE_TOOLS)[number];
 export const isChangeTool = (tool: unknown): tool is ChangeTool => CHANGE_TOOLS.some((name) => name === tool);
@@ -37,23 +39,26 @@ const SCHEDULES = ["", "daily", "days", "times_a_week"] as const;
 const fields = (areas: string[]) => ({
   task: z.string().describe('The label of the task from the lookup results, for example "T3". Never guess it.'),
   habit: z.string().describe('The label of the habit from the lookup results, for example "H1". Never guess it.'),
+  reminder_label: z.string().describe('The label of the separate reminder from the lookup results, for example "R2". Never guess it.'),
   tasks: z.array(z.string()).describe('change_tasks: the labels of all the tasks to change, for example ["T1", "T4"]. Otherwise an empty list.'),
   all_dates: z.boolean().describe("change_tasks: true to include also the other dates of repeating tasks that the lookup counted (\"more of the same task\"). Otherwise false."),
   action: z.enum(["", ...BULK_ACTIONS]).describe('change_tasks: what to do with all of them. "move" needs `day`, "area" needs `area`, "drop" gives up on them, "delete" erases them forever. Otherwise empty.'),
   title: z.string().describe("Adding: a short name in the user's words, without the day, time and area, starting with a capital letter, in Serbian Latin script. Editing: the new name, or empty to keep it."),
   kind: z.enum(["", "task", "decision"]).describe('"decision" only when the user calls it a decision (odluka), "task" to turn a decision into a task. Otherwise empty.'),
-  day: z.string().describe(`YYYY-MM-DD. add_task: the day, or empty if the user named none; for a repeating task the first day. edit_task and change_tasks "move": the new day, empty to keep it, "${REMOVE}" to remove the date. set_task_status, check_habit and change_tasks "finish": the day it was done, or empty for today.`),
-  time: z.string().describe(`HH:MM, 24 hours. Empty if the user named none. edit_task: empty to keep it, "${REMOVE}" to remove it.`),
+  day: z.string().describe(`YYYY-MM-DD. add_task: the day, or empty if the user named none; for a repeating task the first day. edit_task and change_tasks "move": the new day, empty to keep it, "${REMOVE}" to remove the date. set_task_status, check_habit and change_tasks "finish": the day it was done, or empty for today. add_reminder: the date, for a repeating one the first possible date, or empty if the user named none. edit_reminder: the new date, empty to keep it.`),
+  time: z.string().describe(`HH:MM, 24 hours. Empty if the user named none. edit_task: empty to keep it, "${REMOVE}" to remove it. add_reminder always needs it. edit_reminder: empty to keep it.`),
+  reminder: z.string().describe(`Reminder that goes with the task: "HH:MM" on the day of the task, or "YYYY-MM-DD HH:MM" for another day, for example the evening before. Only when the user asks to be reminded; if they name no time, use the time of the task. Otherwise empty. edit_task: empty to keep it (it moves together with the task), "${REMOVE}" to turn it off.`),
   end_time: z.string().describe(`HH:MM, only if the user said when it ends. edit_task: empty to keep the length, "${REMOVE}" to remove it.`),
   area: z.enum(["", REMOVE, ...areas]).describe(`Only when the user names the area: its exact name. Otherwise empty. When editing, "${REMOVE}" removes it.`),
-  note: z.string().describe(`Details that the user wants written in the note, otherwise empty. edit_task: "${REMOVE}" empties the note.`),
+  note: z.string().describe(`Details that the user wants written in the note, otherwise empty. edit_task: "${REMOVE}" empties the note. Reminders: the text of the notification, only if there is more to say than the title; edit_reminder replaces it.`),
   note_mode: z.enum(["add", "replace"]).describe('edit_task: "add" writes below the present note. "replace" only when the user wants it rewritten: then `note` is the whole new note.'),
-  visibility: z.enum(["default", "private", "shared"]).describe('Other than "default" only when the user says who may see the task.'),
+  visibility: z.enum(["default", "private", "shared"]).describe('Other than "default" only when the user says who may see the task or get the reminder.'),
   scope: z.enum(["one", "following"]).describe('edit_task, only for a repeating task: "one" changes that date, "following" that one and all later dates. "following" only when the user says so ("i sve naredne", "ubuduće", "svaki").'),
-  repeat: z.enum(REPEATS).describe('add_task, or edit_task to make an open task repeat. "weekly" is on the weekday of `day`, "monthly" on its day of the month, "days" on the chosen `weekdays`.'),
+  repeat: z.enum(REPEATS).describe('add_task, add_reminder, edit_task to make an open task repeat, or edit_reminder to change how it repeats. "weekly" is on the weekday of `day`, "monthly" on its day of the month, "days" on the chosen `weekdays`.'),
   weekdays: z.array(z.enum(DAYS)).describe('Only with repeat "days" or schedule "days", otherwise an empty list.'),
   until: z.string().describe("The last day of a repeating task, YYYY-MM-DD, or empty. stop_repeat: the last date that stays, or empty to remove that date and all later ones."),
   status: z.enum(["done", "open", "dropped"]).describe('"done" finishes the task or checks off the habit, "open" returns it, "dropped" gives up on a task ("otkaži", "odustajem"); it stays among the closed ones.'),
+  skip_next: z.boolean().describe("edit_reminder: true to leave out only the next time of a repeating reminder. Otherwise false."),
   schedule: z.enum(SCHEDULES).describe('Habits: "daily", "days" on the chosen `weekdays`, "times_a_week" with `times`. Empty to keep it, and when adding a habit without a schedule, which means daily.'),
   times: z.enum(["", "1", "2", "3", "4", "5", "6", "7"]).describe('How many times a week, only with schedule "times_a_week".'),
   habit_action: z.enum(["", "archive", "restore", "delete"]).describe('manage_habit: "archive" stops tracking and keeps the history, "restore" returns an archived one, "delete" erases it forever with its history.'),
@@ -63,11 +68,11 @@ type Field = keyof ReturnType<typeof fields>;
 const TOOLS: Record<ChangeTool, { about: string; fields: Field[] }> = {
   add_task: {
     about: "Adds one task or decision, also a repeating one. For several tasks call it once for each.",
-    fields: ["title", "kind", "day", "time", "end_time", "area", "note", "visibility", "repeat", "weekdays", "until"],
+    fields: ["title", "kind", "day", "time", "end_time", "reminder", "area", "note", "visibility", "repeat", "weekdays", "until"],
   },
   edit_task: {
-    about: "Changes one task: day, time, name, area, note, privacy, or makes it repeat. Fill in only what changes. Of a repeating task it changes that one date, or with scope \"following\" that one and all later dates, but then without `day`: to move a repetition to other weekdays use stop_repeat and then add_task.",
-    fields: ["task", "scope", "title", "kind", "day", "time", "end_time", "area", "note", "note_mode", "visibility", "repeat", "weekdays", "until"],
+    about: "Changes one task: day, time, name, area, note, privacy, its reminder, or makes it repeat. Fill in only what changes. Of a repeating task it changes that one date, or with scope \"following\" that one and all later dates, but then without `day`: to move a repetition to other weekdays use stop_repeat and then add_task.",
+    fields: ["task", "scope", "title", "kind", "day", "time", "end_time", "reminder", "area", "note", "note_mode", "visibility", "repeat", "weekdays", "until"],
   },
   set_task_status: {
     about: `Finishes one task, also for one of the last ${PAST_DAYS} days, gives up on it, or returns a closed one to the plan.`,
@@ -92,6 +97,15 @@ const TOOLS: Record<ChangeTool, { about: string; fields: Field[] }> = {
   add_habit: { about: "Adds one habit.", fields: ["title", "area", "schedule", "weekdays", "times"] },
   edit_habit: { about: "Changes the name, area or schedule of a habit. Fill in only what changes.", fields: ["habit", "title", "area", "schedule", "weekdays", "times"] },
   manage_habit: { about: "Archives, restores or deletes a habit. When the user only wants to stop a habit, archive it. Deleting is confirmed by the user with a tap.", fields: ["habit", "habit_action"] },
+  add_reminder: {
+    about: "Adds one separate reminder, not tied to any task, once or repeating. It needs a time. For a task that should also remind, use add_task with `reminder` instead.",
+    fields: ["title", "note", "day", "time", "visibility", "repeat", "weekdays", "until"],
+  },
+  edit_reminder: {
+    about: "Changes one separate reminder, or skips its next time. Fill in only what changes. A reminder that belongs to a task is changed with edit_task. To make a repeating one happen only once, delete it and add a new one.",
+    fields: ["reminder_label", "title", "note", "day", "time", "visibility", "repeat", "weekdays", "until", "skip_next"],
+  },
+  delete_reminder: { about: "Deletes one separate reminder.", fields: ["reminder_label"] },
 };
 
 export const changeFunctions = (areas: string[]) => {
@@ -131,7 +145,10 @@ export function asksForChange(message: string, previousAnswer: string): boolean 
 export type TaskEdit = {
   title?: string; kind?: ItemKind; day?: Day | null; time?: Time | null; endTime?: Time | null; areaId?: string | null; areaName?: string;
   note?: string; replacesNote?: boolean; isPrivate?: boolean;
+  /** Bez dana je na dan obaveze. */
+  reminder?: ReminderChoice | null;
 };
+export type ReminderEdit = { title?: string; note?: string; isPrivate?: boolean; day?: Day; time?: Time; repeat?: RepeatChoice };
 export type HabitEdit = Partial<Pick<HabitInput, "name" | "areaId" | "schedule" | "weekdays" | "weeklyTarget">>;
 
 /** Proveren zahtev. Čuva se u bazi, pa ne sme da ima ništa što JSON ne pamti. */
@@ -146,7 +163,10 @@ export type Change =
   | { tool: "check_habit"; id: string; isDone: boolean; day: Day }
   | { tool: "add_habit"; habit: HabitInput; areaName: string }
   | { tool: "edit_habit"; id: string; set: HabitEdit; areaName: string }
-  | { tool: "manage_habit"; id: string; action: "archive" | "restore" | "delete" };
+  | { tool: "manage_habit"; id: string; action: "archive" | "restore" | "delete" }
+  | { tool: "add_reminder"; reminder: Pick<ReminderInput, "title" | "note" | "isPrivate" | "repeat">; at: LocalTime }
+  | { tool: "edit_reminder"; id: string; set: ReminderEdit; skipsNext: boolean }
+  | { tool: "delete_reminder"; id: string };
 
 /** Trajno brisanje i više obaveza odjednom uvek čekaju dodir. Sve ostalo se radi odmah, uz „Poništi“. */
 export const needsConfirm = (change: Change): boolean =>
@@ -162,6 +182,8 @@ export type Labeled = PlannerRef & { ids: string[] };
 
 export type ChangeContext = {
   today: Day;
+  /** Pravi datum i vreme, za podsetnike. */
+  now: LocalTime;
   dayEndsAt: string;
   areas: Area[];
   defaultAreaId: string | null;
@@ -190,7 +212,7 @@ export function readChange(tool: ChangeTool, input: unknown, context: ChangeCont
     // Model prazno polje ume da popuni i ovako.
     return value === "none" && name !== "repeat" ? "" : value;
   };
-  const { today, dayEndsAt, labels } = context;
+  const { today, now, dayEndsAt, labels } = context;
   const wrongDay = (name: string) => ({ error: `"${name}" must be a real date in the form YYYY-MM-DD, or empty.` });
   const wrongTime = { error: '"time" and "end_time" must be in the form HH:MM, or empty.' };
 
@@ -202,6 +224,18 @@ export function readChange(tool: ChangeTool, input: unknown, context: ChangeCont
   const unknownLabel = (kind: string, label: string) => ({
     error: `There is no ${kind} "${label}" in the results you have. Look it up first, then use the label written in front of its name.`,
   });
+
+  /** Podsetnik uz obavezu. */
+  const readReminder = (): ReminderChoice | null | undefined => {
+    const match = /^(?:(\d{4}-\d{2}-\d{2})[ T]+)?(\d{1,2}:\d{2})$/.exec(read("reminder"));
+    const time = match && readTime(match[2]);
+    if (!match || !time || (match[1] && !isDay(match[1]))) return undefined;
+    return { day: match[1] ?? null, time };
+  };
+  const wrongReminder = { error: '"reminder" must be in the form HH:MM or YYYY-MM-DD HH:MM, or empty.' };
+  const inPast = (at: string) => ({ error: `${at.replace("T", " ")} is in the past, and it is now ${now.replace("T", " ")}. Use a later time, or ask the user.` });
+  /** Prvi put kad je na satu toliko. */
+  const nearestDay = (time: Time) => (`${dayOf(now)}T${time}` > now ? dayOf(now) : addDays(dayOf(now), 1));
 
   // Oblast koju korisnik nije pomenuo model ume da doda sam.
   const wantedArea = read("area");
@@ -240,12 +274,17 @@ export function readChange(tool: ChangeTool, input: unknown, context: ChangeCont
     }
     const chosenArea = isWanted ? area : wantedArea === REMOVE ? undefined : context.areas.find(({ id }) => id === context.defaultAreaId);
     const visibility = read("visibility");
+    const wanted = read("reminder") && read("reminder") !== REMOVE ? readReminder() : null;
+    if (wanted === undefined) return wrongReminder;
+    const reminder = wanted && !wanted.day && !day ? { ...wanted, day: nearestDay(wanted.time!) } : wanted;
     const item = checkItem({
       kind: read("kind") === "decision" ? "decision" : "task", title, note, areaId: chosenArea?.id ?? null,
       dueDate: day && calendarDate(day, time, dayEndsAt), dueTime: time, endTime: time ? endTime : null,
-      isPrivate: visibility === "private" || (visibility !== "shared" && context.newItemsPrivate),
+      isPrivate: visibility === "private" || (visibility !== "shared" && context.newItemsPrivate), reminder,
     });
     if (item.error !== undefined) return { error: item.error };
+    const at = remindAt(item.value.reminder, item.value);
+    if (at && at <= now && !repeat) return inPast(at);
     return { change: { tool, item: item.value, repeat, areaName: chosenArea?.name ?? "" }, ignoredArea };
   }
 
@@ -284,6 +323,38 @@ export function readChange(tool: ChangeTool, input: unknown, context: ChangeCont
     if (!id) return unknownLabel("habit", read("habit"));
     const action = (["archive", "restore", "delete"] as const).find((name) => name === read("habit_action"));
     return action ? { change: { tool, id, action }, ignoredArea: "" } : { error: '"habit_action" must be archive, restore or delete.' };
+  }
+
+  if (tool === "add_reminder" || tool === "edit_reminder" || tool === "delete_reminder") {
+    const label = read("reminder_label");
+    const id = tool === "add_reminder" ? "" : find("reminder", label);
+    if (id === null) return unknownLabel("separate reminder", label);
+    if (tool === "delete_reminder") return { change: { tool, id }, ignoredArea: "" };
+    const [day, time, visibility] = [read("day"), readTime(read("time")), read("visibility")];
+    if (day && !isDay(day)) return wrongDay("day");
+    if (time === undefined) return wrongTime;
+    const kind = REPEATS.find((name) => name === (read("repeat") || "none"));
+    if (!kind) return { error: `"repeat" must be one of: ${REPEATS.join(", ")}.` };
+    if (kind === "days" && days.length === 0) return { error: 'With repeat "days" choose at least one of `weekdays`.' };
+    const repeat = kind === "none" ? null : { kind, days, monthDay: null, endsOn: until || null };
+    if (tool === "add_reminder") {
+      if (!title) return { error: '"title" is empty. Write what to remind of.' };
+      if (!time) return { error: '"time" is empty, and a reminder needs one. Ask the user at what time.' };
+      const start = day || (repeat ? dayOf(now) : nearestDay(time));
+      const rule = repeat && toRule(repeat, start);
+      const plan = planReminder({ day: start, time, repeat: rule }, now);
+      if ("error" in plan) return rule ? { error: '"until" is before the first reminder.' } : inPast(`${start}T${time}`);
+      const isPrivate = visibility === "private" || (visibility !== "shared" && context.newItemsPrivate);
+      return { change: { tool, reminder: { title, note: note === REMOVE ? "" : note, isPrivate, repeat: rule }, at: plan.at }, ignoredArea: "" };
+    }
+    const set: ReminderEdit = {
+      ...(title && { title }), ...(note && { note: note === REMOVE ? "" : note }), ...(day && { day }), ...(time && { time }), ...(repeat && { repeat }),
+      ...((visibility === "private" || visibility === "shared") && { isPrivate: visibility === "private" }),
+    };
+    const skipsNext = given.skip_next === true;
+    if (skipsNext && (day || time || repeat)) return { error: 'Use either "skip_next" or a new day, time or repeat, not both.' };
+    if (Object.keys(set).length === 0 && !skipsNext) return { error: "Nothing to change was filled in. Fill in what the user wants changed." };
+    return { change: { tool, id, set, skipsNext }, ignoredArea: "" };
   }
 
   if (tool === "change_tasks") {
@@ -348,6 +419,12 @@ export function readChange(tool: ChangeTool, input: unknown, context: ChangeCont
     if (time === undefined) return wrongTime;
     set[key] = time;
   }
+  if (read("reminder") === REMOVE) set.reminder = null;
+  else if (read("reminder")) {
+    const reminder = readReminder();
+    if (reminder === undefined) return wrongReminder;
+    set.reminder = reminder;
+  }
   if (wantedArea === REMOVE) set.areaId = null;
   else if (isWanted) Object.assign(set, { areaId: area.id, areaName: area.name });
   const repeats = REPEATS.find((name) => name === (read("repeat") || "none"));
@@ -373,6 +450,7 @@ export type TaskRow = {
   due_date: Day | null;
   due_time: string | null;
   end_time: string | null;
+  remind_at: string | null;
 };
 
 const minutes = (time: Time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -398,6 +476,13 @@ export function editTask(row: TaskRow, set: TaskEdit, today: Day, dayEndsAt: str
 
   const next: Partial<TaskRow> = {};
   if (date !== row.due_date || time !== oldTime || end !== oldEnd) Object.assign(next, { due_date: date, due_time: time, end_time: end });
+  // Bez posebnog zahteva podsetnik ostaje isto toliko pre obaveze.
+  const oldReminder = row.remind_at && row.remind_at.slice(0, 16);
+  const reminder =
+    set.reminder === undefined
+      ? oldReminder && shiftReminder(oldReminder, { dueDate: row.due_date, dueTime: oldTime }, { dueDate: date, dueTime: time })
+      : set.reminder && `${set.reminder.day ?? date ?? today}T${set.reminder.time}`;
+  if (reminder !== oldReminder) next.remind_at = reminder;
   if (set.title !== undefined && set.title !== row.title) next.title = set.title;
   if (set.kind !== undefined && set.kind !== row.kind) next.kind = set.kind;
   if (set.isPrivate !== undefined && set.isPrivate !== row.is_private) next.is_private = set.isPrivate;
@@ -414,7 +499,8 @@ export function editTask(row: TaskRow, set: TaskEdit, today: Day, dayEndsAt: str
 
 export type ChangeKind =
   | "add" | "move" | "edit" | "finish" | "reopen" | "drop" | "delete" | "follow" | "repeat" | "stop" | "check" | "uncheck"
-  | "habit_add" | "habit_edit" | "habit_archive" | "habit_restore" | "habit_delete";
+  | "habit_add" | "habit_edit" | "habit_archive" | "habit_restore" | "habit_delete"
+  | "reminder_add" | "reminder_edit" | "reminder_delete";
 /** Trajno obrisano ne može da se vrati. */
 export const canUndo = (kind: ChangeKind) => kind !== "delete" && kind !== "habit_delete";
 export type ChangeState = "done" | "pending" | "undone" | "cancelled";
@@ -440,6 +526,9 @@ export const CHANGE_LABELS: Record<ChangeKind, { done: string; ask: string }> = 
   habit_archive: { done: "Arhivirana navika", ask: "Da arhiviram naviku?" },
   habit_restore: { done: "Vraćena navika", ask: "Da vratim naviku?" },
   habit_delete: { done: "Trajno obrisana navika", ask: "Da trajno obrišem naviku i celu njenu istoriju?" },
+  reminder_add: { done: "Dodat podsetnik", ask: "Da dodam podsetnik?" },
+  reminder_edit: { done: "Izmenjen podsetnik", ask: "Da izmenim podsetnik?" },
+  reminder_delete: { done: "Obrisan podsetnik", ask: "Da obrišem podsetnik?" },
 };
 
 type When = { date: Day | null; time: string | null; end: string | null };
@@ -453,9 +542,11 @@ export function formatWhen({ date, time, end }: When, today: Day, dayEndsAt: str
 
 export function describeAdded({ item, repeat, areaName }: Extract<Change, { tool: "add_task" }>, today: Day, dayEndsAt: string): string {
   const when = formatWhen({ date: item.dueDate, time: item.dueTime, end: item.endTime }, today, dayEndsAt);
+  const reminder = remindAt(item.reminder, item);
   return [
     repeat ? `${describeRule(repeat, today).toLowerCase()}, od ${when}` : when,
     item.kind === "decision" && "odluka", areaName, item.note && "sa beleškom", !item.isPrivate && "zajednička",
+    reminder && `podsetnik ${formatReminderDate(reminder, today)}`,
   ].filter(Boolean).join(", ");
 }
 
@@ -471,8 +562,16 @@ export function describeEdited(row: TaskRow, next: Partial<TaskRow>, areaName: s
     next.is_private !== undefined && (next.is_private ? "sada je privatna" : "sada je zajednička"),
   ].filter(Boolean);
   const moved = isMoved && `${whenOf(row)} → ${whenOf({ ...row, ...next })}`;
-  return { kind: isMoved && others.length === 0 ? "move" : "edit", details: [moved, ...others].filter(Boolean).join(", ") };
+  const reminder = next.remind_at !== undefined && (next.remind_at ? `podsetnik ${formatReminderDate(next.remind_at, today)}` : "bez podsetnika");
+  return { kind: isMoved && others.length === 0 ? "move" : "edit", details: [moved, ...others, reminder].filter(Boolean).join(", ") };
 }
+
+/** „svakog petka, sledeći put pet, 1. jan u 18:00“ */
+export const describeReminder = ({ note, isPrivate, repeat }: Pick<ReminderInput, "note" | "isPrivate" | "repeat">, at: LocalTime, today: Day): string =>
+  [
+    repeat ? `${describeRule(repeat, today).toLowerCase()}, sledeći put ${formatReminderDate(at, today)}` : formatReminderDate(at, today),
+    note && "sa tekstom", !isPrivate && "zajednički",
+  ].filter(Boolean).join(", ");
 
 export const BULK_KINDS: Record<BulkAction, ChangeKind> = {
   finish: "finish", reopen: "reopen", drop: "drop", delete: "delete", move: "move", area: "edit", private: "edit", shared: "edit",

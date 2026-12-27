@@ -4,6 +4,7 @@ import type { AnswerInfo } from "./answer-info";
 import type { ChangeNote } from "./change-tools";
 import type { MemoryChange } from "./memory-rules";
 import type { ShownRef } from "./planner-refs";
+import type { LocalTime, ReminderChoice } from "./reminder";
 import type { Source } from "./sources";
 
 export type Area = {
@@ -30,9 +31,11 @@ export type ItemInput = {
   endTime: Time | null;
   /** Vidi je samo onaj ko ju je dodao. */
   isPrivate: boolean;
+  reminder: ReminderChoice | null;
 };
 
-export type Item = ItemInput & {
+export type Item = Omit<ItemInput, "reminder"> & {
+  remindAt: LocalTime | null;
   id: string;
   status: ItemStatus;
   areaName: string | null;
@@ -43,6 +46,31 @@ export type Item = ItemInput & {
   /** Popunjeno samo za termin obaveze koja se ponavlja. */
   series: (RepeatRule & { id: string }) | null;
   occurrenceDate: Day | null;
+};
+
+/** Samostalan podsetnik, bez obaveze. */
+export type ReminderInput = {
+  title: string;
+  /** Tekst obaveštenja, nije obavezan. */
+  note: string;
+  /** Kod ponavljanja dan od kog počinje. */
+  day: Day | null;
+  time: Time | null;
+  repeat: RepeatRule | null;
+  /** Zajednički stiže svima. */
+  isPrivate: boolean;
+};
+
+export type Reminder = Pick<ReminderInput, "title" | "note" | "repeat" | "isPrivate"> & {
+  id: string;
+  /** Kod ponavljanja sledeći put. */
+  remindAt: LocalTime;
+  ownerId: string;
+  ownerName: string;
+  /** Prazno kad je samostalan. */
+  itemId: string | null;
+  /** Popunjeno kad je uz termin stalne obaveze. */
+  seriesId: string | null;
 };
 
 /** Obaveza koja se stalno ponavlja. */

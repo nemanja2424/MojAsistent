@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, StickyNote, X } from "lucide-react";
 import { useState } from "react";
 import { createItems } from "@/actions/items";
 import { addDays, addMonths, calendarDate, formatDay, formatMonth, formatShortDay, formatWeek, startOfWeek, timeOrder, weekday, type Day } from "@/lib/day";
 import { itemDay } from "@/lib/plan";
-import type { Item, Suggestion } from "@/lib/types";
+import { resolveReminder } from "@/lib/reminder";
+import type { Item, ItemInput, Suggestion } from "@/lib/types";
 import { MAX_TITLE } from "@/lib/validation";
 import { useAction, useApp } from "./AppProvider";
 import {
@@ -15,7 +16,7 @@ import { ItemFields } from "./ItemFields";
 import styles from "./ui.module.css";
 
 /** Obaveza koja je dodata u plan, ali još nije sačuvana. Za svaki dan se čuva posebna stavka. */
-export type Draft = Suggestion & { key: number; days: Day[]; note: string };
+export type Draft = Suggestion & Pick<ItemInput, "reminder"> & { key: number; days: Day[]; note: string };
 
 type Repeat = "monthly" | "custom";
 
@@ -96,16 +97,19 @@ export function WeekPlan({
   const { title, details } = readEntry(entry, { ...moment, dayEndsAt, areas, day, newItems });
   const areaName = (id: string | null) => areas.find((area) => area.id === id)?.name;
 
-  const append = (list: Draft[], item: Suggestion): Draft[] => [
+  /** Podsetnik je na dan obaveze, a bira se samo vreme. */
+  const isMissingTime = details.reminder !== null && !resolveReminder(details.reminder, details).time;
+
+  const append = (list: Draft[], item: Suggestion & Partial<Pick<ItemInput, "reminder">>): Draft[] => [
     ...list,
-    { ...item, note: entry.note?.trim() ?? "", days: targets, key: Math.max(0, ...list.map((draft) => draft.key)) + 1 },
+    { reminder: null, ...item, note: entry.note?.trim() ?? "", days: targets, key: Math.max(0, ...list.map((draft) => draft.key)) + 1 },
   ];
   /** Plan zajedno sa onim što je upisano u polje, a još nije dodato. */
   const complete = title
     ? append(
         drafts.filter((draft) => draft.key !== editing),
         { title, kind: details.kind, areaId: details.areaId, dueTime: details.dueTime,
-          endTime: details.endTime, isPrivate: details.isPrivate },
+          endTime: details.endTime, isPrivate: details.isPrivate, reminder: details.reminder },
       )
     : drafts;
 
@@ -127,25 +131,27 @@ export function WeekPlan({
     setRepeat(draft.days.length > 1 ? "custom" : null);
     const saved = entryFrom(draft, draft.note || null);
     // I kad je oblast uklonjena, da se ne vrati ona iz podešavanja.
-    setEntry({ ...saved, chosen: { ...saved.chosen, areaId: draft.areaId } });
+    setEntry({ ...saved, chosen: { ...saved.chosen, areaId: draft.areaId, reminder: draft.reminder } });
     setEditing(draft.key);
     setError("");
   };
 
   const add = () => {
     if (!title) return setError(isMissingTitle ? "Dodaj i šta treba da uradiš." : "Upiši šta treba da uradiš.");
+    if (isMissingTime) return setError("Izaberi u koliko sati da te podseti, ili isključi podsetnik.");
     setDrafts(complete);
     clearEntry();
   };
 
   const save = () => {
     if (isMissingTitle) return setError("Dodaj i šta treba da uradiš.");
+    if (title && isMissingTime) return setError("Izaberi u koliko sati da te podseti, ili isključi podsetnik.");
     if (complete.length === 0) return setError("Dodaj bar jednu obavezu.");
     setError("");
-    const items = complete.flatMap(({ days: onDays, kind, title, note, areaId, dueTime, endTime, isPrivate }) =>
+    const items = complete.flatMap(({ days: onDays, kind, title, note, areaId, dueTime, endTime, isPrivate, reminder }) =>
       onDays.map((other) => ({
         kind, title, note, areaId, dueDate: calendarDate(other, dueTime, dayEndsAt), dueTime, endTime,
-        isPrivate,
+        isPrivate, reminder,
       })),
     );
     run(() => createItems(items), {
@@ -365,6 +371,7 @@ export function WeekPlan({
                     <span className={styles.rowTitle}>{draft.title}</span>
                     <span className={styles.meta}>
                       {describe(draft)}
+                      {draft.reminder && <Bell size={14} role="img" aria-label="Ima podsetnik" />}
                       {draft.note && <StickyNote size={14} role="img" aria-label="Ima belešku" />}
                     </span>
                     <span className={styles.meta}>

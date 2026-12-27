@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { PoolClient } from "pg";
 import type { Day } from "./day";
 import { db } from "./db";
+import { remindAt } from "./reminder";
 import type { RepeatRule } from "./repeat";
 import type { User } from "./session";
 import type { ItemInput, Series } from "./types";
@@ -24,12 +25,13 @@ export const ensureOccurrences = cache(async (): Promise<void> => {
        FOR UPDATE OF s
      ), added AS (
        INSERT INTO items (owner_id, is_private, kind, title, note, area_id, due_date, due_time, end_time,
-                          series_id, occurrence_date)
+                          series_id, occurrence_date, remind_at)
        SELECT d.owner_id, d.is_private, d.kind, d.title, d.note, d.area_id,
-              g.day::date + CASE WHEN d."time" < d.day_ends_at THEN 1 ELSE 0 END, d."time", d.end_time, d.id, g.day::date
+              c.due_date, d."time", d.end_time, d.id, g.day::date, c.due_date + d.remind_days + d.remind_time
        FROM due d
        CROSS JOIN LATERAL generate_series(
          greatest(d.starts_on, d.generated_until + 1)::timestamp, d.horizon::timestamp, interval '1 day') AS g(day)
+       CROSS JOIN LATERAL (SELECT g.day::date + CASE WHEN d."time" < d.day_ends_at THEN 1 ELSE 0 END AS due_date) c
        WHERE CASE d.freq
          WHEN 'weekly' THEN extract(isodow FROM g.day)::int = ANY (d.weekdays)
          ELSE extract(day FROM g.day)::int
@@ -70,20 +72,21 @@ export async function startRepeating(client: Client, userId: string, itemId: str
        SELECT id FROM items WHERE id = $2 AND owner_id = $1 AND status = 'open' AND series_id IS NULL FOR UPDATE
      ), rule AS (
        INSERT INTO series (owner_id, kind, title, note, is_private, area_id, "time", end_time,
-                           freq, weekdays, month_day, starts_on, ends_on, generated_until)
+                           freq, weekdays, month_day, starts_on, ends_on, generated_until, remind_days, remind_time)
        SELECT $1, $3, $4, $5, $6::boolean,
               (SELECT a.id FROM areas a WHERE a.id = $7 AND (a.owner_id IS NULL OR a.owner_id = $1)),
-              $8::time, $9::time, $10, $11::int[], $12::int, $13::date, $14::date, greatest($13::date, $15::date)
+              $8::time, $9::time, $10, $11::int[], $12::int, $13::date, $14::date, greatest($13::date, $15::date),
+              $17::timestamp::date - $16::date, $17::timestamp::time
        FROM target
        RETURNING id, area_id
      )
      UPDATE items i SET kind = $3, title = $4, note = $5, is_private = $6, area_id = rule.area_id,
-       due_date = $16, due_time = $8, end_time = $9, series_id = rule.id, occurrence_date = $13::date
+       due_date = $16::date, due_time = $8, end_time = $9, remind_at = $17::timestamp, series_id = rule.id, occurrence_date = $13::date
      FROM target, rule WHERE i.id = target.id
      RETURNING i.series_id AS id`,
     [
       userId, itemId, kind, title, note, isPrivate, areaId, dueTime, endTime, freq, weekdays, monthDay, startsOn, endsOn,
-      yesterday, dueDate,
+      yesterday, dueDate, remindAt(item.reminder, item),
     ],
   );
   return rows[0]?.id ?? null;
@@ -104,23 +107,27 @@ export async function changeFollowing(client: Client, userId: string, itemId: st
        WHERE i.id = $2 AND (i.owner_id = $1 OR NOT i.is_private) AND (s.owner_id = $1 OR NOT s.is_private)
      ), rule AS (
        UPDATE series s SET kind = $3, title = $4, note = $5, "time" = $7::time, end_time = $8::time,
-                           is_private = t.is_private, area_id = t.area_id
+                           is_private = t.is_private, area_id = t.area_id,
+                           remind_days = $11::timestamp::date - $6::date, remind_time = $11::timestamp::time
        FROM target t WHERE s.id = t.series_id
-     )
-     UPDATE items i SET kind = $3, title = $4, note = $5, due_time = $7::time, end_time = $8::time,
-       is_private = t.is_private, area_id = t.area_id,
-       due_date = CASE
+     ), dates AS (
+       SELECT i.id, CASE
          WHEN i.id = t.id THEN $6::date
          -- Termin koji je ranije pomeren zadržava svoj datum.
          WHEN i.due_date IS NULL
               OR i.due_date = i.occurrence_date + CASE WHEN i.due_time < t.day_ends_at THEN 1 ELSE 0 END
            THEN i.occurrence_date + CASE WHEN $7::time < t.day_ends_at THEN 1 ELSE 0 END
          ELSE i.due_date
-       END
-     FROM target t
-     WHERE i.series_id = t.series_id AND (i.owner_id = $1 OR NOT i.is_private)
+       END AS due_date
+       FROM items i JOIN target t ON i.series_id = t.series_id
+     )
+     UPDATE items i SET kind = $3, title = $4, note = $5, due_time = $7::time, end_time = $8::time,
+       is_private = t.is_private, area_id = t.area_id,
+       due_date = d.due_date, remind_at = d.due_date + ($11::timestamp::date - $6::date) + $11::timestamp::time
+     FROM target t, dates d
+     WHERE d.id = i.id AND i.series_id = t.series_id AND (i.owner_id = $1 OR NOT i.is_private)
        AND (i.id = t.id OR (i.occurrence_date > t.occurrence_date AND i.status = 'open'))`,
-    [userId, itemId, item.kind, item.title, item.note, item.dueDate, item.dueTime, item.endTime, item.isPrivate, item.areaId],
+    [userId, itemId, item.kind, item.title, item.note, item.dueDate, item.dueTime, item.endTime, item.isPrivate, item.areaId, remindAt(item.reminder, item)],
   );
   return rowCount ?? 0;
 }

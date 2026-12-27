@@ -1,8 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { currentDay, type Day } from "./day";
+import { currentDay, localNow, type Day } from "./day";
 import { db } from "./db";
 import { readSettings, type RajkaSettings } from "./rajka-settings";
+import { toLocalTime, type LocalTime } from "./reminder";
 import type { User } from "./session";
 import type { Area } from "./types";
 
@@ -14,6 +15,9 @@ export const getTimezone = cache(async (): Promise<string> => {
 export async function getToday(user: User): Promise<Day> {
   return currentDay(new Date(), await getTimezone(), user.dayEndsAt);
 }
+
+/** Koliko je sada na satu, za podsetnike. */
+export const getNow = async (): Promise<LocalTime> => toLocalTime(localNow(new Date(), await getTimezone()));
 
 export async function getRajkaSettings(user: User): Promise<RajkaSettings> {
   const { rows } = await db().query<{ data: unknown }>("SELECT data FROM rajka_settings WHERE user_id = $1", [user.id]);

@@ -953,7 +953,8 @@ textarea.input {
   color: var(--text-muted);
 }
 
-.wideLabel {
+.wideLabel,
+.widePickers .pickerLabel {
   width: 6.5rem;
 }
 

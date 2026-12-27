@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { addDays, PAST_DAYS } from "@/lib/day";
 import { db } from "@/lib/db";
+import { remindAt } from "@/lib/reminder";
 import { requireSession } from "@/lib/session";
 import { getToday } from "@/lib/settings";
 import type { ActionResult, ItemInput, ItemStatus } from "@/lib/types";
@@ -34,13 +35,13 @@ export async function createItems(inputs: ItemInput[]): Promise<ActionResult> {
     items.push(item.value);
   }
   await db().query(
-    `INSERT INTO items (owner_id, kind, title, note, is_private, area_id, due_date, due_time, end_time)
-     SELECT $1, p.kind, p.title, p.note, p."isPrivate", a.id, p."dueDate", p."dueTime", p."endTime"
+    `INSERT INTO items (owner_id, kind, title, note, is_private, area_id, due_date, due_time, end_time, remind_at)
+     SELECT $1, p.kind, p.title, p.note, p."isPrivate", a.id, p."dueDate", p."dueTime", p."endTime", p."remindAt"
      FROM jsonb_to_recordset($2::jsonb) AS p
        (kind text, title text, note text, "isPrivate" boolean, "areaId" bigint,
-        "dueDate" date, "dueTime" time, "endTime" time)
+        "dueDate" date, "dueTime" time, "endTime" time, "remindAt" timestamp)
      LEFT JOIN areas a ON a.id = p."areaId" AND (a.owner_id IS NULL OR a.owner_id = $1)`,
-    [user.id, JSON.stringify(items)],
+    [user.id, JSON.stringify(items.map((item) => ({ ...item, remindAt: remindAt(item.reminder, item) })))],
   );
   return done();
 }
@@ -54,7 +55,7 @@ export async function updateItem(id: string, input: ItemInput): Promise<ActionRe
   const item = checked.value;
   const { rowCount } = await db().query(
     `UPDATE items i SET
-       kind = $3, title = $4, note = $5, due_date = $6, due_time = $7, end_time = $8,
+       kind = $3, title = $4, note = $5, due_date = $6, due_time = $7, end_time = $8, remind_at = $11,
        is_private = CASE WHEN i.owner_id = $1 THEN $9::boolean ELSE i.is_private END,
        area_id = CASE
          -- Tuđa privatna oblast se ne vidi, pa prazan izbor ne sme da je obriše.
@@ -65,6 +66,7 @@ export async function updateItem(id: string, input: ItemInput): Promise<ActionRe
      WHERE i.id = $2 AND (i.owner_id = $1 OR NOT i.is_private)`,
     [
       user.id, id, item.kind, item.title, item.note, item.dueDate, item.dueTime, item.endTime, item.isPrivate, item.areaId,
+      remindAt(item.reminder, item),
     ],
   );
   return rowCount === 1 ? done() : { error: MISSING };
@@ -99,13 +101,14 @@ export async function setItemDoneOn(id: string, day: string): Promise<ActionResu
   return rowCount === 1 ? done() : { error: MISSING };
 }
 
-/** Menja samo datum, a vreme ostaje. */
+/** Menja samo datum, a vreme ostaje. Podsetnik se pomera za isto toliko dana. */
 export async function moveItem(id: string, dueDate: string): Promise<ActionResult> {
   const user = await requireSession();
   if (!isId(id)) return { error: MISSING };
   if (!isDay(dueDate)) return { error: "Datum nije ispravan." };
   const { rowCount } = await db().query(
-    "UPDATE items SET due_date = $3 WHERE id = $2 AND (owner_id = $1 OR NOT is_private)",
+    `UPDATE items SET due_date = $3::date, remind_at = coalesce(remind_at + ($3::date - due_date) * interval '1 day', remind_at)
+     WHERE id = $2 AND (owner_id = $1 OR NOT is_private)`,
     [user.id, id, dueDate],
   );
   return rowCount === 1 ? done() : { error: MISSING };

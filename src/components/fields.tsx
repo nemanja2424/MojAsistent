@@ -9,13 +9,19 @@ import styles from "./ui.module.css";
 /** Red sa ispisanom vrednošću. Preko njega je pravo polje, pa dodir otvara sistemski birač. */
 export function DateField({
   label,
+  name = label,
   value,
   display,
+  isRequired = false,
   onChange,
 }: {
   label: string;
+  /** Puno ime za čitač ekrana, kad ista oznaka stoji na dva mesta. */
+  name?: string;
   value: string | null;
   display: string;
+  /** Može samo da se promeni, a ne i da se ukloni. */
+  isRequired?: boolean;
   onChange: (value: string | null) => void;
 }) {
   return (
@@ -29,7 +35,8 @@ export function DateField({
         </span>
         <input
           type="date"
-          aria-label={label}
+          aria-label={name}
+          required={isRequired}
           value={value ?? ""}
           min="2000-01-01"
           max="2100-12-31"
@@ -43,12 +50,12 @@ export function DateField({
           }}
         />
       </div>
-      {value && (
+      {value && !isRequired && (
         <button
           type="button"
           className={styles.iconButton}
-          aria-label={`Ukloni: ${label}`}
-          title={`Ukloni: ${label}`}
+          aria-label={`Ukloni: ${name}`}
+          title={`Ukloni: ${name}`}
           onClick={() => onChange(null)}
         >
           <X size={20} aria-hidden="true" />
@@ -72,14 +79,18 @@ function readTime(text: string): Time | null {
 /** Uvek 24 sata. Sistemski birač bi pratio jezik pregledača, pa bi negde prikazao AM/PM. */
 export function TimeField({
   label,
+  name = label,
   value,
   empty,
+  isRequired = false,
   onChange,
 }: {
   label: string;
+  name?: string;
   value: Time | null;
   /** Tekst kad vreme nije izabrano */
   empty: string;
+  isRequired?: boolean;
   onChange: (value: Time | null) => void;
 }) {
   const id = useId();
@@ -104,6 +115,7 @@ export function TimeField({
         <button
           type="button"
           className={styles.timeButton}
+          aria-label={name === label ? undefined : `${name}: ${value ?? empty}`}
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
@@ -111,12 +123,12 @@ export function TimeField({
           <span className={styles.pickerLabel}>{label}</span>
           <span className={value ? undefined : styles.muted}>{value ?? empty}</span>
         </button>
-        {value && (
+        {value && !isRequired && (
           <button
             type="button"
             className={styles.iconButton}
-            aria-label={`Ukloni: ${label}`}
-            title={`Ukloni: ${label}`}
+            aria-label={`Ukloni: ${name}`}
+            title={`Ukloni: ${name}`}
             onClick={() => {
               onChange(null);
               setOpen(false);
@@ -162,7 +174,7 @@ export function TimeField({
           </div>
           <input
             className={styles.input}
-            aria-label={`${label}, tačno u minut`}
+            aria-label={`${name}, tačno u minut`}
             aria-invalid={isInvalid || undefined}
             placeholder="Ili upiši tačno, npr. 14:37"
             autoComplete="off"
@@ -275,6 +287,30 @@ export function Segmented<T extends string>({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/** Red sa prekidačem. */
+export function ToggleField({
+  label,
+  text,
+  hint,
+  isOn,
+  onChange,
+}: {
+  label: string;
+  /** Šta sada važi. */
+  text: string;
+  hint: string;
+  isOn: boolean;
+  onChange: (isOn: boolean) => void;
+}) {
+  return (
+    <label className={`${styles.picker} ${styles.toggle}`} title={hint}>
+      <span className={styles.pickerLabel}>{label}</span>
+      <span className={isOn ? undefined : styles.muted}>{text}</span>
+      <input type="checkbox" role="switch" checked={isOn} onChange={(event) => onChange(event.target.checked)} />
+    </label>
   );
 }
 

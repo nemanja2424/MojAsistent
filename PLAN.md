@@ -1,7 +1,7 @@
 # MojAsistent: plan prve verzije
 
 Aplikacija za Nemanju i Marka, koji zajedno vode firmu: navike i obaveze na jednom mestu, prvenstveno na telefonu.
-Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. VPS i podsetnici (faza 4) ostaju za kraj, kad se dogovori sve ostalo. 25. decembar 2026.
+Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. Podsetnici (faza 4) se upisuju, a slanje obaveštenja tek treba da se napravi. 27. decembar 2026.
 
 ## Pravila koja važe svuda
 
@@ -52,6 +52,14 @@ Prethodnih 7 dana, dan po dan: šta nije obeleženo, navike i šta je završeno.
 
 ### Pregled nedelje
 Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jednim dodirom prebacuje na isti dan u nedelji, a stalne obaveze se preskaču. Nedeljom i ponedeljkom do njega vodi i dugme na ekranu Danas.
+
+### Podsetnici
+- Strana `/podsetnici`, prva u meniju „Još“: svi budući podsetnici po danima, i oni uz obaveze i samostalni, a prošli su sklopljeni na dnu. Dodir otvara podsetnik, ili obavezu kojoj pripada.
+- **Uz obavezu:** prekidač „Podsetnik“ kad se dodaje ili menja. Vreme je obavezno; dok se ne izabere drugo, prati datum i vreme obaveze. Pomera se zajedno s njom, a za zatvorenu ne podseća. Kod stalne obaveze svaki termin ima svoj podsetnik, a na strani se vidi sledeći.
+- **Samostalan:** naslov, tekst, datum, vreme i isto ponavljanje kao kod obaveza. Čuva se pravilo i samo sledeći put; „Preskoči sledeći“ izostavlja jedan.
+- Zajednički je za sve naloge, a privatan samo za vlasnika. Navike nemaju podsetnike.
+- Rajka ih gleda i menja (`reminders`, `add_reminder`, `edit_reminder`, `delete_reminder`, i polje `reminder` kod obaveza). Obrisan podsetnik može da se vrati sa „Poništi“.
+- Slanje još nije napravljeno. Kad se uključi, ono što je do tada prošlo ne sme da se pošalje odjednom.
 
 ### Pretraga
 - Ikonica na vrhu svakog ekrana osim kod Rajke, a na računaru i Ctrl+K. Jedno polje traži svuda, bez obzira na kvačice i pismo: obaveze i odluke (naziv, beleška i oblast, i zatvorene), navike i arhivirane, imena i poruke chatova (bez inkognito), ono što Rajka pamti, oblasti, i strane, podešavanja i pomoć.
@@ -162,13 +170,19 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 - `due_date`, `due_time`, `end_time`: sve može biti prazno; vreme ne može bez datuma
 - `status` (`open` | `done` | `dropped`), `done_at`
 - `owner_id`, `is_private`, `closed_by`
-- `remind_at`, `reminded_at`
+- `remind_at`: datum i vreme podsetnika na satu, bez zone
 - `series_id`, `occurrence_date`: popunjeno samo kod obaveza koje se ponavljaju; `occurrence_date` je prvobitni termin, pa se pomeren termin ne napravi ponovo
 - `created_at`, `updated_at`
 
 **series** (ponavljanje, npr. predavanja)
 - `id`, `owner_id`, `is_private`, `kind`, `title`, `note`, `area_id`, `freq` (`weekly` | `monthly`), `weekdays`, `month_day`, `time`, `end_time`, `starts_on`, `ends_on`
 - `generated_until`: dokle su termini već napravljeni, pa se obrisan termin ne vraća
+- `remind_days`, `remind_time`: podsetnik za svaki termin, koliko dana posle njegovog datuma (-1 je dan ranije) i u koliko sati
+
+**reminders** (jedina tabela koju gleda slanje)
+- `id`, `owner_id`, `is_private`, `title`, `note`, `remind_at` (na satu, bez zone), `sent_at`
+- `item_id`: popunjeno kad je uz obavezu. Taj red pravi, menja i briše okidač `sync_item_reminder`, pa se u kodu menja samo `items.remind_at`.
+- `freq`, `weekdays`, `month_day`, `ends_on`: samo samostalan koji se ponavlja; `remind_at` je tada sledeći put
 
 **habits**
 - `owner_id`, `id`, `name`, `area_id`, `schedule` (`daily` | `weekdays` | `weekly_count`), `weekdays`, `weekly_target`
@@ -212,7 +226,7 @@ Svaka faza se završava nečim što radi na telefonu.
    Gotovo kad: svi planovi mogu da se drže samo ovde.
 3. **Navike.** Rasporedi, štikliranje na ekranu Danas, pregled istorije.
    Gotovo kad: navika štiklirana u 01:30 ulazi u prethodni dan.
-4. **Podsetnici.** Obaveštenja za obaveze i navike; dodir otvara baš tu stavku.
+4. **Podsetnici.** Obaveštenja za obaveze i samostalni podsetnici, bez navika; dodir otvara baš tu stavku.
    Gotovo kad: podsetnik stiže na zaključan telefon, i to samo jednom.
 5. **Ponavljanje obaveza.** Predavanja i slično; izmena jednog termina ne dira ostale.
 

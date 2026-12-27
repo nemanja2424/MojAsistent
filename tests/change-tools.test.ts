@@ -7,11 +7,11 @@ import {
 const TODAY = "2026-12-26"; // subota
 const END = "05:00";
 const context: ChangeContext = {
-  today: TODAY, dayEndsAt: END, defaultAreaId: null, newItemsPrivate: true, question: "",
+  today: TODAY, now: "2026-12-26T12:00", dayEndsAt: END, defaultAreaId: null, newItemsPrivate: true, question: "",
   areas: [{ id: "7", name: "Posao", archived: false, isPrivate: false }],
   labels: new Map([
     ["T1", { kind: "task", id: "41", name: "Zubar", ids: ["41"] }], ["T2", { kind: "task", id: "50", name: "Trening", ids: ["50", "51", "52"] }],
-    ["H1", { kind: "habit", id: "5", name: "Čitanje", ids: ["5"] }],
+    ["H1", { kind: "habit", id: "5", name: "Čitanje", ids: ["5"] }], ["R1", { kind: "reminder", id: "8", name: "Banka", ids: ["8"] }],
   ]),
 };
 const change = <Tool extends ChangeTool>(tool: Tool, input: unknown, other: Partial<ChangeContext> = {}) => {
@@ -68,7 +68,7 @@ test("pogrešan obrazac i nepoznata oznaka vraćaju grešku", () => {
 });
 
 test("pomeranje menja samo ono što je traženo", () => {
-  const row: TaskRow = { kind: "task", is_private: true, title: "Zubar", note: "Knjižica", area_id: 7, due_date: "2026-12-28", due_time: "10:00:00", end_time: "11:30:00" };
+  const row: TaskRow = { kind: "task", is_private: true, title: "Zubar", note: "Knjižica", area_id: 7, due_date: "2026-12-28", due_time: "10:00:00", end_time: "11:30:00", remind_at: null };
   const next = (set: Parameters<typeof editTask>[1], from = row) => {
     const edited = editTask(from, set, TODAY, END);
     assert.ok("next" in edited);
@@ -89,7 +89,7 @@ test("pomeranje menja samo ono što je traženo", () => {
 
 test("svaki alat ima samo svoja polja", () => {
   const tools = changeFunctions(["Posao"]);
-  assert.equal(tools.length, 10);
+  assert.equal(tools.length, 13);
   assert.deepEqual(Object.keys((tools.find(({ name }) => name === "check_habit")!.parameters as { properties: object }).properties), ["habit", "status", "day"]);
 });
 
@@ -132,4 +132,42 @@ test("navika: izmena menja samo ono što je popunjeno", () => {
   fails("add_habit", { title: "A", schedule: "times_a_week" });
   fails("edit_habit", { habit: "H1" });
   fails("manage_habit", { habit: "H1" });
+});
+
+test("podsetnik uz obavezu: na njen dan, za drugi dan i bez datuma", () => {
+  const add = (input: object) => change("add_task", { title: "Zubar", ...input }).item.reminder;
+  assert.deepEqual(add({ day: "2026-12-28", time: "15:00", reminder: "9:00" }), { day: "2026-12-28", time: "09:00" });
+  assert.deepEqual(add({ day: "2026-12-28", reminder: "2026-12-27 20:00" }), { day: "2026-12-27", time: "20:00" });
+  assert.deepEqual(add({ reminder: "11:00" }), { day: "2026-12-27", time: "11:00" }); // danas je već prošlo
+  assert.equal(add({ day: "2026-12-28" }), null);
+  for (const reminder of ["sutra", "2026-12-28", "25:00"]) fails("add_task", { title: "Zubar", day: "2026-12-28", reminder });
+  fails("add_task", { title: "Zubar", day: TODAY, reminder: "11:00" });
+  assert.equal(change("edit_task", { task: "T1", reminder: "remove" }).set.reminder, null);
+});
+
+test("podsetnik se pomera zajedno sa obavezom", () => {
+  const row: TaskRow = { kind: "task", is_private: true, title: "Zubar", note: "", area_id: null, due_date: "2026-12-28", due_time: "15:00:00", end_time: null, remind_at: "2026-12-27T20:00:00" };
+  const next = (set: Parameters<typeof editTask>[1]) => {
+    const edited = editTask(row, set, TODAY, END);
+    assert.ok("next" in edited);
+    return edited.next.remind_at;
+  };
+  assert.equal(next({ day: "2026-12-30" }), "2026-12-29T20:00");
+  assert.equal(next({ time: "16:30" }), "2026-12-27T21:30");
+  assert.equal(next({ title: "Zubarka" }), undefined);
+  assert.equal(next({ reminder: null }), null);
+  assert.equal(next({ day: "2026-12-30", reminder: { day: null, time: "08:00" } }), "2026-12-30T08:00");
+  assert.equal(describeEdited(row, { remind_at: null }, "", TODAY, END).details, "bez podsetnika");
+});
+
+test("samostalan podsetnik traži vreme, a dan bira sam", () => {
+  const add = (input: object) => change("add_reminder", { title: "Banka", ...input });
+  assert.equal(add({ time: "18:00" }).at, "2026-12-26T18:00");
+  assert.equal(add({ time: "9:00" }).at, "2026-12-27T09:00");
+  const weekly = add({ time: "18:00", repeat: "days", weekdays: ["fri"] });
+  assert.deepEqual([weekly.at, weekly.reminder.repeat?.weekdays], ["2027-01-01T18:00", [5]]);
+  for (const wrong of [{ title: "Banka" }, { title: "", time: "18:00" }, { title: "Banka", time: "11:00", day: TODAY }]) fails("add_reminder", wrong);
+  assert.deepEqual(change("edit_reminder", { reminder_label: "R1", time: "10:00" }).set, { time: "10:00" });
+  for (const wrong of [{ reminder_label: "R1" }, { reminder_label: "T1", time: "10:00" }, { reminder_label: "R1", skip_next: true, time: "10:00" }]) fails("edit_reminder", wrong);
+  assert.ok(!needsConfirm(change("delete_reminder", { reminder_label: "R1" })));
 });

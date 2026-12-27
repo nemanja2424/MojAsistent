@@ -13,6 +13,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/plan#izaberi-vise", about: "Plan with Izaberi više turned on, for changing several tasks at once" },
   { href: "/plan/mesec", about: "Plan, Mesec: month calendar; ?mesec=2027-01 opens that month" },
   { href: "/navike", about: "Navike: all habits, this week and history" },
+  { href: "/podsetnici", about: "Podsetnici: all reminders by day, separate ones and those of tasks" },
   { href: "/juce", about: "Jučerašnji izveštaj: what was left and done yesterday, and older unfinished tasks" },
   { href: "/vremeplov", about: "Vremeplov: the previous 7 days, for checking things off afterwards; ?dan=2026-12-24 opens that day" },
   { href: "/nedelja", about: "Pregled nedelje: done and unfinished by week; ?od=2026-12-14 opens the week of that day" },
@@ -56,6 +57,7 @@ export const APP_LINKS: AppLink[] = [
 const CHAT_PLACES = {
   "nova-obaveza": "window for adding a task or decision. Can be prefilled: /agent#nova-obaveza=zubar+sutra+u+15h",
   "nova-navika": "window for adding a habit. Can be prefilled with its name: /agent#nova-navika=čitanje",
+  "nov-podsetnik": "window for adding a separate reminder. Can be prefilled: /agent#nov-podsetnik=pozovi+banku+sutra+u+9h",
   "plan-nedelje": "window for planning a whole week (Pon–ned)",
   "novi-chat": "starts a new chat",
   chatovi: "list of all chats",
@@ -114,16 +116,22 @@ export function findLinkToOpen(message: string, answer: string): OpenedLink | nu
 }
 
 const GUIDE = `Screens and navigation
-- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of chats. "Još" opens Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of chats is there instead, and its own search also offers "Traži i u porukama".
+- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of chats is there instead, and its own search also offers "Traži i u porukama".
 
 Tasks (obaveze) and decisions (odluke)
 - Add: the + button on Danas, Plan and the current Pregled nedelje. Type naturally: "zubar 14.2. u 15h", "sutra pozovi Marka", "odluka: naziv firme". The app shows how it understood date, time and area; tap any of them to change it, then save. "Pon–ned" in the same window plans a whole week.
 - Repeating: write "kirija svakog 15. u mesecu" or "predavanje svakog utorka u 10h do 31.5.", or open a task and choose Ponavljanje. Changes apply to one occurrence; "Sačuvaj za ovaj i naredne" changes the following ones. Stop it with "Prekini ponavljanje" in the task, or "Prekini" under Stalne obaveze at the bottom of Plan.
-- Edit: tap the name. There are Naziv, Datum, Vreme, Oblast, Vrsta (Zadatak or Odluka), Privatno, Beleška, "Odustajem" (stays among closed ones) and "Obriši" (forever, only the one who added it).
+- Edit: tap the name. There are Naziv, Datum, Vreme, Oblast, Vrsta (Zadatak or Odluka), Privatno, Podsetnik, Beleška, "Odustajem" (stays among closed ones) and "Obriši" (forever, only the one who added it).
 - Finish: tap the circle in the row. Closed ones are at the bottom of Plan and can be opened again with "Vrati u plan".
 - Unfinished past tasks are not on Danas: they are in Jučerašnji izveštaj, with Danas, Sutra, Datum and Odustajem.
 - Several at once: "Izaberi više" in Plan (Lista) or Pregled nedelje, then Završi, Pomeri, Oblast, privacy or delete.
 - Privatno: only the owner sees it. A shared task is seen and can be changed by the other account too. The filter Sve, Zajedničko, Privatno is on Danas and Plan.
+
+Reminders (podsetnici)
+- With a task: turn on "Podsetnik" in the window for adding or changing a task. The time is required; it takes the day and time of the task until another is chosen, for example the evening before. It moves with the task and does not remind once the task is finished. A repeating task has a reminder for every date.
+- Separate: the + button on Podsetnici, once or repeating, for example "pozovi banku sutra u 9h" or "račun svakog petka u 18h". Tap one to change it; "Preskoči sledeći" leaves out only the next time.
+- A shared one is for both accounts, a private one only for its owner. Habits have no reminders.
+- Notifications are not connected yet: reminders are saved and listed, but nothing arrives on the phone or computer. Say so when asked.
 
 Habits (navike)
 - Add: the + button on Navike. Schedules: Svaki dan, Određeni dani, X puta nedeljno. Habits are always personal.
@@ -137,12 +145,12 @@ Chat with Rajka
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
 - Memory: Rajka saves lasting facts from private chats and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
-- Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she does with tasks and habits everything the user can: adds, edits, moves, finishes, drops, deletes, makes them repeat or stops that, changes the following dates, checks off, archives and restores habits. Every change is written under her answer with "Poništi". Only permanent deletion and changes of several tasks at once first wait for a tap ("Obriši zauvek" or "Potvrdi"). She cannot change areas, accounts or settings. Tapping an underlined task name in her answer opens it.
+- Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she does with tasks and habits everything the user can: adds, edits, moves, finishes, drops, deletes, makes them repeat or stops that, changes the following dates, checks off, archives and restores habits, and adds, changes and deletes reminders. Every change is written under her answer with "Poništi". Only permanent deletion and changes of several tasks at once first wait for a tap ("Obriši zauvek" or "Potvrdi"). She cannot change areas, accounts or settings. Tapping an underlined task name in her answer opens it.
 
 Other
 - The speaker icon on Danas reads the day aloud.
 - A forgotten password: the owner of the app gives a new code in Upravljaj nalozima.
-- The app does not have: reminders and notifications, offline work, a light theme, calendar sync, a page for notes. Say so plainly when asked.`;
+- The app does not have: notifications (they are planned), offline work, a light theme, calendar sync, a page for notes. Say so plainly when asked.`;
 
 export type AppState = {
   isAdmin: boolean;

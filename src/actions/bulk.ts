@@ -33,12 +33,16 @@ export async function bulkSetStatus(ids: string[], status: ItemStatus): Promise<
   return finish(rowCount);
 }
 
+/** Podsetnik se pomera za isto toliko dana kao obaveza. Kad ona nema datum, ostaje gde jeste. */
+const moveReminder = (dueDate: string) => `coalesce(i.remind_at + (${dueDate} - i.due_date) * interval '1 day', i.remind_at)`;
+
 /** Stavlja stavke pod dan `day`, a vreme ostaje. Bez dana se uklanjaju i datum i vreme. */
 export async function bulkMove(ids: string[], day: string | null): Promise<ActionResult> {
   const user = await requireSession();
   if (!areIds(ids) || (day !== null && !isDay(day))) return INVALID;
   const { rowCount } = await db().query(
-    `UPDATE items SET
+    `UPDATE items i SET
+       remind_at = ${moveReminder("($3::date + CASE WHEN i.due_time < $4::time THEN 1 ELSE 0 END)")},
        due_date = $3::date + CASE WHEN due_time < $4::time THEN 1 ELSE 0 END,
        due_time = CASE WHEN $3::date IS NOT NULL THEN due_time END,
        end_time = CASE WHEN $3::date IS NOT NULL THEN end_time END
@@ -64,7 +68,7 @@ export async function bulkSetDates(items: DateSnapshot[]): Promise<ActionResult>
     );
   if (!isValid) return INVALID;
   const { rowCount } = await db().query(
-    `UPDATE items i SET due_date = p."dueDate", due_time = p."dueTime", end_time = p."endTime"
+    `UPDATE items i SET due_date = p."dueDate", due_time = p."dueTime", end_time = p."endTime", remind_at = ${moveReminder('p."dueDate"')}
      FROM jsonb_to_recordset($2::jsonb) AS p (id bigint, "dueDate" date, "dueTime" time, "endTime" time)
      WHERE i.id = p.id AND (i.owner_id = $1 OR NOT i.is_private)`,
     [user.id, JSON.stringify(items)],

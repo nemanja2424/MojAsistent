@@ -10,7 +10,7 @@ export type Place = {
   /** Drugi nazivi pod kojima se traži. */
   words?: string;
   isAdminOnly?: boolean;
-} & ({ href: string; add?: undefined } | { add: "one" | "week" | "habit"; href?: undefined });
+} & ({ href: string; add?: undefined } | { add: "one" | "week" | "habit" | "reminder"; href?: undefined });
 
 const ACCOUNT = "Podešavanja > Nalog";
 const RAJKA = "Podešavanja > Rajka";
@@ -20,11 +20,13 @@ const HELP = "Pomoć";
 export const PLACES: Place[] = [
   { title: "Nova obaveza", about: "Otvara dodavanje", words: "dodaj zadatak odluka upiši", add: "one" },
   { title: "Nova navika", about: "Otvara dodavanje", words: "dodaj", add: "habit" },
+  { title: "Nov podsetnik", about: "Otvara dodavanje", words: "dodaj podseti alarm obaveštenje", add: "reminder" },
   { title: "Plan cele nedelje", about: "Otvara dodavanje po danima", words: "dodaj više obaveza pon ned", add: "week" },
   { title: "Danas", about: "Današnje obaveze i navike", words: "početna", href: "/danas" },
   { title: "Plan", about: "Sve što dolazi, odluke i stalne obaveze", words: "lista raspored budućnost zatvoreno", href: "/plan" },
   { title: "Kalendar", about: "Plan > Mesec", words: "mesec datum", href: "/plan/mesec" },
   { title: "Izaberi više", about: "Plan > više obaveza odjednom", words: "grupno pomeri obriši označi", href: "/plan#izaberi-vise" },
+  { title: "Podsetnici", about: "Svi podsetnici, uz obaveze i samostalni", words: "podseti alarm obaveštenja notifikacije", href: "/podsetnici" },
   { title: "Navike", about: "Ova nedelja i istorija", words: "trening", href: "/navike" },
   { title: "Jučerašnji izveštaj", about: "Šta je juče završeno, a šta je ostalo", words: "juče kasni nezavršeno", href: "/juce" },
   { title: "Vremeplov", about: "Prethodnih 7 dana", words: "istorija prošlost zaboravio naknadno štikliranje", href: "/vremeplov" },

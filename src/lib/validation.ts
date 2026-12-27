@@ -1,6 +1,7 @@
 import { isValidDay } from "./day.ts";
+import { resolveReminder, type ReminderChoice } from "./reminder.ts";
 import type { RepeatRule } from "./repeat";
-import type { HabitInput, ItemInput } from "./types";
+import type { HabitInput, ItemInput, ReminderInput } from "./types";
 
 // Akcije primaju podatke iz pregledača, pa se sve proverava ponovo, bez oslanjanja na TypeScript tipove.
 
@@ -32,8 +33,19 @@ export function checkName(input: unknown, max = MAX_NAME): Checked<string> {
   return { value };
 }
 
+/** Vraća popunjen i dan i vreme, i kad prate obavezu. */
+function checkItemReminder(input: unknown, due: Pick<ItemInput, "dueDate" | "dueTime">): Checked<ReminderChoice | null> {
+  if (input === null || input === undefined) return { value: null };
+  const { day, time } = asRecord(input);
+  if ((day !== null && !isDay(day)) || (time !== null && !isTime(time))) return { error: "Vreme podsetnika nije ispravno." };
+  const reminder = resolveReminder({ day, time }, due);
+  if (!reminder.time) return { error: "Izaberi u koliko sati da te podseti, ili isključi podsetnik." };
+  if (!reminder.day) return { error: "Izaberi datum podsetnika, ili ga isključi." };
+  return { value: reminder };
+}
+
 export function checkItem(input: unknown): Checked<ItemInput> {
-  const { kind, title, note, areaId, dueDate, dueTime, endTime, isPrivate } = asRecord(input);
+  const { kind, title, note, areaId, dueDate, dueTime, endTime, isPrivate, reminder: chosen } = asRecord(input);
   const name = checkName(title, MAX_TITLE);
   if (name.error !== undefined) return name;
   if (kind !== "task" && kind !== "decision") return { error: "Nepoznata vrsta stavke." };
@@ -48,7 +60,9 @@ export function checkItem(input: unknown): Checked<ItemInput> {
   if (endTime !== null && !isTime(endTime)) return { error: "Vreme kraja nije ispravno." };
   if (dueTime !== null && dueDate === null) return { error: "Uz vreme izaberi i datum." };
   if (endTime !== null && dueTime === null) return { error: "Uz kraj izaberi i početak." };
-  return { value: { kind, title: name.value, note: note.trim(), areaId, dueDate, dueTime, endTime, isPrivate } };
+  const reminder = checkItemReminder(chosen, { dueDate, dueTime });
+  if (reminder.error !== undefined) return reminder;
+  return { value: { kind, title: name.value, note: note.trim(), areaId, dueDate, dueTime, endTime, isPrivate, reminder: reminder.value } };
 }
 
 const isWeekNumber = (value: unknown): value is number =>
@@ -66,6 +80,20 @@ export function checkRepeat(input: unknown): Checked<RepeatRule> {
     return { value: { freq, weekdays: null, monthDay: Number(monthDay), endsOn } };
   }
   return { error: "Ponavljanje nije ispravno." };
+}
+
+export function checkReminder(input: unknown): Checked<ReminderInput & { day: string; time: string }> {
+  const { title, note, day, time, repeat, isPrivate } = asRecord(input);
+  const name = checkName(title, MAX_TITLE);
+  if (name.error !== undefined) return name;
+  if (typeof note !== "string" || note.length > MAX_NOTE) return { error: `Tekst može imati najviše ${MAX_NOTE} znakova.` };
+  if (typeof isPrivate !== "boolean") return { error: "Izaberi da li je podsetnik privatan." };
+  if (!isDay(day)) return { error: "Izaberi datum." };
+  if (!isTime(time)) return { error: "Izaberi u koliko sati da te podseti." };
+  if (repeat === null) return { value: { title: name.value, note: note.trim(), day, time, repeat, isPrivate } };
+  const rule = checkRepeat(repeat);
+  if (rule.error !== undefined) return rule;
+  return { value: { title: name.value, note: note.trim(), day, time, repeat: rule.value, isPrivate } };
 }
 
 export function checkHabit(input: unknown): Checked<HabitInput> {

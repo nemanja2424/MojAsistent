@@ -3,11 +3,13 @@ import { addDays, endOfMonth, formatDay, formatShortDay, formatWeek, isValidDay,
 import { describeSchedule } from "./habit-schedule.ts";
 import { GENERAL_WORDS } from "./planner-refs.ts";
 import { plainText } from "./quick-entry.ts";
-import type { Habit, Item } from "./types";
+import { dayOf, timeOf } from "./reminder.ts";
+import { describeRule } from "./repeat.ts";
+import type { Habit, Item, Reminder } from "./types";
 
-// Alati kojima Rajka gleda obaveze i navike: šta može da traži, provera onoga što je model popunio i tekst koji dobija nazad.
+// Alati kojima Rajka gleda obaveze, navike i podsetnike: šta može da traži, provera onoga što je model popunio i tekst koji dobija nazad.
 
-export const PLANNER_TOOLS = ["tasks", "overview", "habits"] as const;
+export const PLANNER_TOOLS = ["tasks", "overview", "habits", "reminders"] as const;
 export type PlannerTool = (typeof PLANNER_TOOLS)[number];
 
 const DATES = ["planned", "finished", "undated"] as const;
@@ -56,6 +58,10 @@ const TOOLS: Record<PlannerTool, { about: string; fields: Field[] }> = {
     about: "The user's habits: how often each one is planned and done in a period, which days were missed and when it was last done. Without dates it covers the last four weeks.",
     fields: ["text", "from", "to"],
   },
+  reminders: {
+    about: "All reminders, separate ones and those of tasks. Without dates the upcoming ones; for past ones give the period.",
+    fields: ["text", "from", "to"],
+  },
 };
 
 const shapeOf = (tool: PlannerTool, areas: string[]) => {
@@ -72,7 +78,7 @@ export function toFunction(name: string, about: string, shape: z.ZodType) {
 export const toFunctions = (tools: PlannerTool[], areas: string[], changes: ReturnType<typeof toFunction>[] = []) => ({
   type: "namespace",
   name: "planner",
-  description: `Look into the user's tasks and habits${changes.length > 0 ? ", and change them when the user asks for it." : ". Nothing can be changed."}`,
+  description: `Look into the user's tasks, habits and reminders${changes.length > 0 ? ", and change them when the user asks for it." : ". Nothing can be changed."}`,
   tools: [...tools.map((name) => toFunction(name, TOOLS[name].about, shapeOf(name, areas))), ...changes],
 });
 
@@ -183,7 +189,7 @@ export function nameLookup({ tool, text, date, from, to, status, area, group }: 
     tool === "overview" && GROUP_NAMES[group],
     text && `„${text}“`,
   ].filter(Boolean);
-  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike" }[tool];
+  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici" }[tool];
   return details.length > 0 ? `${name}: ${details.join(", ")}` : name;
 }
 
@@ -206,7 +212,7 @@ const oneLine = (text: string, max: number) => {
 };
 
 /** Kratka oznaka ispred naziva, po kojoj model kaže šta da se menja. Bez nje izmene nisu dozvoljene. */
-type LabelOf = (kind: "task" | "habit", id: string, name: string) => string;
+type LabelOf = (kind: "task" | "habit" | "reminder", id: string, name: string) => string;
 
 /** Kad je nađeno malo, beleške idu skoro cele. */
 const noteLimit = (count: number) => (count <= 5 ? 1000 : 150);
@@ -214,7 +220,7 @@ const noteLimit = (count: number) => (count <= 5 ? 1000 : 150);
 export function describeTasks(tasks: FoundTask[], total: number, userId: string, today: Day, labelOf?: LabelOf): string {
   if (tasks.length === 0) return "No matching tasks.";
   const lines = tasks.map((task) => {
-    const { id, title, kind, status, day, dueTime, endTime, finishedOn, more, areaName, isPrivate, ownerId, ownerName, closedById, closedByName, note } = task;
+    const { id, title, kind, status, day, dueTime, endTime, finishedOn, more, areaName, isPrivate, ownerId, ownerName, closedById, closedByName, note, remindAt } = task;
     return [
       `- ${labelOf ? `[${labelOf("task", id, title)}] ` : ""}${oneLine(title, 300)}`,
       kind === "decision" && "a decision, not a task",
@@ -223,6 +229,7 @@ export function describeTasks(tasks: FoundTask[], total: number, userId: string,
         : status === "done" ? `finished on ${withDay(finishedOn!)}${closedById && closedById !== userId ? ` by ${closedByName}` : ""}`
         : "dropped",
       more > 0 && `repeats: this is the first date, and ${more} more of the same task ${more === 1 ? "is" : "are"} included in the total`,
+      remindAt && status === "open" && `reminder ${withDay(dayOf(remindAt))} at ${timeOf(remindAt)}`,
       areaName && `area ${areaName}`,
       !isPrivate && `shared${ownerId === userId ? "" : `, added by ${ownerName}`}`,
       note && `note: ${oneLine(note, noteLimit(tasks.length))}`,
@@ -233,6 +240,24 @@ export function describeTasks(tasks: FoundTask[], total: number, userId: string,
   // Bez ovoga je Nemotron ponovljene termine predstavio kao druge obaveze čiji naziv ne vidi.
   const all = !rest && listed > tasks.length ? ` They are dates of ${tasks.length} different tasks, all listed below.` : "";
   return `${total} ${total === 1 ? "task" : "tasks"} found.${rest}${all}\n${lines.join("\n")}`;
+}
+
+const MAX_REMINDERS = 50;
+
+/** Stalna obaveza i podsetnik koji se ponavlja su tu jednom, sa sledećim vremenom. */
+export function describeReminders(reminders: Reminder[], userId: string, today: Day, labelOf?: LabelOf): string {
+  if (reminders.length === 0) return "No matching reminders.";
+  const lines = reminders.slice(0, MAX_REMINDERS).map(({ id, itemId, seriesId, title, note, remindAt, repeat, isPrivate, ownerId, ownerName }) =>
+    [
+      `- ${labelOf ? `[${itemId ? labelOf("task", itemId, title) : labelOf("reminder", id, title)}] ` : ""}${oneLine(title, 300)}`,
+      `${withDay(dayOf(remindAt))} at ${timeOf(remindAt)}`,
+      repeat && `repeats: ${describeRule(repeat, today).toLowerCase()}, this is the next time`,
+      itemId ? `reminder of a ${seriesId ? "repeating " : ""}task` : "separate reminder",
+      !isPrivate && `shared${ownerId === userId ? "" : `, added by ${ownerName}`}`,
+      note && `text: ${oneLine(note, 150)}`,
+    ].filter(Boolean).join(" | "),
+  );
+  return `${reminders.length} ${reminders.length === 1 ? "reminder" : "reminders"} found.${reminders.length > MAX_REMINDERS ? ` Only the first ${MAX_REMINDERS} are below.` : ""}\n${lines.join("\n")}`;
 }
 
 export type OverviewRow = { name: string | null; finished: number; open: number; late: number; dropped: number };

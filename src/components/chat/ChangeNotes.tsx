@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Ban, CalendarClock, CalendarPlus, CircleCheck, PencilLine, Plus, Repeat, Trash2, Undo2 } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, Bell, BellOff, CalendarClock, CalendarPlus, CircleCheck, PencilLine, Plus, Repeat, Trash2, Undo2 } from "lucide-react";
 import { cancelRajkaChange, confirmRajkaChange, undoRajkaChange } from "@/actions/changes";
 import { canUndo, CHANGE_LABELS, CONFIRM_BUTTONS, type ChangeKind, type ChangeNote } from "@/lib/change-tools";
 import { useAction } from "../AppProvider";
@@ -11,6 +11,7 @@ import { RefLink } from "./PlannerRefs";
 const ICONS: Record<ChangeKind, typeof CalendarPlus> = {
   add: CalendarPlus, move: CalendarClock, edit: PencilLine, finish: CircleCheck, reopen: Undo2, drop: Ban, delete: Trash2, follow: PencilLine, repeat: Repeat,
   stop: Ban, check: CircleCheck, uncheck: Undo2, habit_add: Plus, habit_edit: PencilLine, habit_archive: Archive, habit_restore: ArchiveRestore, habit_delete: Trash2,
+  reminder_add: Bell, reminder_edit: Bell, reminder_delete: BellOff,
 };
 
 /** Ispod odgovora: šta je Rajka promenila u obavezama i navikama, i šta čeka potvrdu. */

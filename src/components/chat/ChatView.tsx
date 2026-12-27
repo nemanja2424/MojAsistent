@@ -459,6 +459,7 @@ export function ChatView({ chats, messages, memory, tasks, chatGpt, searchUsage,
     switch (place) {
       case "nova-obaveza": return startAdding({ text: entry });
       case "nova-navika": return startAdding({ what: "habit", text: entry });
+      case "nov-podsetnik": return startAdding({ what: "reminder", text: entry });
       case "plan-nedelje": return startAdding({ what: "week" });
       case "novi-chat":
         startNew();

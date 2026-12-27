@@ -1,9 +1,11 @@
 "use client";
 
-import { addDays, calendarDate, formatDay } from "@/lib/day";
+import { useState } from "react";
+import { addDays, calendarDate, formatDay, localNow } from "@/lib/day";
+import { followDue, remindAt, resolveReminder, toLocalTime } from "@/lib/reminder";
 import type { ItemInput } from "@/lib/types";
 import { useApp } from "./AppProvider";
-import { AreaField, DateField, SelectField, TimeField } from "./fields";
+import { AreaField, DateField, SelectField, TimeField, ToggleField } from "./fields";
 import styles from "./ui.module.css";
 
 export type ItemDetails = Omit<ItemInput, "title" | "note">;
@@ -33,7 +35,11 @@ export function ItemFields({
   canSetPrivate?: boolean;
 }) {
   const { today, dayEndsAt, areas, others } = useApp();
-  const change = (patch: Partial<ItemDetails>) => onChange(normalizeDetails({ ...value, ...patch }));
+  const change = (patch: Partial<ItemDetails>) => {
+    const next = normalizeDetails({ ...value, ...patch });
+    const isMoved = next.dueDate !== value.dueDate || next.dueTime !== value.dueTime;
+    onChange(isMoved ? { ...next, reminder: followDue(value.reminder, value, next) } : next);
+  };
   const dateOf = (offset: number) => calendarDate(addDays(today, offset), value.dueTime, dayEndsAt);
 
   return (
@@ -84,20 +90,60 @@ export function ItemFields({
         <AreaField areas={areas} value={value.areaId} onChange={(areaId) => change({ areaId })} />
         <SelectField label="Vrsta" options={[...KINDS]} value={value.kind} onChange={(kind) => change({ kind })} />
         {canSetPrivate && (
-          <label className={`${styles.picker} ${styles.toggle}`} title="Privatnu stavku vidiš samo ti">
-            <span className={styles.pickerLabel}>Privatno</span>
-            <span className={value.isPrivate ? undefined : styles.muted}>
-              {value.isPrivate ? "Vidiš samo ti" : `${others.length > 1 ? "Vide" : "Vidi"} i ${others.length > 0 ? others.join(" i ") : "partner, kad dobije nalog"}`}
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={value.isPrivate}
-              onChange={(event) => change({ isPrivate: event.target.checked })}
-            />
-          </label>
+          <ToggleField
+            label="Privatno"
+            hint="Privatnu stavku vidiš samo ti"
+            text={value.isPrivate ? "Vidiš samo ti" : `${others.length > 1 ? "Vide" : "Vidi"} i ${others.length > 0 ? others.join(" i ") : "partner, kad dobije nalog"}`}
+            isOn={value.isPrivate}
+            onChange={(isPrivate) => change({ isPrivate })}
+          />
         )}
       </div>
+      <ReminderFields value={value} withDate={withDate} onChange={(reminder) => change({ reminder })} />
+    </div>
+  );
+}
+
+/** Dok se ne izabere drugačije, podsetnik prati datum i vreme obaveze. */
+function ReminderFields({ value, withDate, onChange }: { value: ItemDetails; withDate: boolean; onChange: (reminder: ItemDetails["reminder"]) => void }) {
+  const { today, timezone } = useApp();
+  const [now] = useState(() => toLocalTime(localNow(new Date(), timezone)));
+  const { reminder } = value;
+  const { day, time } = reminder ? resolveReminder(reminder, value) : { day: null, time: null };
+  const at = remindAt(reminder, value);
+  return (
+    <div>
+      <div className={`${styles.pickers} ${styles.widePickers}`}>
+        <ToggleField
+          label="Podsetnik"
+          hint={value.isPrivate ? "Stiže samo tebi" : "Zajednička obaveza podseća sve"}
+          text={reminder ? "Uključen" : "Isključen"}
+          isOn={reminder !== null}
+          onChange={(isOn) => onChange(isOn ? { day: null, time: null } : null)}
+        />
+        {reminder && withDate && (
+          <DateField
+            label="Datum"
+            name="Datum podsetnika"
+            isRequired
+            value={day}
+            display={day ? formatDay(day, today) : "Izaberi datum"}
+            // Dan koji je isti kao kod obaveze dalje je prati.
+            onChange={(next) => onChange({ ...reminder, day: next === value.dueDate ? null : next })}
+          />
+        )}
+        {reminder && (
+          <TimeField
+            label="Vreme"
+            name="Vreme podsetnika"
+            isRequired
+            value={time}
+            empty="Izaberi vreme"
+            onChange={(next) => onChange({ ...reminder, time: next === value.dueTime ? null : next })}
+          />
+        )}
+      </div>
+      {withDate && at && at <= now && <p className={styles.preview}>Ovo vreme je već prošlo, pa za ovaj datum podsetnik neće stići.</p>}
     </div>
   );
 }

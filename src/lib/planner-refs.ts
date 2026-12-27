@@ -6,10 +6,10 @@ import type { ItemStatus } from "./types";
 // Nazivi obaveza i navika u Rajkinom odgovoru koji mogu da se dodirnu. Model o tome ne zna ništa: aplikacija
 // pamti šta mu je dala, pa te nazive traži u onome što je napisao.
 
-/** Obaveza ili navika koju je Rajka dobila. `name` je naziv kakav je tada bio. */
-export type PlannerRef = { kind: "task" | "habit"; id: string; name: string };
+/** Obaveza, navika ili samostalan podsetnik koji je Rajka dobila. `name` je naziv kakav je tada bio. */
+export type PlannerRef = { kind: "task" | "habit" | "reminder"; id: string; name: string };
 
-/** Ista, kako stoji sada. Status i dan ima samo obaveza. */
+/** Ista, kako stoji sada. Status ima samo obaveza, a dan i podsetnik. */
 export type ShownRef = PlannerRef & { title: string; day: Day | null; status: ItemStatus | null };
 
 /** Sve što ima isti naziv. */

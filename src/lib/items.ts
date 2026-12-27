@@ -1,5 +1,6 @@
 import "server-only";
 import type { Day } from "./day";
+import { LOCAL_TIME_SQL } from "./reminder";
 import { db } from "./db";
 import { plainText } from "./quick-entry";
 import { toConditions, type SearchFilters } from "./search";
@@ -14,6 +15,7 @@ const selectItem = (seesOwnArea: string) => `
   SELECT i.id, i.kind, i.title, i.note, i.status,
          a.id AS "areaId", a.name AS "areaName", i.due_date AS "dueDate",
          left(i.due_time::text, 5) AS "dueTime", left(i.end_time::text, 5) AS "endTime",
+         ${LOCAL_TIME_SQL("i.remind_at")} AS "remindAt",
          i.is_private AS "isPrivate", i.owner_id AS "ownerId", o.name AS "ownerName",
          i.closed_by AS "closedById", c.name AS "closedByName",
          i.occurrence_date AS "occurrenceDate",

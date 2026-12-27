@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { repeatItem, stopSeries, updateFollowing } from "@/actions/series";
 import { addDays, calendarDate, formatDay, logicalDay } from "@/lib/day";
+import { toReminder } from "@/lib/reminder";
 import { describeRule, firstOccurrence, toRule, type RepeatChoice } from "@/lib/repeat";
 import { deleteItem, setItemStatus, updateItem } from "@/actions/items";
 import type { Item, ItemInput } from "@/lib/types";
@@ -28,11 +29,12 @@ export function ItemSheet({ item, onClose }: { item: Item; onClose: () => void }
     dueTime: item.dueTime,
     endTime: item.endTime,
     isPrivate: item.isPrivate,
+    reminder: toReminder(item.remindAt, item),
   });
   const [draft, setDraft] = useState(original);
   const [repeat, setRepeat] = useState<RepeatChoice | null>(null);
   const [error, setError] = useState("");
-  const isDirty = repeat !== null || (Object.keys(original) as (keyof ItemInput)[]).some((key) => draft[key] !== original[key]);
+  const isDirty = repeat !== null || JSON.stringify(draft) !== JSON.stringify(original);
 
   const setStatus = (status: Item["status"], message: string) =>
     run(() => setItemStatus(item.id, status), {
