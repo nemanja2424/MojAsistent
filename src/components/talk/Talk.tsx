@@ -3,6 +3,7 @@
 import { Mic, MicOff, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isAndroidApp, Shell } from "../nativeApp";
 import { RajkaFace } from "./RajkaFace";
 import { createTalk, type Follow, type TalkControls, type TalkView } from "./conversation";
 import styles from "./talk.module.css";
@@ -89,10 +90,13 @@ export function Talk({ from, ask, stop, thinking, onClose, children }: Props) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [close]);
 
-  // Ekran ostaje upaljen gde pregledač to ume, a u pozadini se ne sluša i ne priča.
+  // Ekran ostaje upaljen u aplikaciji i gde pregledač to ume, a u pozadini se ne sluša i ne priča.
   useEffect(() => {
     let lock: WakeLockSentinel | null = null;
     let isOver = false;
+    const keepAppAwake = (isOn: boolean) => {
+      if (isAndroidApp()) Shell.keepAwake({ isOn }).catch(() => {});
+    };
     const keepAwake = async () => {
       const next = await navigator.wakeLock?.request("screen").catch(() => null);
       if (isOver) void next?.release();
@@ -103,10 +107,12 @@ export function Talk({ from, ask, stop, thinking, onClose, children }: Props) {
       else talk.current?.pause();
     };
     void keepAwake();
+    keepAppAwake(true);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       isOver = true;
       void lock?.release();
+      keepAppAwake(false);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);

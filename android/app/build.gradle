@@ -56,4 +56,6 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+// Čita google-services.json, za obaveštenja.
+apply plugin: 'com.google.gms.google-services'
 

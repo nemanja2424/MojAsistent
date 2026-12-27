@@ -43,4 +43,7 @@ test("prihvata samo prijave poznatih servisa", () => {
   }
   assert.equal(checkPushTarget({ endpoint: "https://fcm.googleapis.com/a", keys: { ...keys, auth: "kratko" } }), null);
   assert.equal(checkPushTarget(null), null);
+  const token = `abc:${"A1_-".repeat(35)}`;
+  assert.deepEqual(checkPushTarget({ token }), { endpoint: token, p256dh: null, auth: null });
+  for (const wrong of ["kratko", `${token}/../x`, 5, null]) assert.equal(checkPushTarget({ token: wrong }), null);
 });

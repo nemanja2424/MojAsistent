@@ -35,7 +35,9 @@ Bez ključa čitanje naglas ne radi.
 
 ## Obaveštenja
 
-Podsetnike šalje sama aplikacija, svakog minuta, preko servisa pregledača (Web Push). Ključevi `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY` su u `.env.local`, a prave se jednom, na serveru, sa `npm run push-kljucevi`. Bez njih se ništa ne šalje. Ne menjaj ih, jer bi svi morali ponovo da uključe obaveštenja.
+Podsetnike šalje sama aplikacija, svakog minuta, preko servisa pregledača (Web Push). Ključevi `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY` su u `.env.local`, a prave se jednom, na serveru, sa `npm run push-kljucevi`. Ne menjaj ih, jer bi svi morali ponovo da uključe obaveštenja.
+
+U Android aplikaciju idu preko Firebase-a. Ključ servisnog naloga je tajna i stoji van projekta, u `.mojasistent/firebase.json` korisnika pod kojim radi server. `android/app/google-services.json` nije tajna i ostaje u projektu. Bez oba ključa se ništa ne šalje, pa je tako na laptopu.
 
 ## Rajka
 

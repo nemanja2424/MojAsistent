@@ -6,6 +6,8 @@ import {
 } from "react";
 import { currentDay, type Day, type Time } from "@/lib/day";
 import type { ActionResult, Area } from "@/lib/types";
+import { isAndroidApp } from "./nativeApp";
+import { hasNativePush, onNativePushTap } from "./nativePush";
 import styles from "./ui.module.css";
 
 type AppData = {
@@ -91,15 +93,17 @@ function AutoRefresh({ today, dayEndsAt, timezone }: Pick<AppData, "today" | "da
   return null;
 }
 
-/** Dodir na obaveštenje dok je aplikacija već otvorena: `public/sw.js` javlja šta da se prikaže. */
+/** Dodir na obaveštenje: `public/sw.js`, a u Android aplikaciji telefon, javlja šta da se prikaže. */
 function NotificationLinks() {
   const router = useRouter();
   useEffect(() => {
+    const open = (url: unknown) => {
+      if (typeof url === "string" && url.startsWith("/podsetnici")) router.push(url);
+    };
+    if (isAndroidApp()) return hasNativePush() ? onNativePushTap(open) : undefined;
     // Nema ga na adresi bez HTTPS-a, npr. kad telefon otvori razvojni server.
     const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined;
-    const onMessage = ({ data }: MessageEvent) => {
-      if (typeof data?.open === "string" && data.open.startsWith("/podsetnici")) router.push(data.open);
-    };
+    const onMessage = ({ data }: MessageEvent) => open(data?.open);
     worker?.addEventListener("message", onMessage);
     return () => worker?.removeEventListener("message", onMessage);
   }, [router]);

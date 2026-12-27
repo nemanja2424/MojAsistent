@@ -40,6 +40,15 @@ public class ShellPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Za razgovor glasom: ekran ostaje upaljen dok traje. */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        MainActivity activity = (MainActivity) getActivity();
+        boolean isOn = call.getBoolean("isOn", false);
+        activity.runOnUiThread(() -> activity.keepScreenOn("page", isOn));
+        call.resolve();
+    }
+
     /** Deo širine ekrana koji sa svake strane drži Androidov pokret za nazad. Nula kad telefon ima dugmad. */
     @PluginMethod
     public void getEdges(PluginCall call) {

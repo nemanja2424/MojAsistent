@@ -11,6 +11,9 @@
     "appendUserAgent": "MojAsistentApp"
   },
   "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["banner", "list", "sound"]
+    },
     "SystemBars": {
       "insetsHandling": "disable",
       "style": "DARK"

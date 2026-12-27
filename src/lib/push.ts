@@ -1,10 +1,12 @@
 import "server-only";
 import { sendNotification } from "web-push";
 import { db } from "./db";
+import { hasFirebase, sendToAndroid } from "./firebase";
 import type { PushMessage, PushTarget } from "./notification";
 import type { User } from "./session";
 
-// Web Push: obaveštenja za pregledače i sajt dodat na početni ekran. Tekst je šifrovan, pa ga servis pregledača ne vidi.
+// Pregledači i sajt dodat na početni ekran idu preko Web Push-a, a Android aplikacija preko Firebase-a (`firebase.ts`).
+// Kod Web Push-a je tekst šifrovan, pa ga servis pregledača ne vidi. Kod Firebase-a ga Google vidi.
 
 /** Kontakt koji traže servisi za slanje. */
 const CONTACT = "https://nemanja.website";
@@ -15,30 +17,48 @@ function getKeys() {
   return publicKey && privateKey ? { publicKey, privateKey } : null;
 }
 
-/** Ključ koji pregledač traži pri uključivanju. null kad slanje nije podešeno na ovom serveru. */
+/** Ključ koji pregledač traži pri uključivanju. null kad slanje u pregledače nije podešeno na ovom serveru. */
 export const getPushKey = (): string | null => getKeys()?.publicKey ?? null;
 
-/** `gone`: pregledač više ne prima. `retry`: servis trenutno ne radi. */
+/** Da li ovaj server može da šalje na taj uređaj. */
+export const canSendTo = ({ p256dh }: PushTarget): boolean => (p256dh === null ? hasFirebase() : getKeys() !== null);
+
+/** `gone`: uređaj više ne prima. `retry`: servis trenutno ne radi. */
 export type PushResult = "sent" | "gone" | "retry" | "failed";
 
-/** `seconds`: koliko servis čuva obaveštenje dok uređaj nije na mreži. */
-export async function sendPush({ endpoint, p256dh, auth }: PushTarget, message: PushMessage, seconds: number): Promise<PushResult> {
-  const keys = getKeys();
-  if (!keys) return "failed";
+/** Vraća HTTP status servisa. Prekid veze je greška. */
+async function sendToBrowser(endpoint: string, keys: { p256dh: string; auth: string }, message: PushMessage, seconds: number): Promise<number> {
   try {
-    await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(message), {
-      vapidDetails: { subject: CONTACT, ...keys }, TTL: Math.max(0, Math.round(seconds)), urgency: "high", timeout: TIMEOUT,
+    const { statusCode } = await sendNotification({ endpoint, keys }, JSON.stringify(message), {
+      vapidDetails: { subject: CONTACT, ...getKeys()! }, TTL: seconds, urgency: "high", timeout: TIMEOUT,
     });
-    return "sent";
+    return statusCode;
   } catch (error) {
-    const { statusCode, code, message: reason } = error as { statusCode?: number; code?: string; message?: string };
-    if (statusCode === 404 || statusCode === 410) {
+    const { statusCode } = error as { statusCode?: number };
+    if (statusCode) return statusCode;
+    throw error;
+  }
+}
+
+/** `seconds`: koliko servis čuva obaveštenje dok uređaj nije na mreži. */
+export async function sendPush(target: PushTarget, message: PushMessage, seconds: number): Promise<PushResult> {
+  if (!canSendTo(target)) return "failed";
+  const { endpoint, p256dh, auth } = target;
+  const wait = Math.max(0, Math.round(seconds));
+  const service = p256dh === null ? "Firebase" : new URL(endpoint).hostname;
+  try {
+    const status = p256dh === null ? await sendToAndroid(endpoint, message, wait) : await sendToBrowser(endpoint, { p256dh, auth }, message, wait);
+    if (status >= 200 && status < 300) return "sent";
+    if (status === 404 || status === 410) {
       await db().query("DELETE FROM push_subscriptions WHERE endpoint = $1", [endpoint]);
       return "gone";
     }
-    console.error(`Obaveštenje nije poslato (${new URL(endpoint).hostname}):`, statusCode ?? code ?? reason);
-    const isTemporary = statusCode ? statusCode === 429 || statusCode >= 500 : code !== undefined || reason === "Socket timeout";
-    return isTemporary ? "retry" : "failed";
+    console.error(`Obaveštenje nije poslato (${service}):`, status);
+    // 401 je istekla Firebase propusnica, a sledeći put se uzima nova.
+    return status === 401 || status === 429 || status >= 500 ? "retry" : "failed";
+  } catch (error) {
+    console.error(`Obaveštenje nije poslato (${service}):`, (error as Error).message);
+    return "retry";
   }
 }
 

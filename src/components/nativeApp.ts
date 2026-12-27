@@ -8,6 +8,8 @@ type Shell = {
   leave(): Promise<void>;
   /** Deo širine ekrana koji sa svake strane drži Androidov pokret za nazad. */
   getEdges(): Promise<{ left: number; right: number }>;
+  /** Drži ekran upaljenim. Starija instalirana aplikacija ovo nema. */
+  keepAwake(options: { isOn: boolean }): Promise<void>;
 };
 
 export const Shell = registerPlugin<Shell>("Shell");

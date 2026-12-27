@@ -268,9 +268,8 @@ const describeEarlier = ({ earlier, changes }: Planner) =>
   earlier &&
   `\n- Already done for the latest message${changes ? ", as it was written before the user corrected it. If the corrected message wants it otherwise, edit that task instead of adding another" : ". Do not promise it again, only say that it is done"}:\n${earlier}`;
 
-/** Android aplikacija dobija obaveštenja tek preko Firebase-a, u sledećem koraku. */
 const REMINDER_NOTE =
-  "- Reminders arrive as notifications in every browser where the user turned them on in Podešavanja > Obaveštenja, and are also listed on the page Podsetnici. The Android app does not get them yet. You cannot see on which devices they are turned on, so mention this only when the user asks or says that nothing arrived. Habits cannot have reminders.";
+  "- Reminders arrive as notifications on every device where the user turned them on in Podešavanja > Obaveštenja, and are also listed on the page Podsetnici. You cannot see on which devices they are turned on, so mention this only when the user asks or says that nothing arrived. Habits cannot have reminders.";
 
 const changeRules = (planner: Planner, isDirect: boolean) => {
   if (!planner.changes) return `- You can only look. You cannot add, change, finish or delete anything here, because ${planner.whyNoChanges}. If asked, say that in one sentence.`;

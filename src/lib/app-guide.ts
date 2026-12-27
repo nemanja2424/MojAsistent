@@ -133,7 +133,7 @@ Reminders (podsetnici)
 - Separate: the + button on Podsetnici, once or repeating, for example "pozovi banku sutra u 9h" or "račun svakog petka u 18h". Tap one to change it; "Preskoči sledeći" leaves out only the next time.
 - A shared one is for both accounts, a private one only for its owner. Habits have no reminders.
 - Notifications: each device is turned on separately in Podešavanja > Obaveštenja, where there is also a test button. They arrive even when the site is closed, on a computer as long as the browser is running. On an iPhone (iOS 16.4 or newer) the site must first be added to the Home Screen from the Share menu and opened from that icon. After signing out or changing the password they have to be turned on again. A reminder that is more than an hour late is not sent, it is only listed under "Prošli". Tapping a notification opens that task or reminder.
-- The Android app does not get notifications yet; until then they can be turned on in Chrome on the same phone.
+- In the Android app they are turned on the same way. If the page there says to install a new version, the installed app is an old one. If they are on both in the app and in Chrome on the same phone, each reminder comes twice.
 
 Habits (navike)
 - Add: the + button on Navike. Schedules: Svaki dan, Određeni dani, X puta nedeljno. Habits are always personal.

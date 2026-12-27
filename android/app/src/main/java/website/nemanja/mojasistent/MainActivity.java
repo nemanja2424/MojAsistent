@@ -6,6 +6,7 @@ import android.os.Environment;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.BackEventCompat;
@@ -21,6 +22,8 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 import com.getcapacitor.WebViewListener;
 import java.io.File;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MainActivity extends BridgeActivity {
 
@@ -39,6 +42,8 @@ public class MainActivity extends BridgeActivity {
     private String edge;
     private float touchedAt;
     private long edgeTime;
+    /** Zbog čega ekran ostaje upaljen, npr. diktiranje usred razgovora glasom. */
+    private final Set<String> awakeFor = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -153,6 +158,14 @@ public class MainActivity extends BridgeActivity {
         boolean hasGestures = edges[0] + edges[1] > 0;
         leaveToast = Toast.makeText(this, hasGestures ? R.string.leave_swipe : R.string.leave_press, Toast.LENGTH_SHORT);
         leaveToast.show();
+    }
+
+    /** Ekran se gasi tek kad nijednom razlogu više ne treba. Poziva se na glavnoj niti. */
+    void keepScreenOn(String reason, boolean isOn) {
+        if (isOn) awakeFor.add(reason);
+        else awakeFor.remove(reason);
+        if (awakeFor.isEmpty()) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     /** Kamera ostavlja sliku i u folderu aplikacije, a posle slanja više ne treba. */

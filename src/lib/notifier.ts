@@ -2,6 +2,7 @@ import "server-only";
 import { addDays } from "./day";
 import { db, transaction } from "./db";
 import { earliestToSend, MAX_LATE_MINUTES, toPushMessage, type DueReminder, type PushMessage, type PushTarget } from "./notification";
+import { hasFirebase } from "./firebase";
 import { getPushKey, sendPush } from "./push";
 import { dayOf, LOCAL_TIME_SQL, nextReminder, timeOf, type LocalTime } from "./reminder";
 import type { RepeatRule } from "./repeat";
@@ -95,7 +96,7 @@ const globalForNotifier = globalThis as unknown as { isNotifying?: boolean };
 
 export function startNotifier() {
   if (globalForNotifier.isNotifying) return;
-  if (!getPushKey()) return console.log("Podsetnici se ne šalju: u .env.local nema VAPID ključeva.");
+  if (!getPushKey() && !hasFirebase()) return console.log("Podsetnici se ne šalju: na ovom serveru nema ključeva za slanje.");
   globalForNotifier.isNotifying = true;
   void run([]);
 }

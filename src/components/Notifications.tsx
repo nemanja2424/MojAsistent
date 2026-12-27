@@ -6,15 +6,16 @@ import { testPush, turnOffPush, turnOnPush } from "@/actions/push";
 import type { ActionResult } from "@/lib/types";
 import { useAction, useApp } from "./AppProvider";
 import { isAndroidApp } from "./nativeApp";
+import { askForNativePush, getNativePushToken, hasNativePush, isNativePushAllowed } from "./nativePush";
 import { SettingsSwitch } from "./SettingsRow";
 import settings from "./settings.module.css";
 
-type Support = "ready" | "app" | "iphone" | "none";
+type Support = "browser" | "app" | "old-app" | "iphone" | "none";
 
 /** Šta ovaj uređaj može. Na iPhone-u i iPad-u obaveštenja rade samo kad je sajt otvoren sa početnog ekrana. */
 function findSupport(): Support {
-  if (isAndroidApp()) return "app";
-  if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) return "ready";
+  if (isAndroidApp()) return hasNativePush() ? "app" : "old-app";
+  if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) return "browser";
   const isApple = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   return isApple && !window.matchMedia("(display-mode: standalone)").matches ? "iphone" : "none";
 }
@@ -29,7 +30,20 @@ async function readEndpoint(): Promise<string | null> {
 
 const toBytes = (key: string) => Uint8Array.from(atob(key.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
 
-async function turnOn(publicKey: string): Promise<ActionResult> {
+async function turnOnApp(): Promise<ActionResult> {
+  if (!(await askForNativePush())) {
+    return { error: "Obaveštenja nisu dozvoljena. Uključi ih u podešavanjima telefona: Aplikacije > MojAsistent > Obaveštenja, pa pokušaj ponovo." };
+  }
+  let token: string;
+  try {
+    token = await getNativePushToken();
+  } catch {
+    return { error: "Telefon nije uspeo da uključi obaveštenja. Proveri vezu, pa pokušaj ponovo." };
+  }
+  return turnOnPush({ token });
+}
+
+async function turnOnBrowser(publicKey: string): Promise<ActionResult> {
   // Mora prvo, dok pregledač još računa da je ovo odgovor na dodir.
   const permission = await Notification.requestPermission();
   if (permission === "denied") return { error: "Obaveštenja su blokirana za ovaj sajt. Dozvoli ih u podešavanjima pregledača ili telefona, pa uključi ponovo." };
@@ -47,7 +61,7 @@ async function turnOn(publicKey: string): Promise<ActionResult> {
   return turnOnPush(subscription.toJSON());
 }
 
-async function turnOff(): Promise<ActionResult> {
+async function turnOffBrowser(): Promise<ActionResult> {
   const result = await turnOffPush();
   const registration = await navigator.serviceWorker.getRegistration("/");
   await (await registration?.pushManager.getSubscription())?.unsubscribe();
@@ -55,19 +69,21 @@ async function turnOff(): Promise<ActionResult> {
 }
 
 /** Prekidač za ovaj uređaj. `saved` je njegova prijava na serveru. */
-export function Notifications({ publicKey, saved }: { publicKey: string | null; saved: string | null }) {
+export function Notifications({ publicKey, hasFirebase, saved }: { publicKey: string | null; hasFirebase: boolean; saved: string | null }) {
   const { showToast } = useApp();
   const { pending, run } = useAction();
   const support = useSyncExternalStore<Support | null>(subscribeToNothing, findSupport, () => null);
   const [endpoint, setEndpoint] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
-  // Dok pregledač ne odgovori, važi ono što piše na serveru.
+  // Dok uređaj ne odgovori, važi ono što piše na serveru.
   const [isOn, setIsOn] = useOptimistic(saved !== null && (endpoint === undefined || endpoint === saved));
 
   useEffect(() => {
-    if (support !== "ready") return;
+    if (support !== "browser" && support !== "app") return;
     let isOver = false;
-    readEndpoint()
+    // Token u aplikaciji je uvek isti, pa se gleda samo da li je dozvola i dalje data.
+    const read = support === "browser" ? readEndpoint() : isNativePushAllowed().then((isAllowed) => (isAllowed ? saved : null));
+    read
       .catch(() => null)
       .then((found) => {
         if (!isOver) setEndpoint(found);
@@ -77,10 +93,9 @@ export function Notifications({ publicKey, saved }: { publicKey: string | null; 
     };
   }, [support, saved]);
 
-  if (!publicKey) return <p className={settings.note}>Slanje obaveštenja još nije podešeno na serveru.</p>;
-  if (support === "app") {
-    return <p className={settings.note}>U Android aplikaciji obaveštenja još ne rade. Do tada otvori nemanja.website u Chrome-u na telefonu i uključi ih tamo.</p>;
-  }
+  const isApp = support === "app";
+  if (support === "old-app") return <p className={settings.note}>Za obaveštenja instaliraj novu verziju aplikacije.</p>;
+  if (isApp ? !hasFirebase : !publicKey) return <p className={settings.note}>Slanje obaveštenja još nije podešeno na serveru.</p>;
   if (support === "none") {
     return <p className={settings.note}>Ovaj pregledač ne podržava obaveštenja. Na iPhone-u je potreban iOS 16.4 ili noviji, a na računaru Chrome, Edge, Firefox ili Safari.</p>;
   }
@@ -102,7 +117,7 @@ export function Notifications({ publicKey, saved }: { publicKey: string | null; 
   const change = (next: boolean) => {
     if (pending) return;
     setError("");
-    run(() => (next ? turnOn(publicKey) : turnOff()), {
+    run(() => (isApp ? (next ? turnOnApp() : turnOffPush()) : next ? turnOnBrowser(publicKey!) : turnOffBrowser()), {
       optimistic: () => setIsOn(next),
       onError: setError,
       onSuccess: () => {
@@ -120,7 +135,7 @@ export function Notifications({ publicKey, saved }: { publicKey: string | null; 
           id="ovaj-uredjaj"
           Icon={BellRing}
           title="Na ovom uređaju"
-          value={isOn ? "Podsetnici stižu i kad je sajt zatvoren" : "Isključena su"}
+          value={isOn ? `Podsetnici stižu i kad je ${isApp ? "aplikacija zatvorena" : "sajt zatvoren"}` : "Isključena su"}
           isOn={isOn}
           onChange={change}
         />

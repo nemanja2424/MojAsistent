@@ -11,7 +11,6 @@ import android.speech.RecognitionListener;
 import android.speech.RecognitionService;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.view.WindowManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -162,9 +161,8 @@ public class DictationPlugin extends Plugin implements RecognitionListener {
     }
 
     private void keepScreenOn(boolean isOn) {
-        if (getActivity() == null) return;
-        if (isOn) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity != null) activity.keepScreenOn("dictation", isOn);
     }
 
     private final Runnable retry = () -> {

@@ -1,7 +1,7 @@
 # MojAsistent: plan prve verzije
 
 Aplikacija za Nemanju i Marka, koji zajedno vode firmu: navike i obaveze na jednom mestu, prvenstveno na telefonu.
-Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. Podsetnici (faza 4) se upisuju i šalju u pregledače, a slanje u Android aplikaciju tek treba da se napravi. 27. decembar 2026.
+Stanje: faze 1, 2, 3 i 5 su napravljene lokalno. Podsetnici (faza 4) se upisuju i šalju, u pregledače i u Android aplikaciju. 27. decembar 2026.
 
 ## Pravila koja važe svuda
 
@@ -62,7 +62,7 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - **Slanje** (`src/lib/notifier.ts`): sama aplikacija svakog minuta proverava tabelu `reminders`, a pokreće se iz `src/instrumentation.ts`. Podsetnik se prvo upiše kao poslat, pa ne može da ode dvaput; samostalnom koji se ponavlja upiše se sledeći put. Ako server kasni do sat vremena, ipak se šalje, a posle toga ostaje samo među prošlima. Kad servis pregledača ne radi, pokušava se svakog minuta do isteka tog sata.
 - **Web Push** (`src/lib/push.ts`, `public/sw.js`): za pregledače i iPhone sa sajtom na početnom ekranu. Tekst je šifrovan, a ide preko servisa pregledača (Google, Apple, Mozilla, Microsoft). Ključevi su `VAPID_PUBLIC_KEY` i `VAPID_PRIVATE_KEY` u `.env.local`, prave se jednom sa `npm run push-kljucevi`; bez njih se ništa ne šalje, pa je na laptopu isključeno.
 - Uključuje se posebno na svakom uređaju, u Podešavanja > Obaveštenja. Pripada prijavi, pa odjava uređaja gasi i obaveštenja. Dodir otvara tu obavezu ili podsetnik.
-- Android aplikacija još ne dobija obaveštenja; ide preko Firebase-a i traži nov APK.
+- **Android aplikacija** (`src/lib/firebase.ts`, `src/components/nativePush.ts`): preko Firebase-a, dodatkom `@capacitor/push-notifications`. Tekst tu nije šifrovan, pa ga Google vidi. Ključ servisnog naloga je na serveru, u `.mojasistent/firebase.json`, a `google-services.json` u projektu nije tajna.
 
 ### Pretraga
 - Ikonica na vrhu svakog ekrana osim kod Rajke, a na računaru i Ctrl+K. Jedno polje traži svuda, bez obzira na kvačice i pismo: obaveze i odluke (naziv, beleška i oblast, i zatvorene), navike i arhivirane, imena i poruke chatova (bez inkognito), ono što Rajka pamti, oblasti, i strane, podešavanja i pomoć.
@@ -94,7 +94,7 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - Kopiranje svoje poruke, odgovora i koda, nov odgovor na poslednje pitanje, izmena poslednjeg pitanja.
 - Uz polje za pisanje stoje: plus za fajlove, razmišljanje (osnovno isključeno, zbog brzine), ikonica grafikona, globus, prozor (upravljanje aplikacijom), izbor modela i mikrofon. Krug popunjenosti konteksta je gore, pored „Novi chat“.
 - Diktiranje (mikrofon): govor na srpskom se ispisuje u polje dok traje, latinicom, i ne šalje se sam. Posle kratke pauze sluša se dalje, a posle duže tišine se gasi. U Android aplikaciji prepoznaje telefon (`DictationPlugin.java`), a na računaru Chrome ili Edge; gde toga nema (npr. Opera), dodir na mikrofon kaže zašto.
-- Razgovor glasom (talas umesto strelice kad je polje prazno, `src/components/talk`): otvara se preko chata, a ne kao strana. Sluša do pauze, pošalje pitanje u isti chat, čita odgovor rečenicu po rečenicu dok stiže, pa sluša ponovo. Dok Rajka priča mikrofon je ugašen, a prekida se dodirom na nju. Uz takvo pitanje ide uputstvo za kratak odgovor bez formatiranja; prikazi su isključeni, a „Rajka istražuje“ postaje obična pretraga. Lice je iz `public/rajka.svg`, sa očima i ustima nacrtanim preko (`RajkaFace.tsx`).
+- Razgovor glasom (talas umesto strelice kad je polje prazno, `src/components/talk`): otvara se preko chata, a ne kao strana. Sluša do pauze, pošalje pitanje u isti chat, čita odgovor rečenicu po rečenicu dok stiže, pa sluša ponovo. Ekran za to vreme ostaje upaljen. Dok Rajka priča mikrofon je ugašen, a prekida se dodirom na nju. Uz takvo pitanje ide uputstvo za kratak odgovor bez formatiranja; prikazi su isključeni, a „Rajka istražuje“ postaje obična pretraga. Lice je iz `public/rajka.svg`, sa očima i ustima nacrtanim preko (`RajkaFace.tsx`).
 - Ispod odgovora su kopiranje, čitanje naglas, nov odgovor i tri tačke. U meniju tri tačke je Info: model, podešavanja, tokeni, krediti, upiti i brzina, onako kako ih je aplikacija zabeležila.
 - Pretraga interneta (globus, osnovno isključen, pamti ga svaki chat): Rajka sama odlučuje da li pitanje traži pretragu, a izvori se otvaraju dugmetom ispod odgovora. Pročitane strane ne ostaju u kontekstu. ChatGPT modeli pretražuju preko OpenAI-ja, iz pretplate. Uz ChatGPT modele globus samo uključuje i isključuje. Uz Nemotron i Qwen otvara meni sa Tavily uslugama: isključeno, pretraga, napredna pretraga, čitanje linka, mapa sajta, čitanje sajta, izveštaj i veliki izveštaj. Na vrhu su „Isključeno“ i „Rajka istražuje“, a ostale su skupljene u „Druge opcije“. Izbor ne zatvara meni. Ispod je klizač za najviše kredita po pitanju, do 250, a kad Rajka istražuje do 1.000. Šta se traži određuje Nemotron, a ograničenja po pitanju su u `src/lib/web-modes.ts`. Svaki Tavily ključ ima 1.000 besplatnih kredita mesečno, a aplikacija za svaki staje na 980. Pitanje koristi ključ koji je najmanje potrošio, a kad ga potroši, nastavlja sledećim. Ukupna potrošnja i potrošnja po ključu su u Podešavanjima > Rajka.
 - Prikazi u odgovoru: kad je ikonica grafikona uključena, uz pitanje ide i uputstvo za crtanje, pa svaki model može da crta. Osnovno je isključena, zbog uštede tokena, i pamti je svaki chat. Grafikoni: stubičasti (i grupisani), horizontalni, linijski (i višelinijski), kružni, radarski, toplotna mapa, levak. Paneli: KPI, ciljevi, Kanban/CRM tabla, vremenska linija, Gantt, SWOT, Eisenhower, Business Model Canvas. Dijagrami: tok i šema sa grupama, mapa uma, sequence, ER.
@@ -157,7 +157,7 @@ Kasnije: svetla tema.
 | Baza | PostgreSQL, paket `pg`, numerisane SQL migracije koje se puštaju kroz psql |
 | Hosting | Postojeći VPS, Apache kao proxy, systemd servis |
 | Telefon | Android aplikacija (Capacitor 8) koja otvara sajt sa VPS-a, kao APK van prodavnice; ceo prikaz je umanjen na 80% (`PHONE_ZOOM` u `src/app/layout.tsx`) |
-| Podsetnici | Provera svakog minuta u samoj aplikaciji, bez systemd tajmera; Web Push (paket `web-push`) |
+| Podsetnici | Provera svakog minuta u samoj aplikaciji, bez systemd tajmera; Web Push (paket `web-push`) za pregledače, Firebase za Android aplikaciju |
 | Prijava | Izbor naloga i lozinka, duga sesija u httpOnly kolačiću, ograničen broj pokušaja po nalogu |
 | Backup | Dnevni `pg_dump`, uz jednu kopiju van VPS-a |
 
@@ -194,7 +194,7 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 **habit_logs:** `habit_id`, `day`, `done_at`; primarni ključ je (`habit_id`, `day`), pa ista navika ne može dva puta u danu
 
-**push_subscriptions:** `id`, `session_id` (jedna po prijavi, briše se sa njom), `endpoint` (jedinstven), `p256dh`, `auth`, `created_at`
+**push_subscriptions:** `id`, `session_id` (jedna po prijavi, briše se sa njom), `endpoint` (jedinstven), `p256dh`, `auth`, `created_at`; kod Android aplikacije je u `endpoint` Firebase token, a ključevi su prazni
 
 **sessions:** `token_hash`, `user_id`, `created_at`, `expires_at`
 

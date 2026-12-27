@@ -49,14 +49,16 @@ export function toPushMessage(reminder: DueReminder, now: LocalTime): PushMessag
   };
 }
 
-export type PushTarget = { endpoint: string; p256dh: string; auth: string };
+/** Pregledač ima adresu i ključeve, a Android aplikacija samo Firebase token, u `endpoint`. */
+export type PushTarget = { endpoint: string; p256dh: string; auth: string } | { endpoint: string; p256dh: null; auth: null };
 
 // Server šalje zahtev na adresu koju je poslao pregledač, pa prihvata samo poznate servise.
 const PUSH_HOSTS = [".googleapis.com", ".google.com", ".push.apple.com", ".push.services.mozilla.com", ".notify.windows.com"];
 
-/** Prijava za obaveštenja iz pregledača (`PushSubscription.toJSON()`), ili null kad nije ispravna. */
+/** Prijava za obaveštenja: `PushSubscription.toJSON()` iz pregledača ili `{ token }` iz aplikacije. null kad nije ispravna. */
 export function checkPushTarget(input: unknown): PushTarget | null {
-  const { endpoint, keys } = (input ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+  const { endpoint, keys, token } = (input ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown }; token?: unknown };
+  if (token !== undefined) return typeof token === "string" && /^[\w:-]{100,1000}$/.test(token) ? { endpoint: token, p256dh: null, auth: null } : null;
   const { p256dh, auth } = keys ?? {};
   if (typeof endpoint !== "string" || endpoint.length > 1000 || !URL.canParse(endpoint)) return null;
   const { protocol, hostname, port, username } = new URL(endpoint);
