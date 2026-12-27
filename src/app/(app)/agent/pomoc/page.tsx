@@ -66,8 +66,8 @@ const TOOLS: Row[] = [
   ["Globus", "Internet. Zadrži ga pola sekunde da ga ugasiš.", Globe],
   ["Prozor", "Upravljanje aplikacijom: Rajka zna gde je šta i otvara ono što tražiš. Troši tokene uz svako pitanje, pa ga uključi kad ti treba.", AppWindow],
   ["Ime modela", "Otvara izbor modela. Svaki chat pamti svoj model, razmišljanje, internet, grafikone i upravljanje aplikacijom.", RajkaIcon],
-  ["Mikrofon", "Diktiranje na srpskom. Tekst se ispisuje dok govoriš, na mestu kursora, i možeš da ga ispraviš pre slanja. Pauze ne smetaju: gasi se dodirom ili posle minuta tišine. Na računaru radi u Chrome-u i Edge-u, a u Operi i Firefox-u ne.", Mic],
-  ["Razgovor glasom", "Talas stoji umesto strelice kad je polje prazno. Pričaš, napraviš pauzu i Rajka odgovara naglas, pa sluša ponovo. Dodirni je da je prekineš. Sve ostaje u chatu, a čitanje troši istu mesečnu granicu glasa. Istraživanje tada ne radi, samo obična pretraga.", AudioLines],
+  ["Mikrofon", "Diktiranje na srpskom. Tekst se ispisuje dok govoriš, na mestu kursora, i možeš da ga ispraviš pre slanja. Ne gasi se sam, koliko god ćutiš: gasiš ga dodirom, a gase ga i slanje poruke i izlazak iz chata ili aplikacije. Na računaru radi u Chrome-u i Edge-u, a u Operi i Firefox-u ne.", Mic],
+  ["Razgovor glasom", "Talas stoji umesto strelice kad je polje prazno. Rajka se pojavi iznad polja, a chat i dalje vidiš. Pričaš, napraviš pauzu i ona odgovara naglas, pa sluša ponovo. Dodir na nju je otvara preko celog ekrana, a tamo je novi dodir prekida. Sve ostaje u chatu, a čitanje troši istu mesečnu granicu glasa. Istraživanje tada ne radi, samo obična pretraga.", AudioLines],
 ];
 
 const CHOOSING: Row[] = [
@@ -158,6 +158,7 @@ const GESTURES: Row[] = [
   ["Na ostalim stranama", "Povuci nadesno za nazad, na primer iz Naloga u Podešavanja, a nalevo za napred, opet u Nalog. Ako nije bilo vraćanja, nalevo ne radi ništa."],
   ["Kod Rajke zdesna nalevo", "Otvara listu kanala i chatova, a sleva nadesno je zatvara."],
   ["Povuci nadole", "Zatvara meni. Radi i kad prst krene iznad menija."],
+  ["Rajka u razgovoru glasom", "Nagore ili dodirom je otvaraš preko celog ekrana, a nadole je vraćaš iznad polja za pisanje. Razgovor se ne prekida."],
   ["Zadrži globus", "Gasi internet."],
   ["Zadrži „Novi chat“", "Otvara prozor za nov kanal. Radi na dugmetu na vrhu i na zlatnom dugmetu u listi."],
 ];

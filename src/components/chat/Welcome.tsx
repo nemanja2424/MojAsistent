@@ -29,6 +29,8 @@ type Props = {
   last: Chat | null;
   text: string;
   isIncognito: boolean;
+  /** Rajka je već dole, u razgovoru glasom. */
+  isTalking: boolean;
   /** null kad je nov chat po podešavanjima ionako privatan. */
   privacy: { isPrivate: boolean; onChange: (isPrivate: boolean) => void } | null;
   /** Šta o korisniku ostaje dostupno i u inkognito chatu. */
@@ -43,7 +45,7 @@ type Props = {
 };
 
 /** Ekran za nov chat: Rajka, jedna rečenica o danu, alati i poslednji chat. Sve se skloni čim počne pisanje. */
-export function Welcome({ greeting, day, last, text, isIncognito, privacy, seesPlanner, onIncognito, onTalk, onTool, onText, onSend, onAddFiles }: Props) {
+export function Welcome({ greeting, day, last, text, isIncognito, isTalking, privacy, seesPlanner, onIncognito, onTalk, onTool, onText, onSend, onAddFiles }: Props) {
   const camera = useRef<HTMLInputElement>(null);
   const chosen = TOOLS.find(({ start }) => text.trim() === start.trim()) ?? null;
   const isWriting = text.trim() !== "" && !chosen;
@@ -57,6 +59,7 @@ export function Welcome({ greeting, day, last, text, isIncognito, privacy, seesP
         <button
           type="button"
           className={styles.rajka}
+          hidden={isTalking}
           aria-label="Razgovor glasom sa Rajkom"
           title="Razgovaraj sa Rajkom"
           onClick={(event) => {
@@ -70,7 +73,7 @@ export function Welcome({ greeting, day, last, text, isIncognito, privacy, seesP
         <p>
           {isIncognito
             ? `Ništa ne pamtim, a chat se briše kad otvoriš drugi.${seesPlanner ? " Obaveze i dalje vidim." : ""} Pitanja i ovde idu AI servisu.`
-            : day || "Dodirni me i pričaj, ili piši."}
+            : day || (isTalking ? "Pričaj ili piši." : "Dodirni me i pričaj, ili piši.")}
         </p>
         {!isIncognito && day && (
           <button type="button" className={styles.act} onClick={() => onSend(PLAN_DAY)}>

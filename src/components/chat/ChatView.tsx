@@ -24,7 +24,7 @@ import { joinAnswer, splitAnswer, withoutVisuals } from "@/lib/visuals";
 import { useAction, useApp } from "../AppProvider";
 import { useReadAloud } from "../ReadAloud";
 import { findObstacle } from "../speechInput";
-import { Talk } from "../talk/Talk";
+import { Talk, type TalkHandle } from "../talk/Talk";
 import type { Follow } from "../talk/conversation";
 import ui from "../ui.module.css";
 import { AgentCard } from "./AgentCard";
@@ -254,9 +254,14 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId, params.get("poruka"), params.get("rec") ?? "");
   const { isReading, start: startReading, stop: stopReading, player } = useReadAloud();
   const [readId, setReadId] = useState<string | null>(null);
-  /** Otvoren razgovor glasom: odakle se širi, i poslednja poruka pre njega. */
-  const [talk, setTalk] = useState<{ from: { x: number; y: number }; after: string | null } | null>(null);
+  /** Otvoren razgovor glasom: odakle se širi, poslednja poruka pre njega, da li je Rajka spuštena, i chat u kome traje. Nov chat usput dobije id. */
+  const [talk, setTalk] = useState<{ from: { x: number; y: number }; after: string | null; isDocked: boolean; chats: (string | null)[] } | null>(null);
   const closeTalk = useCallback(() => setTalk(null), []);
+  const dockTalk = useCallback((isDocked: boolean) => setTalk((current) => current && { ...current, isDocked }), []);
+  const talkHandle = useRef<TalkHandle>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  // Pored spuštene Rajke može da se otvori drugi chat. Razgovor glasom ne prelazi u njega.
+  if (talk && !talk.chats.includes(chatId)) setTalk(null);
   useKeyboardFlag();
 
   // Čitanje ne prelazi u drugi chat.
@@ -308,6 +313,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   };
 
   const startNew = () => {
+    closeTalk();
     incognito.discard();
     setIsNewIncognito(false);
     setIsNewPrivate(settings.isPrivate);
@@ -333,6 +339,8 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   };
 
   const ask = async (mode: "send" | "retry" | "edit", content: string, attached: Draft[] = [], asked = model, action: AgentAction | null = null, follow: Follow | null = null) => {
+    // Upisano pitanje nema glas, pa Rajka dotle ne sluša.
+    if (!follow) talkHandle.current?.pause();
     const run = ++lastRun.current;
     request.current?.abort();
     const controller = new AbortController();
@@ -389,6 +397,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
           if (event.type === "start") {
             savedIn = event.chatId;
             if (chatId === null && isNewIncognito) incognito.remember(event.chatId);
+            if (chatId === null) setTalk((current) => current && { ...current, chats: [...current.chats, event.chatId] });
             update({ chatId: event.chatId, questionId: event.questionId });
             // Ako je u međuvremenu otvoren drugi chat, ostaje on.
             const isStillHere = idIn(new URLSearchParams(window.location.search)) === null;
@@ -417,7 +426,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
             const link = event.type === "done" && !event.isPartial ? findLinkToOpen(content, answer) : null;
             // Ako je u međuvremenu otvoreno nešto drugo, ostaje samo link.
             const isWatching =
-              document.visibilityState === "visible" && !document.querySelector("dialog[open]") &&
+              document.visibilityState === "visible" && !document.querySelector(follow ? "dialog[open]" : "dialog[open]:not([data-docked])") &&
               idIn(new URLSearchParams(window.location.search)) === savedIn;
             if (link && isWatching) openLink.current(link);
           }
@@ -482,10 +491,11 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   };
 
   const startTalk = (from: { x: number; y: number }) => {
+    if (talk) return dockTalk(false);
     const obstacle = findObstacle();
     if (obstacle) return showToast({ message: obstacle });
     stopReading();
-    setTalk({ from, after: messages.at(-1)?.id ?? null });
+    setTalk({ from, after: messages.at(-1)?.id ?? null, isDocked: true, chats: [chatId] });
   };
   /** Zadnji odgovor iz razgovora glasom, zbog izmena koje čekaju potvrdu. */
   const talked = talk && !active && last && last.id !== talk.after ? last : null;
@@ -540,7 +550,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   });
 
   return (
-    <div ref={root} className={styles.chat} data-chat>
+    <div ref={root} className={styles.chat} data-chat data-docked={talk?.isDocked || undefined}>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1>
@@ -612,6 +622,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
               last={lastChat}
               text={text}
               isIncognito={isIncognito}
+              isTalking={talk?.isDocked ?? false}
               privacy={settings.isPrivate ? null : { isPrivate: isNewPrivate, onChange: setIsNewPrivate }}
               seesPlanner={settings.seesPlanner}
               onIncognito={setIsNewIncognito}
@@ -674,6 +685,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
                         if (isReading && readId === message.id) return stopReading();
                         setReadId(message.id);
                         // Sa oznakom bloka čitanje preskače i prikaz koji je model poslao bez nje.
+                        talkHandle.current?.pause();
                         void startReading(readAnswer(joinAnswer(splitAnswer(message.content))));
                       }}
                     >
@@ -751,10 +763,16 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
             </div>
           )}
           {chat?.kind === "main" && !isEmpty && !active && <News channels={channels.filter(({ isUnread }) => isUnread)} />}
+          <div className={styles.dockSpace} />
         </div>
       </div>
       {talk && (
         <Talk
+          ref={talkHandle}
+          above={bottom}
+          isDocked={talk.isDocked}
+          onDock={dockTalk}
+          isBusy={active !== null}
           from={talk.from}
           ask={(question, follow) => void ask("send", question, [], model, null, follow)}
           stop={() => stop?.()}
@@ -767,7 +785,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
       </PlannerRefs>
       </OpenHere>
 
-      <div className={styles.bottom}>
+      <div ref={bottom} className={styles.bottom}>
         {isAway && (
           <button type="button" className={styles.down} aria-label="Na dno" title="Na dno" onClick={toBottom}>
             <ArrowDown size={20} aria-hidden="true" />
@@ -798,7 +816,10 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
               if (file.url) URL.revokeObjectURL(file.url);
               setFiles((current) => current.filter(({ key }) => key !== file.key));
             }}
-            onDictate={stopReading}
+            onDictate={() => {
+              stopReading();
+              talkHandle.current?.pause();
+            }}
             isPreparing={preparing > 0}
             web={webFor(model)}
             onWeb={() => (model.provider === "nvidia" ? setIsWebOpen(true) : setWeb(web === "off" ? "search" : "off"))}

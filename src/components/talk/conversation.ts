@@ -24,6 +24,8 @@ type Rajka = {
   ask: (question: string, follow: Follow) => void;
   /** Zaustavlja odgovor koji se još piše. */
   stop: () => void;
+  /** Da li Rajka upravo odgovara na nešto iz ovog chata, pa i na upisano pitanje. */
+  isBusy: boolean;
 };
 
 /** Odgovor koji još stiže, i čekanje na njegov nastavak. */
@@ -186,10 +188,16 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
     }
   };
 
+  /** Posle pauze je u chatu možda upisano novo pitanje, a server ne prima dva odjednom. */
+  const resume = () => {
+    if (!isAnswering && getRajka().isBusy) getRajka().stop();
+    hear();
+  };
+
   return {
-    start: hear,
+    start: resume,
     /** Dodir na Rajku: kaže da je rečenica gotova, prekida je, ili nastavlja razgovor. */
-    tap: () => (state === "listening" ? finishListening() : hear()),
+    tap: () => (state === "listening" ? finishListening() : state === "paused" ? resume() : hear()),
     pause: () => pause(),
     close: halt,
     /** Jačina Rajkinog glasa u ovom trenutku, od 0 do 1. */

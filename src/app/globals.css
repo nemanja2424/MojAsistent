@@ -25,6 +25,7 @@
   --backdrop: rgb(0 0 0 / 65%);
   --radius: 0.75rem;
   --nav-height: 4rem;
+  --dock: 8.25rem; /* mesto za spuštenu Rajku iznad polja za pisanje */
 }
 
 /* Svetla tema. Stoji dva puta, jer „Kao uređaj“ važi samo uz media upit: menjaj oba spiska. */

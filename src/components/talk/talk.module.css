@@ -1,5 +1,9 @@
-/* Preko chata i navigacije, a ispod obaveštenja. */
+/*
+ * Preko chata i navigacije, a ispod obaveštenja.
+ * --down je 0 dok je Rajka na celom ekranu, a 1 kad je spuštena iznad polja za pisanje. --above, --fall i --small meri Talk.tsx.
+ */
 .talk {
+  --down: 0;
   position: fixed;
   inset: 0;
   z-index: 11;
@@ -10,8 +14,41 @@
   margin: 0;
   padding: calc(1.5rem + env(safe-area-inset-top)) 1.5rem calc(1.75rem + env(safe-area-inset-bottom));
   border: 0;
-  background: radial-gradient(circle at 50% 34%, var(--glow), var(--background) 62%);
+  overflow: hidden;
+  background: none;
   color: var(--text);
+}
+
+.talk[data-docked] {
+  --down: 1;
+  pointer-events: none; /* chat iza nje radi */
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at 50% 34%, var(--glow), var(--background) 62%);
+  opacity: calc(1 - var(--down));
+}
+
+.words,
+.controls,
+.grip {
+  opacity: calc(1 - 2.5 * var(--down));
+}
+
+.talk[data-docked]:not([data-dragging]) :is(.scene, .words, .controls, .grip),
+.talk:not([data-docked], [data-dragging]) .dock {
+  visibility: hidden;
+}
+
+.talk[data-moving] .rajka {
+  transition: transform 380ms cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+.talk[data-moving] :is(.scene, .words, .controls, .grip, .dock) {
+  transition: opacity 320ms ease, visibility 320ms;
 }
 
 .talk[open] {
@@ -30,6 +67,8 @@
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
+  pointer-events: auto;
+  transform: translateY(calc(var(--fall, 0px) * var(--down))) scale(calc(1 - (1 - var(--small, 1)) * var(--down)));
   animation: arrive 620ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
 }
 
@@ -72,6 +111,11 @@
   opacity: calc(0.45 + 0.55 * var(--level));
   scale: calc(0.92 + 0.2 * var(--level));
   transition: none;
+}
+
+/* Spuštena ima manje mesta, pa krugovi ne prelaze preko polja za pisanje. */
+.talk[data-docked] .waves {
+  scale: 0.8;
 }
 
 /* Krugovi se skupljaju ka njoj dok sluša, a šire od nje dok priča. */
@@ -312,14 +356,92 @@
   color: var(--primary);
 }
 
-.controls button:active {
+.controls button:active,
+.dock button:active,
+.grip:active {
   opacity: 0.7;
+}
+
+/* Pokazuje da može da se povuče nadole, a radi i kao dugme. */
+.grip {
+  position: absolute;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 2.75rem;
+  margin-left: -1.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.dock {
+  position: absolute;
+  right: 0;
+  bottom: var(--above, 0px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 28rem;
+  height: var(--dock);
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  opacity: calc(3 * var(--down) - 2);
+}
+
+.dock button {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.talk[data-docked] .dock button {
+  pointer-events: auto;
+}
+
+.dock button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--selected);
+  color: var(--primary);
+}
+
+/* Stanje se vidi po Rajki, pa ga čita samo čitač ekrana. Greška se vidi iznad nje. */
+.dock p {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.875rem;
+  text-align: center;
+  translate: -50% 0;
+}
+
+.dock p:not([data-problem]) {
+  clip-path: inset(50%);
 }
 
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(35dvh) scale(0.15);
+    transform: translateY(calc(35dvh * (1 - var(--down)) + var(--fall, 0px) * var(--down))) scale(0.15);
   }
 }
 
@@ -416,12 +538,17 @@
 }
 
 @media (hover: hover) {
+  .dock button:hover,
   .controls button:hover {
     border-color: var(--primary);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .talk[data-moving] :is(.rajka, .scene, .words, .controls, .grip, .dock) {
+    transition: none;
+  }
+
   .rajka,
   .caption,
   .head,

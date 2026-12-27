@@ -3,15 +3,18 @@ import { placeSpoken } from "@/lib/dictation-text";
 import { toLatin } from "@/lib/latin";
 import { useApp } from "../AppProvider";
 import { isAndroidApp } from "../nativeApp";
+import { useAwake } from "../useAwake";
 import { describeEnd, findObstacle, listen, type Listening } from "../speechInput";
 
 /** Koliko se posle zaustavljanja čeka ostatak teksta. */
 const STOP_LIMIT = 3000;
-/** Posle toliko tišine se gasi i više se ne pali samo. */
-const SILENCE_LIMIT = 60_000;
+/** Koliko tišine jedno slušanje trpi, gde telefon to ume. Posle toga samo počinje novo. */
+const SILENCE = 60_000;
 /** Kad telefon ili pregledač odmah javi tišinu, malo se sačeka pre novog slušanja. */
 const TOO_SHORT = 1000;
 const RESTART_DELAY = 400;
+/** Posle prekida veze. Kraće je od UNMUTE_DELAY u DictationPlugin.java, da se ne čuje signal. */
+const RETRY_DELAY = 1200;
 
 type Session = {
   /** Šta je u polju stajalo pre i posle kursora. */
@@ -23,11 +26,15 @@ type Session = {
   /** null dok se čeka novo slušanje. */
   listening: Listening | null;
   isStopping: boolean;
+  /** Prepoznavanje je bar jednom radilo, pa je greška verovatno prolazna. */
+  hasWorked: boolean;
+  /** Za ovaj prekid je već javljeno. */
+  isWarned: boolean;
 };
 
 const spokenIn = ({ done, current }: Session) => `${done} ${current}`;
 
-/** Govor ide u polje dok traje, na mesto kursora. Prepoznavanje staje na svakoj pauzi, pa se sluša dalje dok ne prođe ceo minut tišine. */
+/** Govor ide u polje dok traje, na mesto kursora. Prepoznavanje staje na svakoj pauzi, pa se odmah sluša dalje. Ne gasi se samo, koliko god tišina trajala. */
 export function useDictation({ field, text, onText, onStart }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -38,7 +45,6 @@ export function useDictation({ field, text, onText, onStart }: {
   const [state, setState] = useState<"off" | "on" | "stopping">("off");
   const session = useRef<Session | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
   const write = useRef(onText);
   useEffect(() => {
     write.current = onText;
@@ -46,7 +52,6 @@ export function useDictation({ field, text, onText, onStart }: {
 
   const finish = useCallback(() => {
     clearTimeout(timer.current);
-    clearTimeout(silence.current);
     session.current = null;
     setState("off");
   }, []);
@@ -65,15 +70,9 @@ export function useDictation({ field, text, onText, onStart }: {
     if (own.isStopping || !own.listening) return cancel();
     own.isStopping = true;
     setState("stopping");
-    clearTimeout(silence.current);
     timer.current = setTimeout(cancel, STOP_LIMIT);
     own.listening.stop();
   }, [cancel]);
-
-  const waitForSpeech = () => {
-    clearTimeout(silence.current);
-    silence.current = setTimeout(stop, SILENCE_LIMIT);
-  };
 
   const hear = (own: Session) => {
     own.current = "";
@@ -81,7 +80,8 @@ export function useDictation({ field, text, onText, onStart }: {
       onText: (heard) => {
         if (session.current !== own) return;
         own.current = toLatin(heard);
-        if (!own.isStopping) waitForSpeech();
+        own.hasWorked = true;
+        own.isWarned = false;
         write.current(placeSpoken(own.before, spokenIn(own), own.after).text);
       },
       onEnd: (reason, duration) => {
@@ -95,11 +95,18 @@ export function useDictation({ field, text, onText, onStart }: {
           timer.current = setTimeout(() => hear(own), RESTART_DELAY);
           return;
         }
+        // Kratak prekid veze ne gasi mikrofon.
+        if (own.hasWorked && !own.isStopping && (reason === "network" || reason === "failed")) {
+          if (!own.isWarned) showToast({ message: "Prepoznavanje govora se prekinulo. Mikrofon ostaje uključen i pokušava ponovo." });
+          own.isWarned = true;
+          timer.current = setTimeout(() => hear(own), RETRY_DELAY);
+          return;
+        }
         finish();
         if (isPause || own.isStopping || reason === "stopped") return;
         showToast({ message: describeEnd(reason) });
       },
-    }, SILENCE_LIMIT);
+    }, SILENCE);
   };
 
   const start = () => {
@@ -111,12 +118,11 @@ export function useDictation({ field, text, onText, onStart }: {
     const own: Session = {
       before: isWriting ? text.slice(0, element.selectionStart) : text,
       after: isWriting ? text.slice(element.selectionEnd) : "",
-      done: "", current: "", listening: null, isStopping: false,
+      done: "", current: "", listening: null, isStopping: false, hasWorked: false, isWarned: false,
     };
     onStart();
     session.current = own;
     setState("on");
-    waitForSpeech();
     hear(own);
   };
 
@@ -131,6 +137,7 @@ export function useDictation({ field, text, onText, onStart }: {
   }, [text, field]);
 
   const isOn = state !== "off";
+  useAwake(isOn);
   useEffect(() => {
     if (!isOn) return;
     const onKeyDown = (event: KeyboardEvent) => {

@@ -9,11 +9,17 @@
 /* Dok je otvorena tastatura, navigacije nema, pa njeno mesto dobija razgovor. */
 :global(html[data-keyboard]) {
   --nav-height: 0rem;
+  --dock: 6rem;
 }
 
 /* Obaveštenje stoji iznad polja za pisanje. */
 :global(body):has([data-chat]) {
   --nav-offset: 7.5rem;
+}
+
+/* Spuštena Rajka stoji iznad polja za pisanje, a obaveštenje iznad nje. */
+:global(body):has(.chat[data-docked]) {
+  --nav-offset: calc(7.5rem + var(--dock));
 }
 
 /* Traka za čitanje naglas stoji između polja za pisanje i navigacije. */
@@ -127,7 +133,17 @@
   gap: 1rem;
   max-width: var(--column);
   margin: 0 auto;
-  padding: calc(5.25rem + env(safe-area-inset-top)) 1.25rem 1.25rem;
+  padding: calc(5.25rem + env(safe-area-inset-top)) 1.25rem 0.25rem; /* ostatak je razmak ispred mesta za Rajku */
+}
+
+/* Kad se Rajka spusti, razgovor se podigne da ne prekrije njegovo dno. */
+.dockSpace {
+  height: 0;
+  transition: height 320ms ease;
+}
+
+.chat[data-docked] .dockSpace {
+  height: var(--dock);
 }
 
 .question {
@@ -649,6 +665,25 @@
   position: relative;
   flex: none;
   padding: 0 calc(var(--side) + 0.75rem) 0.75rem;
+  isolation: isolate;
+}
+
+/* Providan zlatni sjaj levo, desno i malo iznad spuštene Rajke. Iza polja za pisanje je, a preko razgovora. */
+.bottom::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--dock) - 1.5rem) 0 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse min(66%, 30rem) calc(var(--dock) * 0.6 + 1.5rem) at 50% calc(var(--dock) * 0.6 + 1.5rem), color-mix(in srgb, var(--gold) 40%, transparent), transparent),
+    linear-gradient(to bottom, transparent, var(--background) calc(var(--dock) * 0.75 + 1.5rem));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.chat[data-docked] .bottom::before {
+  opacity: 1;
 }
 
 /* Inkognito chat: šta će biti sa njim i dugme koje ga čuva. */
@@ -683,6 +718,17 @@
   border-radius: 50%;
   background: var(--raised);
   cursor: pointer;
+}
+
+.chat[data-docked] .down {
+  bottom: calc(100% + var(--dock) + 0.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dockSpace,
+  .bottom::before {
+    transition: none;
+  }
 }
 
 .composer {
