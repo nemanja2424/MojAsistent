@@ -154,6 +154,8 @@ export type ChatMessage = {
   isPartial: boolean;
   /** Podela posle koje je Rajka ovo napisala sama, kad su njeni poslovi završeni. null za običan odgovor. */
   jobGroupId: string | null;
+  /** Celi rezultati tih poslova. Tekst poruke je samo njihov sažetak. */
+  results: { id: string; title: string; text: string }[];
   /** Kanal u koji ovaj odgovor iz „Sve“ može da se premesti, dok se ne odbije. */
   fits: { id: string; name: string } | null;
   files: ChatFile[];

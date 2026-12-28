@@ -52,8 +52,8 @@ const CHANNELS: Row[] = [
 const JOBS: Row[] = [
   ["Čemu služe", "U kanalima i u „Sve“ Rajka odmah kaže da radi na tome, a posao ide u pozadinu. Istraživanje, plan ili duži tekst tako ne zaustavljaju razgovor.", ListChecks],
   ["Rade u pozadini", "Do tri istovremeno, ostali čekaju red. Rade i kad zatvoriš aplikaciju, a ti u kanalu normalno pišeš dalje.", Layers],
-  ["Šta odgovara odmah", "Kratka pitanja, dogovor, obaveze, navike i podsetnike. U običnom chatu i dalje sve radi odmah, a glasom u pozadinu ide samo ono što dugo traje.", MessageCircle],
-  ["Nastavak", "Kad je gotovo, Rajka ti sama napiše odgovor i stiže ti obaveštenje. Naziv iznad odgovora otvara ceo rezultat. Ako treba još, zadaje sledeće, najviše tri puta zaredom, a onda te pita.", RefreshCw],
+  ["Šta odgovara odmah", "Kratka pitanja, dogovor, obaveze, navike i podsetnike. U kanalima piše kratko, kao u dopisivanju. U običnom chatu i dalje sve radi odmah.", MessageCircle],
+  ["Nastavak", "Kad je gotovo, Rajka napiše kratak sažetak, a ispod njega stoji ceo rezultat. Stiže ti i obaveštenje. U razgovoru glasom kaže samo sažetak, pa opet sluša. Ako treba još, zadaje sledeće, najviše tri puta zaredom, a onda te pita.", RefreshCw],
   ["Gde se vide", "U listi, strelica pored kanala širi njegove poslove: prvo oni u toku, pa završeni. Dodir otvara zadatak, korake, izvore i rezultat. Tu se ne piše, samo zaustavlja ili pokreće ponovo.", List],
   ["Šta smeju", "Samo traže, čitaju i pišu. Obaveze i navike ne menjaju. Koriste model i internet izabran u kanalu, pa za sve sa interneta uključi globus. I „Rajka istražuje“ tu radi u pozadini. U zajedničkom kanalu ih vidi i drugi nalog.", ShieldCheck],
 ];

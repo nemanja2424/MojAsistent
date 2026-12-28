@@ -21,8 +21,8 @@ const DOCKED_SIZE = 0.8;
 const DISTANCE = 0.25;
 const SPEED = 0.5;
 
-/** Pauza kad chat preuzme mikrofon ili zvuk. */
-export type TalkHandle = { pause: () => void };
+/** Pauza kad chat preuzme mikrofon ili zvuk, i poruka koju je Rajka napisala sama. */
+export type TalkHandle = Pick<TalkControls, "pause" | "tell">;
 
 type Props = {
   ref: Ref<TalkHandle>;
@@ -32,6 +32,8 @@ type Props = {
   /** Mora da bude ista funkcija u svakom iscrtavanju. */
   onDock: (isDocked: boolean) => void;
   isBusy: boolean;
+  /** Rade poslovi u pozadini. */
+  isWaiting: boolean;
   /** Sredina dugmeta iz koga se razgovor širi i u koje se vraća. */
   from: { x: number; y: number };
   ask: (question: string, follow: Follow) => void;
@@ -127,7 +129,7 @@ function glide(element: HTMLElement) {
 }
 
 /** Razgovor glasom preko chata. Nije strana: širi se iz dugmeta, a pitanja i odgovori ostaju u chatu ispod. */
-export function Talk({ ref, above, isDocked, onDock, isBusy, from, ask, stop, thinking, onClose, children }: Props) {
+export function Talk({ ref, above, isDocked, onDock, isBusy, isWaiting, from, ask, stop, thinking, onClose, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const face = useRef<HTMLButtonElement>(null);
   const words = useRef<HTMLDivElement>(null);
@@ -137,9 +139,9 @@ export function Talk({ ref, above, isDocked, onDock, isBusy, from, ask, stop, th
   const talk = useRef<TalkControls>(null);
   const isClosing = useRef(false);
   const [view, setView] = useState<TalkView>({ state: "listening", caption: "", problem: "" });
-  const rajka = useRef({ ask, stop, isBusy });
+  const rajka = useRef({ ask, stop, isBusy, isWaiting });
   useEffect(() => {
-    rajka.current = { ask, stop, isBusy };
+    rajka.current = { ask, stop, isBusy, isWaiting };
   });
 
   // Širenje iz dugmeta. `show`, a ne `showModal`, da se obaveštenja i dalje vide iznad.
@@ -199,7 +201,7 @@ export function Talk({ ref, above, isDocked, onDock, isBusy, from, ask, stop, th
   const getFall = useCallback(() => fall.current, []);
   useDockSwipe(dialog, words, getFall, isDocked, onDock);
 
-  useImperativeHandle(ref, () => ({ pause: () => talk.current?.pause() }), []);
+  useImperativeHandle(ref, () => ({ pause: () => talk.current?.pause(), tell: (text) => talk.current?.tell(text) }), []);
 
   useEffect(() => {
     const controls = createTalk(player.current!, () => rajka.current, setView);

@@ -26,6 +26,8 @@ type Rajka = {
   stop: () => void;
   /** Da li Rajka upravo odgovara na nešto iz ovog chata, pa i na upisano pitanje. */
   isBusy: boolean;
+  /** Rade poslovi u pozadini, pa će se uskoro sama javiti. */
+  isWaiting: boolean;
 };
 
 /** Odgovor koji još stiže, i čekanje na njegov nastavak. */
@@ -50,6 +52,7 @@ function createAnswer(signal: AbortSignal) {
 
 /**
  * Razgovor glasom: sluša do pauze, pita Rajku, čita odgovor rečenicu po rečenicu dok stiže, pa sluša ponovo.
+ * Kad sama ima šta da kaže, npr. posle posla u pozadini, sačeka da sagovornik završi, pa kaže i sluša dalje.
  * Dok ona priča mikrofon je ugašen, jer bi čula samu sebe. `getRajka` uvek vraća najnovije funkcije chata.
  */
 export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show: (view: TalkView) => void) {
@@ -63,6 +66,12 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
   let isAnswering = false;
   let answered: Promise<void> = Promise.resolve();
   let levels: number[] = [];
+  /** Šta je do sada rečeno u ovom slušanju. */
+  let heard = "";
+  /** Pauza zbog tišine. Iz nje se Rajka sama javlja, a iz one koju je izabrao korisnik ne. */
+  let isDozing = false;
+  /** Poruke koje je Rajka napisala sama, a još ih nije rekla. */
+  let news: string[] = [];
 
   const change = (next: TalkState, caption = "", problem = "") => {
     state = next;
@@ -71,26 +80,32 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
 
   const halt = () => {
     clearTimeout(timer);
-    const [heard, spoken] = [listening, speaking];
+    const [ears, voice] = [listening, speaking];
     listening = speaking = null;
     levels = [];
+    heard = "";
+    isDozing = false;
     turn += 1;
-    heard?.cancel();
-    spoken?.abort();
+    ears?.cancel();
+    voice?.abort();
     player.pause();
     return turn;
   };
 
   const pause = (problem = "") => {
     halt();
+    news = [];
     change("paused", "", problem);
+  };
+  const doze = () => {
+    pause();
+    isDozing = true;
   };
 
   const hear = () => {
     const mine = halt();
     if (isAnswering) getRajka().stop();
     const until = Date.now() + PATIENCE;
-    let heard = "";
     let isFinishing = false;
     const end = () => (heard ? void answer(heard) : pause());
     finishListening = () => {
@@ -113,7 +128,8 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
           if (reason === "stopped" && !isFinishing) return pause();
           if (heard || isFinishing) return end();
           if (reason !== null && reason !== "silence") return pause(describeEnd(reason));
-          if (Date.now() > until) return pause();
+          // Dok posao traje sluša i dalje, da razgovor ne stane pre nego što se Rajka javi.
+          if (Date.now() > until && !getRajka().isWaiting) return doze();
           timer = setTimeout(start, LISTEN_DELAY);
         },
       });
@@ -160,6 +176,30 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
     }
   };
 
+  /** Čita do kraja, pa kaže ono što je u međuvremenu stiglo, ili sluša. */
+  const speak = async (text: ReturnType<typeof createAnswer>, signal: AbortSignal) => {
+    const mine = turn;
+    try {
+      await read(text, signal);
+      if (mine === turn) proceed();
+    } catch (error) {
+      if (mine === turn) pause(describeVoiceError(error));
+    }
+  };
+
+  const proceed = () => {
+    const text = news.shift();
+    if (text === undefined) return hear();
+    halt();
+    const controller = new AbortController();
+    speaking = controller;
+    const whole = createAnswer(controller.signal);
+    whole.write(text);
+    whole.finish();
+    change("thinking");
+    void speak(whole, controller.signal);
+  };
+
   const answer = async (question: string) => {
     const mine = halt();
     change("thinking", question);
@@ -180,12 +220,7 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
         arriving.finish();
       },
     });
-    try {
-      await read(arriving, controller.signal);
-      if (mine === turn) hear();
-    } catch (error) {
-      if (mine === turn) pause(describeVoiceError(error));
-    }
+    await speak(arriving, controller.signal);
   };
 
   /** Posle pauze je u chatu možda upisano novo pitanje, a server ne prima dva odjednom. */
@@ -199,6 +234,12 @@ export function createTalk(player: HTMLAudioElement, getRajka: () => Rajka, show
     /** Dodir na Rajku: kaže da je rečenica gotova, prekida je, ili nastavlja razgovor. */
     tap: () => (state === "listening" ? finishListening() : state === "paused" ? resume() : hear()),
     pause: () => pause(),
+    /** Rajka se javila sama. Posle pauze koju je izabrao korisnik poruka ostaje samo u chatu. */
+    tell: (text: string) => {
+      if (state === "paused" && !isDozing) return;
+      news.push(text);
+      if (state === "paused" || (state === "listening" && !heard)) proceed();
+    },
     close: halt,
     /** Jačina Rajkinog glasa u ovom trenutku, od 0 do 1. */
     getLevel: () => (state === "speaking" && !player.paused ? (levels[Math.floor(player.currentTime / LEVEL_STEP)] ?? 0) : 0),

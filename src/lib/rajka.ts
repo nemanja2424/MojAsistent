@@ -105,12 +105,17 @@ const LANGUAGE_RULE: Record<Language, string> = {
 const hasVisuals = (text: string) => splitAnswer(text).some(({ kind }) => kind !== "text");
 
 /** Stoji poslednje, jer važi i preko pravila za izvore, linkove i dužinu. */
-const SPOKEN_RULES = `Voice conversation, which overrides every rule above about length and format:
+const spokenRules = (isChat: boolean) => `Voice conversation, which overrides every rule above about length and format:
 - The user is talking to you, and your answer is read aloud. Their message comes from speech recognition, so punctuation is missing and a word may be misheard: work out what they meant, and ask only when you cannot.
 - Reply as in a conversation, with the main thing first: usually one to three short sentences. Say more only when they ask for details, and then at most about eight sentences. Ask a question back only when you need the answer.
 - Only plain sentences: no lists, tables, headings, bold, code, links, source links or emoji. Say several things in one sentence instead of listing them.
 - Links do not open during the conversation, so never say that you are opening something: say where it is.
-- When they need something that has to be seen, such as code or a table, say in one sentence what it would be and that you can write it when they go back to typing.`;
+- When they need something that has to be seen, such as code or a table, say in one sentence ${isChat ? "that a background job is making it and that it will open in the chat" : "what it would be and that you can write it when they go back to typing"}.`;
+/** U kanalu i u „Sve“ se dopisuje, pa ovo važi i preko izabrane dužine odgovora. */
+const CHAT_RULES = `This conversation is like texting with a friend, which overrides every rule above about length and format:
+- Write relaxed, warm and to the point, usually one to three short sentences, in words people use when they talk. No introduction, no headings, tables or bold, and no summary at the end.
+- Use a short list only for the user's tasks, habits or reminders, or when they ask for a list. Anything longer is work for a background job.
+- Do not end every message with a question or an offer.`;
 
 const OFFLINE_RULE = "You have no internet access.";
 const JOBS_ONLINE_RULE = "You do not search the web by yourself here: background jobs do that.";
@@ -139,11 +144,11 @@ const NO_TALKS_RULE = "In this chat you cannot see the user's other chats and ch
 const refusesTools = new Set<string>();
 
 /** `isDirect` znači da model sam poziva alate za obaveze. */
-function instructions(turns: Turn[], summary: string, today: Day, { model, visuals, guide, web, planner, place, memories, about, rules, answerLength, spoken, language: known }: AnswerSettings, isDirect: boolean): string {
+function instructions(turns: Turn[], summary: string, today: Day, { model, visuals, guide, web, planner, place, memories, about, rules, answerLength, spoken, isChat = false, language: known }: AnswerSettings, isDirect: boolean): string {
   const isOnline = web !== "off";
   const hasOnlineJobs = !isOnline && planner?.jobs != null && planner.jobs.choice.web !== "off";
   const drewBefore = turns.some(({ role, content }) => role === "assistant" && hasVisuals(content));
-  const extraRules = [place, isOnline ? (model.provider === "chatgpt" ? WEB_RULES : RESULTS_RULES) : "", planner ? plannerRules(planner, isDirect) : "", visuals ? VISUAL_RULES : drewBefore ? NO_VISUALS_RULE : "", guide ?? "", memories ? MEMORY_RULE : NO_MEMORY_RULE, describePersonal({ about, rules, memories }), spoken ? SPOKEN_RULES : ""].filter(Boolean);
+  const extraRules = [place, isOnline ? (model.provider === "chatgpt" ? WEB_RULES : RESULTS_RULES) : "", planner ? plannerRules(planner, isDirect) : "", visuals ? VISUAL_RULES : drewBefore ? NO_VISUALS_RULE : "", guide ?? "", memories ? MEMORY_RULE : NO_MEMORY_RULE, describePersonal({ about, rules, memories }), spoken ? spokenRules(isChat) : isChat ? CHAT_RULES : ""].filter(Boolean);
   const language = known ?? turns
     .filter((turn) => turn.role === "user")
     .reduceRight<Language | null>((found, turn) => found ?? detectLanguage(turn.content), null);
@@ -160,7 +165,7 @@ When replying in Serbian:
 - Use only real, common Serbian words and correct cases.
 
 Answers:
-- ${spoken ? "Keep it short, as in a spoken conversation." : LENGTH_RULES[answerLength]}
+- ${spoken || isChat ? "Keep it short, as in a conversation." : LENGTH_RULES[answerLength]}
 - If you do not know something${isOnline ? " and cannot find it" : hasOnlineJobs ? " and a background job cannot find it" : ", are not sure, or it needs fresh data (news, prices, results, exchange rates)"}, say so plainly. Never invent facts, sources, plots or quotes. ${isOnline ? "" : `${hasOnlineJobs ? JOBS_ONLINE_RULE : OFFLINE_RULE} `}${planner?.seesTasks ? "" : NO_PLANNER_RULE}${planner?.talks ? "" : ` ${NO_TALKS_RULE}`}
 - When calculating, work step by step and check the result.
 - ${spoken ? "Plain sentences only." : "Use Markdown when it helps: short lists, tables, and code blocks with the language name."} Never use LaTeX or HTML.
@@ -318,8 +323,8 @@ export type AnswerSettings = Thinking & Personal & {
   memories: string[] | null;
   /** Posao u pozadini. */
   isJob?: boolean;
-  /** Odgovor posle završenih poslova, pa sme da bude dug kao njihovi rezultati. */
-  isFollowUp?: boolean;
+  /** Kanal ili „Sve“: dopisivanje, sa kratkim porukama. */
+  isChat?: boolean;
   /** Jezik odgovora, kad poslednju poruku nije napisao korisnik. */
   language?: Language;
 };
@@ -378,9 +383,9 @@ export async function askData(rules: string, material: string, { log, ...options
 type Describe = (isDirect: boolean) => string;
 
 async function* askNvidia(describe: Describe, turns: Turn[], options: AnswerOptions): AsyncGenerator<AnswerPart> {
-  const { model, think, visuals, guide, web, creditCap, today, log, signal, findings, planner, isJob, isFollowUp } = options;
+  const { model, think, visuals, guide, web, creditCap, today, log, signal, findings, planner, isJob } = options;
   const system = describe(false);
-  const maxTokens = think ? 12_000 : isJob || isFollowUp ? 8000 : visuals || findings || web === "research" || web === "deep" ? 6000 : 3000;
+  const maxTokens = think ? 12_000 : isJob ? 8000 : visuals || findings || web === "research" || web === "deep" ? 6000 : 3000;
   const looked =
     planner && !findings
       ? yield* lookUp(

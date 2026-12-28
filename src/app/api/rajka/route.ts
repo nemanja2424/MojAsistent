@@ -7,6 +7,7 @@ import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
 import { ChatError, startAnswer, type Question, type Started } from "@/lib/chats";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
+import { waitForConclusion } from "@/lib/jobs";
 import { answerTimeout, FIX_TIMEOUT } from "@/lib/rajka";
 import { getUser } from "@/lib/session";
 import { getRajkaSettings, getToday } from "@/lib/settings";
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
   const effort = findEffort(model, question.effort);
   let started: Started;
   try {
+    if (question.mode === "send" && question.chatId) await waitForConclusion(question.chatId);
     started = await startAnswer(user, { ...question, files, choice: { model: model.id, effort, think }, options: action ? null : { web: question.web, creditCap, visuals, guide } }, model.contextLimit, busySeconds(model, web));
   } catch (error) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });

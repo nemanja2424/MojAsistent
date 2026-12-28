@@ -95,6 +95,11 @@ export async function findChats(user: User, words: string[]): Promise<FoundChat[
 export async function getMessages(user: User, chatId: string): Promise<ChatMessage[]> {
   const messages = db().query<Omit<ChatMessage, "refs" | "memory" | "changes">>(
     `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.job_group_id AS "jobGroupId", m.sources, m.info, m.created_at AS "createdAt",
+            -- Posle ponovljenog posla ista podela ima još jednu poruku, pa rezultati stoje samo uz poslednju.
+            CASE WHEN m.job_group_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM chat_messages n WHERE n.job_group_id = m.job_group_id AND n.id > m.id)
+                 THEN coalesce((SELECT json_agg(json_build_object('id', j.id::text, 'title', j.title, 'text', j.result) ORDER BY j.id)
+                                FROM jobs j WHERE j.group_id = m.job_group_id AND j.state = 'done' AND j.result <> ''), '[]')
+                 ELSE '[]' END AS results,
             CASE WHEN c.owner_id = $1 THEN (SELECT json_build_object('id', t.id::text, 'name', t.title) FROM chats t WHERE t.id = m.fits_chat_id AND (t.owner_id = $1 OR NOT t.is_private)) END AS fits,
             coalesce((SELECT json_agg(json_build_object('id', f.id::text, 'name', f.name, 'kind', f.kind) ORDER BY f.id)
                       FROM chat_files f WHERE f.message_id = m.id), '[]') AS files

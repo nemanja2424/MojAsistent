@@ -4,7 +4,9 @@ import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Clock, ListChecks, 
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { describeJob, sortJobs, type JobGroup, type JobRow, type JobState } from "@/lib/jobs-text";
+import type { ChatMessage } from "@/lib/types";
 import { useApp } from "../AppProvider";
+import { Answer } from "./visuals/Answer";
 import styles from "./jobs.module.css";
 
 const ICONS: Record<JobState, LucideIcon> = {
@@ -49,7 +51,7 @@ export function JobsCard({ group: { jobs } }: { group: JobGroup }) {
   );
 }
 
-/** Iznad odgovora koji je Rajka napisala sama. Naziv otvara posao, u kome je ceo rezultat. */
+/** Iznad sažetka koji je Rajka napisala sama. Naziv otvara posao. */
 export function FinishedJobs({ group }: { group: JobGroup | undefined }) {
   return (
     <p className={styles.after}>
@@ -67,6 +69,16 @@ export function FinishedJobs({ group }: { group: JobGroup | undefined }) {
       </span>
     </p>
   );
+}
+
+/** Ispod sažetka: ceo rezultat svakog posla. */
+export function JobResults({ results }: Pick<ChatMessage, "results">) {
+  return results.map(({ id, title, text }) => (
+    <section key={id} className={styles.whole} aria-label={title}>
+      {results.length > 1 && <h3>{title}</h3>}
+      <Answer text={text} />
+    </section>
+  ));
 }
 
 /** Koliko se završenih vidi odmah. */

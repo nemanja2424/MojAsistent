@@ -58,9 +58,9 @@ export async function prepareAnswer(
   const { chosen: near, rest } = chooseMemories(known, turns.slice(-5).map(({ content }) => content).join("\n"), MEMORIES_IN_PROMPT);
   // U zajedničkom razgovoru ispred poruke stoji ime.
   const said = isShared ? turns.map(({ content, ...turn }) => ({ ...turn, content: turn.role === "user" ? content.replace(/^[^:\n]{1,60}: /, "") : content })) : turns;
-  const when: HandOff | null = kind === "chat" || isTask || (continuing && !continuing.canDelegate) ? null : continuing ? "next" : spoken ? "big" : "always";
-  // U kanalu samo razgovara i zadaje, pa odgovara odmah: bez pretrage i dugog razmišljanja. Ono što je izabrano koriste poslovi.
-  const isQuick = when === "always";
+  const when: HandOff | null = kind === "chat" || isTask || (continuing && !continuing.canDelegate) ? null : continuing ? "next" : "always";
+  // U kanalu i u „Sve“ se dopisuje i zadaje, pa odgovara odmah i kratko: bez pretrage, prikaza i dugog razmišljanja. Ono što je izabrano koriste poslovi.
+  const isChat = kind !== "chat" && !isTask;
   // Šta je traženo gleda se po korisnikovoj poruci, a ne po rezultatima poslova, u kojima ima i teksta sa interneta.
   const asked = continuing ? [{ role: "user" as const, content: continuing.request, files: [] }] : said;
   const [planner, channels, talks] = await Promise.all([
@@ -79,8 +79,8 @@ export async function prepareAnswer(
   ].filter(Boolean).join("\n\n");
   return {
     options: {
-      model, think: choice.think && !isQuick, effort: isQuick && choice.effort ? findEffort(model, "low") : choice.effort, web: isQuick ? "off" : web,
-      visuals: choice.visuals && !spoken, creditCap: choice.creditCap, guide: guide ? describeApp({ ...user, settings }) : null, spoken, planner, place, isFollowUp: continuing !== null,
+      model, think: choice.think && !isChat, effort: isChat && choice.effort ? findEffort(model, "low") : choice.effort, web: isChat ? "off" : web,
+      visuals: choice.visuals && !spoken && !isChat, creditCap: choice.creditCap, guide: guide ? describeApp({ ...user, settings }) : null, spoken, planner, place, isChat,
       memories: canRemember ? near : null, about: started.isIncognito ? "" : settings.about, rules: settings.rules, answerLength: settings.answerLength,
       ...(language && { language }),
     },
@@ -94,7 +94,7 @@ type Extra = {
   /** „Rajka istražuje“: izbor sa kartice i da li prvo pokazuje plan. */
   task: { action: AgentAction | null; showPlan: boolean };
   /** Nastavak posle poslova. `round` je krug koji bi počeo novom podelom, a `extraTokens` ono što ne ostaje u razgovoru. */
-  after: { groupId: string; round: number; extraTokens: number; sources: (text: string) => Source[] } | null;
+  after: { groupId: string; round: number; extraTokens: number; sources: Source[] } | null;
 };
 /** `text` je prazan kad odgovora nema. */
 export type Outcome = { answerId: string | null; text: string; problem: string; isStopped: boolean; hasJobs: boolean };
@@ -158,7 +158,7 @@ export async function writeAnswer(started: Started, today: Day, options: AnswerS
       ...summarizeLog(log), ...(agent.task && { credits: agent.task.state.credits }), firstWordMs, totalMs: Date.now() - startedAt,
     };
     const answer = cleanLinks(text.trim());
-    if (after) sources = toSources([...sources, ...after.sources(answer)]);
+    if (after && !handedOut?.list.length) sources = toSources([...sources, ...after.sources]);
     // Posle prekida se ništa ne pokreće: odgovor možda i nije rekao šta je zadato.
     const jobs = handedOut && handedOut.list.length > 0
       ? { list: handedOut.list, round: after?.round ?? 1, ownerId, choice: { ...handedOut.choice, web: jobWeb(handedOut.choice.web, handedOut.list.length === 1 && !after) } }

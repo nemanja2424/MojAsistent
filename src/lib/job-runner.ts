@@ -11,7 +11,7 @@ import {
   claimJobs, findReady, finishJob, getResults, isChatPrivate, keepAlive, postponeJob, recoverLost, releaseGroup, runningJobs, saveProgress, setWaker,
   type ClaimedJob, type ReadyGroup,
 } from "./jobs";
-import { describeFinished, describeJobPlace, MAX_JOB_ROUNDS, MAX_RUNNING, trackSteps, usedSources, type JobChoice } from "./jobs-text";
+import { describeFinished, describeJobPlace, MAX_JOB_ROUNDS, MAX_RUNNING, citedSources, trackSteps, type JobChoice } from "./jobs-text";
 import { notifyUser } from "./notifier";
 import { openPlanner } from "./planner";
 import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, type AnswerSettings } from "./rajka";
@@ -122,7 +122,7 @@ async function runJob(job: ClaimedJob) {
 }
 
 /** Kad zaključak ne uspe ni posle više pokušaja, u razgovoru ostaje bar ovo. */
-const failedText = (problem: string) => `Završila sam posao, ali odgovor nisam uspela da napišem: ${problem.charAt(0).toLowerCase()}${problem.slice(1)} Rezultat je u poslovima iznad, a odgovor možeš da mi zatražiš porukom.`;
+const failedText = (problem: string) => `Završila sam posao, ali sažetak nisam uspela da napišem: ${problem.charAt(0).toLowerCase()}${problem.slice(1)} Ono što je urađeno je ispod, a sažetak možeš da mi zatražiš porukom.`;
 
 /** Svi poslovi su gotovi: Rajka čita rezultate, pa piše zaključak ili deli sledeće. */
 async function continueGroup({ id, chatId, chatName, ownerId, round, attempts, choice }: ReadyGroup) {
@@ -130,7 +130,7 @@ async function continueGroup({ id, chatId, chatName, ownerId, round, attempts, c
   const [user, model] = await Promise.all([findUser(ownerId), findAvailableModel(choice.model)]);
   if (!user) return;
   // Bez modela se odgovor ne piše, ali se razgovor zauzima isto, da poruka o tome stane na kraj.
-  const busy = model ? (answerTimeout(model, choice.web) + FIX_TIMEOUT) / 1000 + 30 : 30;
+  const busy = model ? (answerTimeout(model, "off") + FIX_TIMEOUT) / 1000 + 30 : 30;
   const started = await startFollowUp(id, model?.contextLimit ?? 0, busy);
   if (!started) return;
   let problem = GONE_MODEL;
@@ -143,12 +143,11 @@ async function continueGroup({ id, chatId, chatName, ownerId, round, attempts, c
       const turns = [...started.turns, { role: "user" as const, content, files: [] }];
       const { options, memory } = await prepareAnswer(user, today, { ...started, turns }, "continue", {
         model, chosenModel: model, choice, guide: false, isTask: false,
-        // Rezultati su već sa interneta. ChatGPT modeli ipak smeju sami da provere, jer im pretraga ne troši kredite.
-        web: model.provider === "nvidia" ? "off" : choice.web, spoken: false, settings, language: detectLanguage(started.request) ?? "sr",
+        web: "off", spoken: false, settings, language: detectLanguage(started.request) ?? "sr",
       }, { request: started.request, changedIn: started.changedIn, canDelegate });
       const outcome = await writeAnswer({ ...started, turns }, today, options, memory, {
         ownerId, task: { action: null, showPlan: false },
-        after: { groupId: id, round: round + 1, extraTokens: estimateTokens(content.length), sources: (text) => usedSources(text, results) },
+        after: { groupId: id, round: round + 1, extraTokens: estimateTokens(content.length), sources: citedSources(results) },
       }, () => {});
       // Kad je podelila nove poslove, javlja se tek posle njih.
       if (outcome.answerId) return outcome.hasJobs || outcome.isStopped ? undefined : await tell(outcome.text);

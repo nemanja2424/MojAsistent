@@ -48,7 +48,7 @@ import { NewChatLink } from "./NewChatLink";
 import { OpenHere, pageHref } from "./OpenHere";
 import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
-import { FinishedJobs, JobsCard } from "./Jobs";
+import { FinishedJobs, JobResults, JobsCard } from "./Jobs";
 import { useIncognito } from "./useIncognito";
 import { useRefresh } from "./useRefresh";
 import { useSwipeOpen } from "./useSwipeOpen";
@@ -139,8 +139,11 @@ function showMessage(id: string, word: string): boolean {
   return true;
 }
 
-/** Drži dno razgovora na ekranu dok odgovor raste, osim ako je strana pomerena naviše ili otvorena na poruci iz pretrage. */
-function useStickToBottom(chatId: string | null, messageId: string | null, word: string) {
+/**
+ * Drži dno razgovora na ekranu dok odgovor raste, osim ako je strana pomerena naviše ili otvorena na poruci iz pretrage.
+ * `resultId` je poslednja poruka kad je uz nju ceo rezultat posla: tada se vidi njen početak, a ne kraj dugog teksta.
+ */
+function useStickToBottom(chatId: string | null, messageId: string | null, word: string, resultId: string | null) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const isStuck = useRef(true);
@@ -158,6 +161,12 @@ function useStickToBottom(chatId: string | null, messageId: string | null, word:
     const element = scroller.current!;
     if (isStuck.current) element.scrollTop = element.scrollHeight;
   }, [chatId, messageId, word]);
+
+  useLayoutEffect(() => {
+    if (!resultId || !isStuck.current) return;
+    isStuck.current = false;
+    document.getElementById(`poruka-${resultId}`)?.scrollIntoView({ block: "start" });
+  }, [chatId, resultId]);
 
   useEffect(() => {
     const element = scroller.current!;
@@ -259,7 +268,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
   /** Otvara link iz upravo završenog odgovora, sa stanjem chata koje tada važi. */
   const openLink = useRef<(link: OpenedLink) => void>(() => {});
   const request = useRef<AbortController | null>(null);
-  const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId, params.get("poruka"), params.get("rec") ?? "");
+  const { scroller, content, isAway, toBottom, onScroll } = useStickToBottom(chatId, params.get("poruka"), params.get("rec") ?? "", messages.at(-1)?.results.length ? messages.at(-1)!.id : null);
   const { isReading, start: startReading, stop: stopReading, player } = useReadAloud();
   const [readId, setReadId] = useState<string | null>(null);
   /** Otvoren razgovor glasom: odakle se širi, poslednja poruka pre njega, da li je Rajka spuštena, i chat u kome traje. Nov chat usput dobije id. */
@@ -267,6 +276,8 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
   const closeTalk = useCallback(() => setTalk(null), []);
   const dockTalk = useCallback((isDocked: boolean) => setTalk((current) => current && { ...current, isDocked }), []);
   const talkHandle = useRef<TalkHandle>(null);
+  /** Dokle je razgovor glasom stigao sa porukama koje je Rajka napisala sama. */
+  const toldId = useRef("0");
   const bottom = useRef<HTMLDivElement>(null);
   // Pored spuštene Rajke može da se otvori drugi chat. Razgovor glasom ne prelazi u njega.
   if (talk && !talk.chats.includes(chatId)) setTalk(null);
@@ -302,7 +313,17 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
 
   /** Poslovi rade i dok je korisnik na ovoj strani, a Rajka posle njih nastavlja sama. */
   const hasWork = jobs.some((group) => (group.chatId === chatId || isListOpen) && (group.state === "closing" || group.state === "running" || countActive(group.jobs) !== ""));
-  useRefresh(isAnsweringElsewhere ? 2000 : active ? null : hasWork ? 4000 : chat && !chat.isPrivate ? 8000 : null);
+  useRefresh(isAnsweringElsewhere ? 2000 : active ? null : hasWork ? (talk ? 2000 : 4000) : chat && !chat.isPrivate ? 8000 : null);
+
+  const isTalking = talk !== null;
+  useEffect(() => {
+    if (!isTalking) return;
+    for (const message of messages) {
+      if (!message.jobGroupId || !isAfter(message, toldId.current)) continue;
+      toldId.current = message.id;
+      talkHandle.current?.tell(joinAnswer(splitAnswer(message.content)));
+    }
+  }, [messages, isTalking]);
 
   const channels = chats.filter(({ kind }) => kind === "channel");
   const seenId = chat?.isUnread && !active ? messages.at(-1)?.id : undefined;
@@ -507,6 +528,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
     const obstacle = findObstacle();
     if (obstacle) return showToast({ message: obstacle });
     stopReading();
+    toldId.current = messages.at(-1)?.id ?? "0";
     setTalk({ from, after: messages.at(-1)?.id ?? null, isDocked: true, chats: [chatId] });
   };
   /** Zadnji odgovor iz razgovora glasom, zbog izmena koje čekaju potvrdu. */
@@ -682,12 +704,13 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
                   {message.jobGroupId && <FinishedJobs group={jobs.find(({ id }) => id === message.jobGroupId)} />}
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
+                  <JobResults results={message.results} />
                   <ChangeNotes changes={message.changes} />
                   <Looked message={message} />
                   <MemoryNotes changes={message.memory} />
                   <FitNote message={message} channels={channels} isBusy={isBusy} />
                   <div className={styles.actions}>
-                    <CopyButton label="Kopiraj odgovor" getText={() => withoutVisuals(message.content) + listSources(message.sources)} />
+                    <CopyButton label="Kopiraj odgovor" getText={() => [message.content, ...message.results.map(({ title, text }) => (message.results.length > 1 ? `## ${title}\n\n${text}` : text))].map(withoutVisuals).join("\n\n") + listSources(message.sources)} />
                     <button
                       type="button"
                       className={ui.iconButton}
@@ -792,6 +815,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
           isDocked={talk.isDocked}
           onDock={dockTalk}
           isBusy={active !== null}
+          isWaiting={jobs.some((group) => group.chatId === chatId && group.state !== "done")}
           from={talk.from}
           ask={(question, follow) => void ask("send", question, [], model, null, follow)}
           stop={() => stop?.()}

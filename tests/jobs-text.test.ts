@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { newLog } from "../src/lib/answer-info.ts";
 import {
-  countActive, countJobs, describeFinished, describeHandedOut, describeJob, JOB_SHAPE, jobRules, jobStepRules, jobWeb, MAX_JOBS, readJobs, sortJobs, trackSteps, usedSources, type Delegation, type JobRow,
+  citedSources, countActive, countJobs, describeFinished, describeHandedOut, describeJob, JOB_SHAPE, jobRules, jobStepRules, jobWeb, MAX_JOBS, readJobs, sortJobs, trackSteps, type Delegation, type JobRow,
 } from "../src/lib/jobs-text.ts";
 import { lookupSchema, readLookup, toFunction, toFunctions } from "../src/lib/planner-tools.ts";
 
@@ -14,12 +14,10 @@ const delegation = (change: Partial<Delegation> = {}, web: Delegation["choice"][
   list: [], when: "always", open: [], choice: { model: "m", effort: null, think: false, visuals: false, web, creditCap: 10 }, ...change,
 });
 
-test("u kanalu posao uvek ide u pozadinu, a glasom i posle završenih samo kad treba", () => {
+test("u kanalu posao uvek ide u pozadinu, a posle završenih samo kad treba", () => {
   for (const rules of [jobRules(delegation(), true), jobRules(delegation(), false), jobStepRules(delegation())]) assert.match(rules, /goes to (a )?background jobs?, always/);
-  for (const when of ["big", "next"] as const) {
-    assert.doesNotMatch(jobRules(delegation({ when }), true), /, always/);
-    assert.match(jobStepRules(delegation({ when })), /almost always empty/);
-  }
+  assert.doesNotMatch(jobRules(delegation({ when: "next" }), true), /, always/);
+  assert.match(jobStepRules(delegation({ when: "next" })), /almost always empty/);
   assert.match(jobRules(delegation({ open: ["Cene kuhinja"] }), true), /Still in progress here: "Cene kuhinja"/);
   assert.doesNotMatch(jobRules(delegation(), true), /Still in progress|Pokreni/);
 });
@@ -75,14 +73,10 @@ test("nastavak dobija rezultate, a posle trećeg kruga pita korisnika", () => {
   assert.match(next, /Sredi mi kuhinju[\s\S]*Najjeftinija je A[\s\S]*did not succeed: Servis ne radi/);
   assert.match(next, /hand out the next jobs/);
   assert.match(describeFinished("Sredi mi kuhinju", results, false), /ask whether to continue/);
-  // Uz jedan posao korisnik dobija ceo rezultat, a ne prepričan.
-  assert.match(describeFinished("Napiši mi molbu", results.slice(0, 1), true), /give it whole/);
-  assert.doesNotMatch(next, /give it whole/);
-  // Dug tekst se ne prepisuje, nego se otvara iz posla.
-  const long = describeFinished("Napiši mi plan", [{ ...results[0], result: "a".repeat(6000) }], true);
-  assert.match(long, /opens with a tap/);
-  assert.doesNotMatch(long, /give it whole/);
-  assert.deepEqual(usedSources("Vidi https://a.rs/1", results).map(({ url }) => url), ["https://a.rs/1"]);
+  // Piše se samo sažetak, jer ceo rezultat prikazuje aplikacija.
+  assert.match(next, /short summary[\s\S]*easy to say[\s\S]*Join what matters/);
+  assert.doesNotMatch(describeFinished("Napiši mi poruku", results.slice(0, 1), true), /Join what matters/);
+  assert.deepEqual(citedSources(results).map(({ url }) => url), ["https://a.rs/1"]);
 });
 
 test("internet u poslovima prati kanal, a skup izveštaj se ne umnožava", () => {

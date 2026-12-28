@@ -83,7 +83,7 @@ const TOOLS: Record<PlannerTool, { about: string; fields: Field[] }> = {
     fields: ["chat", "from", "to"],
   },
   jobs: {
-    about: "Background jobs from this conversation: what each one had to do, its state and its result. With `text` only those with that word in the title.",
+    about: "Background jobs from this conversation: what each one had to do, its state and its result. With `text` only those with that word in the title. In the conversation you see only your short summary of a finished job, while the user sees its whole result: look here whenever they ask about something from it.",
     fields: ["text"],
   },
 };

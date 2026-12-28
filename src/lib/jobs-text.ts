@@ -175,11 +175,10 @@ export function readJobs(input: unknown, room: number, isOnline: boolean): { job
 
 /**
  * Kad se posao zadaje:
- * - „always“: u kanalu i u „Sve“, sve što traži rad
- * - „big“: u razgovoru glasom, samo ono što bi dugo trajalo, jer se odgovor čeka naglas
+ * - „always“: u kanalu i u „Sve“, sve što traži rad, i u razgovoru glasom
  * - „next“: posle završenih poslova, samo ako treba još jedan krug
  */
-export type HandOff = "always" | "big" | "next";
+export type HandOff = "always" | "next";
 export type Delegation = {
   /** Šta je u ovom odgovoru zadato. Upisuje se tek uz sačuvan odgovor, i tada odmah kreće. */
   list: NewJob[];
@@ -198,11 +197,10 @@ const describeWhen = (when: HandOff, choice: JobChoice) => ({
   always: `Here you talk with the user, and the work is done in the background. Whatever needs work goes to a background job, always, also when it is small and when nobody mentions jobs: ${describeWork(choice)}. Never do such work in your own answer, never only offer it, and never ask whether to start.
 - Answer by yourself only what takes a moment: ${QUICK}. Keep that short too, as in a chat.
 - If something is missing without which the work would make no sense, ask one short question instead. Otherwise start at once and assume what is most sensible.`,
-  big: "This is a voice conversation, so answer by yourself whatever you can answer now. Hand out only what the user wants done in the background, and work that would take long, such as research, a big comparison or a longer text.",
   next: "The jobs you handed out are finished, and their results are in the latest message. Hand out new ones only if the request needs another round, as it says there.",
 })[when];
 
-const TASK_RULES = `A job sees only what is written in "task", and files: not this conversation, not the other jobs. The files sent with the message that started the work go along by themselves. An earlier file goes along only if its exact name is in "task". Copy links in full. Write only what the user really said: never make up their level, budget, size, taste or anything else about them. When such a thing matters and is not known, write that it is not known.`;
+const TASK_RULES = `A job sees only what is written in "task", and files: not this conversation, not the other jobs. The files sent with the message that started the work go along by themselves. An earlier file goes along only if its exact name is in "task". Copy links in full. When the work continues or changes the result of a finished job, write the exact title of that job in "task", and that its result should be looked up: a job can do that. Write only what the user really said: never make up their level, budget, size, taste or anything else about them. When such a thing matters and is not known, write that it is not known.`;
 const SPLIT_RULE = "One job is usually enough. Make several only when the parts do not depend on each other. What needs their results is handed out later, when they are finished.";
 const describeOpen = (open: string[]) => `Still in progress here: ${open.map((title) => `"${title}"`).join(", ")}. Never hand out the same work again.`;
 
@@ -227,7 +225,6 @@ export function jobRules({ when, choice, open }: Delegation, isDirect: boolean):
 const describeStepWhen = (when: HandOff, choice: JobChoice) => ({
   always: `Whatever needs work goes to background jobs, always, also when it is small and when the user does not mention jobs: ${describeWork(choice)}. The assistant does not do such work itself.
 - Leave "jobs" empty only for what takes a moment: ${QUICK}. Leave it empty also when something is missing without which the work would make no sense: the assistant will ask.`,
-  big: 'This is a voice conversation, so "jobs" is almost always empty. Fill it in only when the user wants something done in the background, or when the work would take long, such as research, a big comparison or a longer text.',
   next: 'The latest message has the results of finished jobs. "jobs" is almost always empty. Fill it in only if the request needs another round, because the next part depended on these results or something important is missing.',
 })[when];
 
@@ -280,8 +277,6 @@ export type JobResult = NewJob & { state: JobState; result: string; problem: str
 /** Svi rezultati zajedno, i najviše po poslu. */
 const RESULTS_ROOM = 48_000;
 const MOST_RESULT = 16_000;
-/** Duži tekst se u odgovoru samo opiše, a ceo stoji u poslu, jednim dodirom dalje. */
-const LONG_RESULT = 5000;
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 600)}\n[…]\n${text.slice(-500)}` : text);
 
 const describeOutcome = ({ title, state, result, problem }: JobResult, room: number) => {
@@ -292,7 +287,6 @@ const describeOutcome = ({ title, state, result, problem }: JobResult, room: num
 /** Umesto korisnikove poruke, kad su svi poslovi gotovi. `canDelegate` je netačno posle trećeg kruga. */
 export function describeFinished(request: string, jobs: JobResult[], canDelegate: boolean): string {
   const room = Math.min(MOST_RESULT, Math.floor(RESULTS_ROOM / Math.max(1, jobs.length)));
-  const isLong = jobs.some(({ result }) => result.length > LONG_RESULT);
   return `[This message is from the app, not from the user. The background jobs you handed out are finished. Now continue by yourself, in the language of the user.]
 
 The request of the user from which it all started:
@@ -303,14 +297,12 @@ ${cut(request, 4000)}
 ${jobs.map((job) => describeOutcome(job, room)).join("\n\n")}
 
 [What to do now:
-- The conversation may have moved on meanwhile, so say in the first sentence what is finished. If the user has added or changed something about it since then, take that into account.
-- If this is enough, give the user what they asked for, so that they do not have to open the jobs. ${
-    jobs.length > 1
-      ? "Start with the conclusion, then join what matters from all the jobs: where they agree, where they differ, what follows from it. Do not retell them one by one."
-      : isLong
-        ? "Start with the conclusion."
-        : "Start with the conclusion and keep everything they need from the result. When they asked for a text, a plan, a table or code, give it whole."
-  }${isLong ? " A long text that they asked for, such as a plan or an article, is already written whole in its job, and it opens with a tap on its name above your answer. Do not copy or shorten it: describe in a few sentences what is in it, point out what matters most, and say that the whole of it opens there." : ""} Keep the links to sources, exactly as they are in the results, right after the claims they support.
+- Write a short summary in your own words, the way you would tell it to a friend. The app shows the whole result right below your message, so never copy it and never list what is in it.
+- Your summary is also read aloud, so it must be easy to say: two to four short sentences, at most about 400 characters, plain text only. No headings, lists, tables, bold, links, brackets, emoji, abbreviations or signs: write "evra", not "€". Start with what they wanted to know, and mention only the two or three numbers or names that matter most.${
+    jobs.length > 1 ? " Join what matters from all the jobs into one conclusion, do not go through them one by one." : ""
+  }
+- If they asked for a text, a plan, a table, a chart or code, say in a sentence or two that it is ready and what it is like. It stands below.
+- The conversation may have moved on meanwhile, so it must be clear from the first sentence what this is about. If the user has added or changed something about it since then, take that into account.
 - ${
     canDelegate
       ? "If the request needs another round, because the next part depended on these results or something important is missing, hand out the next jobs and say in one or two sentences what is known so far and what comes next. Do not repeat a job that is already done."
@@ -341,8 +333,6 @@ export function describeJobs(jobs: (JobResult & { day: Day | null })[]): string 
   return `${jobs.length} found, newest first.${isShort ? " The results are shortened: search for a word from the title to read one whole." : ""}\n${lines.join("\n\n")}`;
 }
 
-/** Izvori iz poslova na koje se zaključak stvarno poziva. */
-export const usedSources = (text: string, jobs: Pick<JobResult, "sources">[]): Source[] => {
-  const all = new Map(jobs.flatMap(({ sources }) => sources).map((source) => [source.url, source]));
-  return [...all.values()].filter(({ url }) => text.includes(url));
-};
+/** Izvori na koje se rezultati stvarno pozivaju. Stoje ispod sažetka i rezultata. */
+export const citedSources = (jobs: Pick<JobResult, "result" | "sources">[]): Source[] =>
+  jobs.flatMap(({ result, sources }) => sources.filter(({ url }) => result.includes(url)));

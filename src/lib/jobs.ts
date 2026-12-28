@@ -83,6 +83,17 @@ export async function getOpenJobs(chatId: string): Promise<string[]> {
   return rows.map(({ title }) => title);
 }
 
+const CONCLUSION_LIMIT = 45_000;
+/** Dok Rajka sama piše zaključak, novo pitanje je sačeka umesto da bude odbijeno. */
+export async function waitForConclusion(chatId: string) {
+  const until = Date.now() + CONCLUSION_LIMIT;
+  while (Date.now() < until) {
+    const { rowCount } = await db().query("SELECT 1 FROM job_groups WHERE chat_id = $1 AND state = 'closing' LIMIT 1", [chatId]);
+    if (!rowCount) return;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+}
+
 export type HandedOut = { list: NewJob[]; round: number; ownerId: string; choice: JobChoice };
 
 /** Upisuje poslove u istoj transakciji u kojoj i odgovor ispod kog stoje. Kreću čim je ona gotova. */
