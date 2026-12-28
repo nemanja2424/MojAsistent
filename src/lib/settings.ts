@@ -19,6 +19,14 @@ export async function getToday(user: User): Promise<Day> {
 /** Koliko je sada na satu, za podsetnike. */
 export const getNow = async (): Promise<LocalTime> => toLocalTime(localNow(new Date(), await getTimezone()));
 
+/** U upitu: da li je vlasnik uključio kanale. Kad nije, „Sve“, kanali i poslovi se nigde ne vide, a ostaju sačuvani. */
+export const CHANNELS_ON = "(SELECT has_channels FROM settings)";
+
+export const getHasChannels = cache(async (): Promise<boolean> => {
+  const { rows } = await db().query<{ isOn: boolean }>(`SELECT ${CHANNELS_ON} AS "isOn"`);
+  return rows[0].isOn;
+});
+
 export async function getRajkaSettings(user: User): Promise<RajkaSettings> {
   const { rows } = await db().query<{ data: unknown }>("SELECT data FROM rajka_settings WHERE user_id = $1", [user.id]);
   return readSettings(rows[0]?.data);

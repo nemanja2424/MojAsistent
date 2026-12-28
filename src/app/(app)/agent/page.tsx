@@ -10,7 +10,7 @@ import { getItemsBetween } from "@/lib/items";
 import { getJobs } from "@/lib/jobs";
 import { timeOf } from "@/lib/reminder";
 import { requireSession, type User } from "@/lib/session";
-import { getNow, getRajkaSettings, getToday } from "@/lib/settings";
+import { getHasChannels, getNow, getRajkaSettings, getToday } from "@/lib/settings";
 import { getMainId } from "@/lib/talks";
 import { getSearchUsage } from "@/lib/tavily";
 import { isId } from "@/lib/validation";
@@ -36,12 +36,12 @@ async function getWelcome(user: User) {
   return { greeting, day };
 }
 
-/** Bez izabranog chata otvara „Sve“, a `?nov` ekran za nov chat. */
+/** Bez izabranog chata otvara „Sve“, a `?nov` ekran za nov chat. Kad su kanali isključeni, oba otvaraju nov chat. */
 export default async function RajkaPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[]; nov?: string | string[] }> }) {
   const user = await requireSession();
   const { chat, nov } = await searchParams;
-  const mainId = await getMainId(user);
-  const isNew = !chat && nov !== undefined;
+  const mainId = (await getHasChannels()) ? await getMainId(user) : null;
+  const isNew = !chat && (nov !== undefined || mainId === null);
   const id = chat || (isNew ? null : mainId);
   const [welcome, chats, messages, memory, tasks, jobs, chatGpt, { isConnected }, searchUsage, settings] = await Promise.all([
     isNew ? getWelcome(user) : null,

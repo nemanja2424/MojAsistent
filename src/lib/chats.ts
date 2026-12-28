@@ -8,6 +8,7 @@ import { db, transaction } from "./db";
 import type { ChatOptions } from "./rajka-settings";
 import { summarize, type Turn, type TurnFile } from "./rajka";
 import type { User } from "./session";
+import { CHANNELS_ON } from "./settings";
 import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
 import { getHabitNames } from "./habits";
@@ -22,7 +23,7 @@ import { getTalkNames } from "./talks";
 import type { Chat, ChatMemory, ChatMessage } from "./types";
 
 // U svakom upitu je $1 nalog koji gleda. Zajednički chat svi čitaju i u njemu pišu, a menja ga samo vlasnik.
-const IS_VISIBLE = "(c.owner_id = $1 OR NOT c.is_private)";
+const IS_VISIBLE = `((c.owner_id = $1 OR NOT c.is_private) AND (c.kind = 'chat' OR ${CHANNELS_ON}))`;
 const LIST_LIMIT = 300;
 
 /** Inkognito chat koji niko ne koristi briše se posle ovoliko, npr. kad je pregledač samo zatvoren. */

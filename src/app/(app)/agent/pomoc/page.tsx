@@ -15,6 +15,7 @@ import { getChatGptModels } from "@/lib/chatgpt";
 import { formatCount } from "@/lib/format";
 import { describeModel } from "@/lib/model-notes";
 import { requireSession } from "@/lib/session";
+import { getHasChannels } from "@/lib/settings";
 import { getSearchUsage } from "@/lib/tavily";
 import { isId } from "@/lib/validation";
 import { WEB_CHOICES } from "@/lib/web-modes";
@@ -41,12 +42,13 @@ const megabytes = (bytes: number) => `${bytes / 1024 / 1024} MB`;
 
 const CHANNELS: Row[] = [
   ["Sve", "Otvara se prvo kod Rajke. Jedan razgovor za sve što ti padne na pamet. Rajka tu zna šta ima u svim tvojim kanalima i povezuje ih. Vidiš ga samo ti.", RajkaIcon],
-  ["Kanal", "Stalan razgovor o jednoj temi, npr. Kuća ili Ispit. Zadrži dugme za nov chat, ili dodirni plus u listi. U opis upiši ono što Rajka tu treba da zna.", Hash],
+  ["Kanal", "Stalan razgovor o jednoj temi kojoj se vraćaš, npr. Kuća ili Ispit. Zadrži dugme za nov chat, ili dodirni plus u listi. U opis upiši ono što Rajka tu treba da zna.", Hash],
   ["Od chata kanal", "Dodirni ime chata, pa „Pretvori u kanal“. Sve poruke ostaju.", MessageCircle],
   ["Beleške", "Rajka posle odgovora zapisuje šta je u kanalu odlučeno i šta je otvoreno. Krug na vrhu ih otvara, a u svom kanalu možeš i da ih ispraviš.", NotebookPen],
   ["Premeštanje", "Kad pitanje iz „Sve“ liči na neki kanal, ispod odgovora se ponudi „Premesti“. Bilo koji odgovor možeš da premestiš i preko tri tačke ispod njega.", CornerUpRight],
   ["Zajednički kanal", "Drugi nalog vidi ceo razgovor i piše u njemu, a Rajka zna ko je šta napisao. U njemu vidi samo ostale zajedničke razgovore.", Users],
   ["Zlatna tačka", "U kanalu ima nečega što još nije otvoreno. Isto piše i na dnu „Sve“, pod „Novo u kanalima“.", CircleDashed],
+  ["Stariji deo", "Sažima se ranije nego u chatu, jer se „Sve“ i kanali nikad ne završavaju. Ako nešto fali, Rajka to nađe pretragom.", Layers],
 ];
 
 const JOBS: Row[] = [
@@ -59,9 +61,9 @@ const JOBS: Row[] = [
 ];
 
 const CHAT: Row[] = [
-  ["Nov chat", "Dugme na vrhu, ili zlatno dugme „Chat“ u listi. Dobar je za jedno pitanje, a za temu kojoj se vraćaš bolji je kanal.", SquarePen],
+  ["Nov chat", "Dugme na vrhu, ili zlatno dugme „Chat“ u listi.", SquarePen],
   ["Ekran za nov chat", "Dodir na Rajku počinje razgovor glasom. „Slikaj“ otvara kameru, a „Napiši“, „Istraži“, „Nacrtaj“ i „Smisli“ započnu rečenicu i uključe šta treba, a ti je završiš i pošalješ. „Složimo dan“ odmah šalje pitanje. Vidi se kad Rajka sme da vidi obaveze i kad za danas nešto ima.", RajkaIcon],
-  ["Lista", "Tri crte na vrhu: „Sve“, kanali, pa chatovi. Lupa traži po imenu, a ispod nudi i pretragu poruka. Zakačeno stoji prvo.", List],
+  ["Lista", "Tri crte na vrhu otvaraju sve razgovore. Lupa traži po imenu, a ispod nudi i pretragu poruka. Zakačeno stoji prvo.", List],
   ["Ime", "Rajka ga sama upiše. Dodirni ga na vrhu da ga promeniš, zakačiš chat ili ga obrišeš.", Pencil],
   ["Privatnost", "Nov chat vidiš samo ti, osim ako u podešavanjima izabereš drugačije. Kad isključiš „Privatan chat“, drugi nalog vidi ceo razgovor i može da piše u njemu.", Users],
   ["Inkognito chat", "Dugme na ekranu za nov chat. Takav chat nije u listi i briše se kad otvoriš drugi chat, ili posle 3 sata bez poruka. Ako se predomisliš, dodirni „Sačuvaj chat“.", HatGlasses],
@@ -92,7 +94,6 @@ const UNDER_ANSWER: Row[] = [
   ["Kopiraj", "Ceo odgovor, zajedno sa izvorima.", Copy],
   ["Zvučnik", "Čita odgovor naglas. Troši istu mesečnu granicu kao čitanje na ekranu Danas.", Volume2],
   ["Nov odgovor", "Rajka ponovo odgovara na poslednje pitanje.", RefreshCw],
-  ["Tri tačke > Premesti u kanal", "Pitanje i odgovor prelaze u izabrani kanal.", CornerUpRight],
   ["Tri tačke > Info", "Model, tokeni, krediti, šta je traženo na internetu, u obavezama i u chatovima, i koliko je trajalo.", Ellipsis],
   ["Obaveze", "Naziv obaveze ili navike u odgovoru, tabeli ili na kartici je podvučen: dodirni ga i otvara se preko chata. Red ispod odgovora, npr. „Obaveze: danas“ ili „Traženo u chatovima“, otvara sve što je Rajka našla.", ListChecks],
   ["Izvori", "Strane iz kojih je odgovor. Vidi se samo kad ih ima.", Globe],
@@ -114,7 +115,7 @@ const PREFERENCES: Row[] = [
   ["Gde su", "Tri tačke u listi chatova, pa „Podešavanja“. Ti i drugi nalog imate svako svoja."],
   ["Vidi obaveze i navike", "Kad uključiš, pitaj na primer „Šta mi kasni?“ ili „Koju naviku zapostavljam?“. Ispod odgovora piše šta je pogledala. U zajedničkom chatu vidi samo zajedničke obaveze, bez navika. U inkognito chatu radi isto kao u privatnom."],
   ["Sme da menja obaveze i navike", "Kad uključiš, Rajka radi sa obavezama, navikama i podsetnicima sve što možeš i ti, kad joj to kažeš. Radi u privatnom i inkognito chatu."],
-  ["Gleda ostale kanale i chatove", "Pitaj na primer „Šta smo rekli za kuhinju?“. Rajka potraži i kaže gde i kada je to bilo. U inkognito chatu ne gleda ništa, a inkognito chatovi se nikad ne pretražuju."],
+  ["Gleda ostale razgovore", "Pitaj na primer „Šta smo rekli za kuhinju?“. Rajka potraži i kaže gde i kada je to bilo. U inkognito chatu ne gleda ništa, a inkognito chatovi se nikad ne pretražuju."],
   ["Šta zna o meni", "Nekoliko rečenica koje Rajka ima u svakom chatu, da ih ne ponavljaš. Idu uz svako pitanje, pa ne upisuj ništa poverljivo."],
   ["Rajka pamti", "Kad u privatnom chatu pomeneš nešto trajno, npr. čime se baviš, sama to zapamti i napiše ispod odgovora, sa dugmetom „Poništi“. Pamti do 300 stvari, a uz pitanje idu one koje su mu blizu. Ceo spisak je u podešavanjima. Kaži „zapamti da…“ ili „zaboravi da…“ kad želiš da budeš siguran."],
   ["Šta ne pamti", "Lozinke i brojeve kartica nikad, a zdravlje i novac samo kad kažeš „zapamti“. U inkognito i zajedničkom chatu ne pamti ništa."],
@@ -143,7 +144,7 @@ const CONTROL: Row[] = [
   ["Otvori mi…", "Na primer „Otvori mi promenu lozinke“ ili „Otvori mi kalendar za januar“. Otvara se samo, čim Rajka završi odgovor. Ako tražiš više stvari, otvori se prva, a ostale dodirneš."],
   ["Nova obaveza", "„Otvori mi novu obavezu: zubar sutra u 15h“ otvara već popunjen prozor preko chata. Čuva se tek kad dodirneš „Sačuvaj“."],
   ["Gde i kako", "Na „Gde menjam kraj dana?“ dobijaš objašnjenje i link. Kad ga dodirneš, opcija se otvori ili kratko označi zlatnim okvirom."],
-  ["Preko chata", "Nova obaveza, nova navika, nov podsetnik, nov kanal, plan nedelje, lista i podešavanja chata, model, razmišljanje i internet otvaraju se bez odlaska iz razgovora."],
+  ["Preko chata", "Nova obaveza, nova navika, nov podsetnik, plan nedelje, lista i podešavanja chata, model, razmišljanje i internet otvaraju se bez odlaska iz razgovora."],
   ["Kad se ne otvori samo", "Ako si zaustavio odgovor, već nešto otvorio ili počeo novu poruku, ostaje link koji možeš da dodirneš."],
   ["Šta ne može", "Podešavanja ne menja, samo ti ih otvori. Za izmenu obaveza nije potrebna ova ikonica, nego „Sme da menja obaveze i navike“ u podešavanjima."],
 ];
@@ -165,11 +166,10 @@ const FILES: Row[] = [
 const GESTURES: Row[] = [
   ["Povuci levo ili desno", "Prelazi između strana Danas, Plan i Rajka. Kreni malo dalje od same ivice ekrana. Kod Rajke se tako vraćaš u isti chat, a započeta poruka te čeka. Dodir na „Rajka“ u donjoj traci otvara „Sve“."],
   ["Na ostalim stranama", "Povuci nadesno za nazad, na primer iz Naloga u Podešavanja, a nalevo za napred, opet u Nalog. Ako nije bilo vraćanja, nalevo ne radi ništa."],
-  ["Kod Rajke zdesna nalevo", "Otvara listu kanala i chatova, a sleva nadesno je zatvara."],
+  ["Kod Rajke zdesna nalevo", "Otvara listu razgovora, a sleva nadesno je zatvara."],
   ["Povuci nadole", "Zatvara meni. Radi i kad prst krene iznad menija."],
   ["Rajka u razgovoru glasom", "Nagore ili dodirom je otvaraš preko celog ekrana, a nadole je vraćaš iznad polja za pisanje. Razgovor se ne prekida."],
   ["Zadrži globus", "Gasi internet."],
-  ["Zadrži „Novi chat“", "Otvara prozor za nov kanal. Radi na dugmetu na vrhu i na zlatnom dugmetu u listi."],
 ];
 
 const PRIVACY: Row[] = [
@@ -183,7 +183,7 @@ const PRIVACY: Row[] = [
 
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   await requireSession();
-  const [{ chat }, { list }, searchUsage] = await Promise.all([searchParams, getChatGptModels(), getSearchUsage()]);
+  const [{ chat }, { list }, searchUsage, hasChannels] = await Promise.all([searchParams, getChatGptModels(), getSearchUsage(), getHasChannels()]);
   const { newest, older } = splitModels(list);
   const web: Row[] = WEB_CHOICES.filter(({ id }) => id !== "off").map(({ name, about, warning }) => [name, warning ? `${about} ${warning}` : about]);
 
@@ -199,12 +199,16 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       </div>
 
       <div className={settings.group}>
-        <SettingsSection Icon={Hash} id="pomoc-kanali" title="Kanali i „Sve“" value="Glavni razgovor, teme i beleške">
-          <Rows rows={CHANNELS} />
-        </SettingsSection>
-        <SettingsSection Icon={ListChecks} id="pomoc-poslovi" title="Poslovi" value="Šta Rajka radi u pozadini">
-          <Rows rows={JOBS} />
-        </SettingsSection>
+        {hasChannels && (
+          <>
+            <SettingsSection Icon={Hash} id="pomoc-kanali" title="Kanali i „Sve“" value="Glavni razgovor, teme i beleške">
+              <Rows rows={CHANNELS} />
+            </SettingsSection>
+            <SettingsSection Icon={ListChecks} id="pomoc-poslovi" title="Poslovi" value="Šta Rajka radi u pozadini">
+              <Rows rows={JOBS} />
+            </SettingsSection>
+          </>
+        )}
         <SettingsSection Icon={MessageCircle} id="pomoc-razgovor" title="Razgovor" value="Nov chat, lista, ime i privatnost">
           <Rows rows={CHAT} />
         </SettingsSection>
@@ -273,8 +277,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
               ["Šta pokazuje krug", "Koliko razgovora Rajka trenutno drži pred sobom."],
               ["Kad se napuni 80%", "Stariji deo sama sažme i nastavlja dalje. Ti i dalje vidiš sve poruke."],
               ["Ispravka", "Dodirni krug da vidiš šta je zapamtila. U svom chatu to možeš i da ispraviš."],
-              ["Sve i kanali", "Kod njih se stariji deo sažima ranije, jer se nikad ne završavaju. Ako nešto fali, Rajka to nađe pretragom."],
-              ["Drugi chatovi", "Rajka ih pogleda kad joj zatrebaju, dok je u podešavanjima uključeno „Gleda ostale kanale i chatove“."],
+              ["Drugi chatovi", "Rajka ih pogleda kad joj zatrebaju, dok je u podešavanjima uključeno „Gleda ostale razgovore“."],
             ]}
           />
         </SettingsSection>

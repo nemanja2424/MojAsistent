@@ -1,5 +1,6 @@
 import { Globe, Link2, Volume2 } from "lucide-react";
 import type { Metadata } from "next";
+import { ChannelsSwitch } from "@/components/ChannelsSwitch";
 import { PageHeader } from "@/components/PageHeader";
 import { RajkaSettings } from "@/components/RajkaSettings";
 import { SearchUsage } from "@/components/SearchUsage";
@@ -12,7 +13,7 @@ import { formatCount } from "@/lib/format";
 import { canManageVoice, getVoiceUsage } from "@/lib/google-voice";
 import { getMemories } from "@/lib/memory";
 import { requireSession } from "@/lib/session";
-import { getRajkaSettings } from "@/lib/settings";
+import { getHasChannels, getRajkaSettings } from "@/lib/settings";
 import { getSearchUsage } from "@/lib/tavily";
 import { isId } from "@/lib/validation";
 
@@ -20,8 +21,8 @@ export const metadata: Metadata = { title: "Podešavanja Rajke" };
 
 export default async function RajkaSettingsPage({ searchParams }: { searchParams: Promise<{ chat?: string | string[] }> }) {
   const user = await requireSession();
-  const [{ chat }, saved, chatGpt, { isConnected }, searchUsage, voiceUsage, memories] = await Promise.all([
-    searchParams, getRajkaSettings(user), getChatGptModels(), getChatGptStatus(), getSearchUsage(), getVoiceUsage(), getMemories(user),
+  const [{ chat }, saved, chatGpt, { isConnected }, searchUsage, voiceUsage, memories, hasChannels] = await Promise.all([
+    searchParams, getRajkaSettings(user), getChatGptModels(), getChatGptStatus(), getSearchUsage(), getVoiceUsage(), getMemories(user), getHasChannels(),
   ]);
   // Iz liste chatova se vraća na isti chat, a odavde na podešavanja.
   const back =
@@ -31,6 +32,7 @@ export default async function RajkaSettingsPage({ searchParams }: { searchParams
     <>
       <PageHeader title="Rajka" subtitle="Izbori se čuvaju odmah i važe na svim tvojim uređajima" back={back} />
       <RajkaSettings saved={saved} memories={memories} chatGpt={{ isConnected, models: chatGpt.list, error: chatGpt.error, canManage: user.isAdmin }} searchUsage={searchUsage} />
+      {user.isAdmin && <ChannelsSwitch saved={hasChannels} />}
       <SettingsGroup id="links-title" title="Glas, veze i potrošnja" note="Zajedno za sve naloge.">
         {voiceUsage && (
           <SettingsSection

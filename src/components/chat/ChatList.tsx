@@ -29,7 +29,8 @@ type Props = {
   jobs: JobGroup[];
   currentId: string | null;
   onNew: () => void;
-  onNewChannel: () => void;
+  /** null kad su kanali isključeni. */
+  onNewChannel: (() => void) | null;
   onOptions: (chat: Chat) => void;
   onClose: () => void;
 };
@@ -133,7 +134,7 @@ export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChan
     <dialog
       ref={ref}
       className={styles.drawer}
-      aria-label="Kanali i chatovi"
+      aria-label="Razgovori"
       onClose={() => {
         // U razvoju React dva puta pokreće efekat, pa „close“ može da stigne i dok je prozor otvoren.
         if (!ref.current?.open) onClose();
@@ -153,8 +154,8 @@ export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChan
               enterKeyHint="search"
               autoFocus
               className={ui.input}
-              aria-label="Pretraži kanale i chatove po imenu"
-              placeholder="Pretraži kanale i chatove"
+              aria-label="Pretraži razgovore po imenu"
+              placeholder="Pretraži razgovore"
               autoComplete="off"
               maxLength={MAX_SEARCH}
               value={search}
@@ -169,8 +170,8 @@ export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChan
             <button
               type="button"
               className={ui.iconButton}
-              aria-label={isSearching ? "Zatvori pretragu" : "Pretraži chatove"}
-              title={isSearching ? "Zatvori pretragu" : "Pretraži chatove"}
+              aria-label={isSearching ? "Zatvori pretragu" : "Pretraži razgovore"}
+              title={isSearching ? "Zatvori pretragu" : "Pretraži razgovore"}
               onClick={() => {
                 setIsSearching(!isSearching);
                 setSearch("");
@@ -181,7 +182,7 @@ export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChan
           )}
         </header>
         <div className={styles.drawerList}>
-          {wanted && matching.length === 0 && <p className={ui.muted}>Nema kanala ni chata sa tim imenom.</p>}
+          {wanted && matching.length === 0 && <p className={ui.muted}>Nema razgovora sa tim imenom.</p>}
           {search.trim().length >= MIN_QUERY && (
             <Link href={searchHref(search.trim(), EMPTY_FILTERS, "rajka")} className={styles.searchInside} onClick={onClose}>
               <Search size={18} aria-hidden="true" />
@@ -189,7 +190,7 @@ export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChan
             </Link>
           )}
           {main && <ul>{talkRow(main)}</ul>}
-          {(channels.length > 0 || !wanted) && (
+          {onNewChannel && (channels.length > 0 || !wanted) && (
             <section>
               <div className={styles.listHeading}>
                 <h3>Kanali</h3>
@@ -250,7 +251,7 @@ export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChan
             iconSize={22}
             align="right"
             items={[
-              { name: "Nov kanal", Icon: Hash, onSelect: onNewChannel },
+              ...(onNewChannel ? [{ name: "Nov kanal", Icon: Hash, onSelect: onNewChannel }] : []),
               { name: "Pomoć", Icon: CircleHelp, onSelect: () => router.push(`/agent/pomoc${from}`) },
               { name: "Podešavanja", Icon: Settings, onSelect: () => router.push(`/podesavanja/rajka${from}`) },
             ]}

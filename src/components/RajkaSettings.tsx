@@ -98,7 +98,7 @@ export function RajkaSettings({ saved, memories, chatGpt, searchUsage }: { saved
         <SettingsButton id="zapamceno" title="Rajka je zapamtila" value={memories.at(-1)?.content ?? "Još ništa"} onClick={() => setOpen("memories")} />
         <SettingsSwitch
           id="vidi-chatove"
-          title="Gleda ostale kanale i chatove"
+          title="Gleda ostale razgovore"
           value={settings.seesChats ? "Potraži ih kad joj zatrebaju za odgovor" : "Isključeno"}
           isOn={settings.seesChats}
           onChange={(seesChats) => save({ seesChats })}

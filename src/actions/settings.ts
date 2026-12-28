@@ -5,6 +5,7 @@ import { findEffort } from "@/lib/chat-models";
 import { findAvailableModel } from "@/lib/chatgpt";
 import { db } from "@/lib/db";
 import { canManageVoice, resetVoiceUsage, saveVoiceLimit } from "@/lib/google-voice";
+import { wakeJobs } from "@/lib/jobs";
 import { readChanges, type RajkaSettings } from "@/lib/rajka-settings";
 import { requireSession } from "@/lib/session";
 import { getToday } from "@/lib/settings";
@@ -24,6 +25,15 @@ function explain(error: unknown): ActionResult {
     return { error: "Oblast sa tim nazivom već postoji. Pogledaj i arhivirane." };
   }
   throw error;
+}
+
+/** Za sve naloge. Ništa se ne briše: kad se opet uključe, kanali i poslovi su tamo gde su bili. */
+export async function saveHasChannels(isOn: boolean): Promise<ActionResult> {
+  const user = await requireSession();
+  if (!user.isAdmin) return { error: "Kanale uključuje samo vlasnik aplikacije." };
+  await db().query("UPDATE settings SET has_channels = $1", [isOn === true]);
+  if (isOn === true) wakeJobs(); // poslovi koji su čekali
+  return done();
 }
 
 export async function createArea(input: string, isPrivate: boolean): Promise<ActionResult> {

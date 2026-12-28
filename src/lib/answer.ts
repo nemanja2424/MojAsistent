@@ -16,6 +16,7 @@ import { fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "./r
 import { RajkaError } from "./rajka-error";
 import { MEMORIES_IN_PROMPT, type RajkaSettings } from "./rajka-settings";
 import type { User } from "./session";
+import { getHasChannels } from "./settings";
 import { AGENT_SOURCES, cleanLinks, toSources, type Source } from "./sources";
 import { describePlace } from "./talk-text";
 import { getChannels, getTalks } from "./talks";
@@ -63,7 +64,8 @@ export async function prepareAnswer(
   const isChat = kind !== "chat" && !isTask;
   // Šta je traženo gleda se po korisnikovoj poruci, a ne po rezultatima poslova, u kojima ima i teksta sa interneta.
   const asked = continuing ? [{ role: "user" as const, content: continuing.request, files: [] }] : said;
-  const [planner, channels, talks] = await Promise.all([
+  const [hasChannels, planner, channels, talks] = await Promise.all([
+    getHasChannels(),
     openPlanner(user, today, isShared, {
       seesTasks: settings.seesPlanner,
       request: settings.seesPlanner && settings.changesPlanner ? { questionId, changedIn: continuing?.changedIn ?? [questionId], mode, turns: asked } : null,
@@ -75,12 +77,12 @@ export async function prepareAnswer(
   ]);
   const place = [
     describePlace({ ...started, name: started.title, notes: started.summary }, talks.filter((talk) => talk.kind === "channel"), user.name),
-    kind === "chat" && NO_JOBS_RULE,
+    kind === "chat" && hasChannels && NO_JOBS_RULE,
   ].filter(Boolean).join("\n\n");
   return {
     options: {
       model, think: choice.think && !isChat, effort: isChat && choice.effort ? findEffort(model, "low") : choice.effort, web: isChat ? "off" : web,
-      visuals: choice.visuals && !spoken && !isChat, creditCap: choice.creditCap, guide: guide ? describeApp({ ...user, settings }) : null, spoken, planner, place, isChat,
+      visuals: choice.visuals && !spoken && !isChat, creditCap: choice.creditCap, guide: guide ? describeApp({ ...user, settings, hasChannels }) : null, spoken, planner, place, isChat,
       memories: canRemember ? near : null, about: started.isIncognito ? "" : settings.about, rules: settings.rules, answerLength: settings.answerLength,
       ...(language && { language }),
     },

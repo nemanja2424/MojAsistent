@@ -5,12 +5,13 @@ import type { Day } from "./day";
 import { db, transaction } from "./db";
 import type { JobChoice, JobDetails, JobGroup, JobResult, JobStep, NewJob } from "./jobs-text";
 import type { User } from "./session";
+import { CHANNELS_ON } from "./settings";
 import type { Source } from "./sources";
 
 // Poslovi u bazi. Izvodi ih `job-runner.ts`, koji pokreće `src/instrumentation.ts`, a ovde je ono što zovu strane, akcije i odgovori.
 
 /** $1 je nalog koji gleda. Poslove vidi svako ko vidi i kanal. */
-const IS_VISIBLE = "(c.owner_id = $1 OR NOT c.is_private)";
+const IS_VISIBLE = `((c.owner_id = $1 OR NOT c.is_private) AND ${CHANNELS_ON})`;
 const MAX_GROUPS = 200;
 
 // globalThis, jer pokretač, strane i akcije ne dele isti primerak ovog fajla.
@@ -179,14 +180,14 @@ export type ClaimedJob = {
   chat: { name: string; purpose: string; notes: string; isPrivate: boolean };
 };
 
-/** Uzima poslove koji čekaju dok ima mesta. */
+/** Uzima poslove koji čekaju dok ima mesta. Kad su kanali isključeni, čekaju da se opet uključe. */
 export async function claimJobs(max: number): Promise<ClaimedJob[]> {
   const { rows } = await db().query<ClaimedJob>(
     `WITH taken AS (
        UPDATE jobs SET state = 'running', attempts = attempts + 1, alive_at = now(), started_at = now(), steps = '[]', result = '', problem = ''
        WHERE id IN (
          SELECT j.id FROM jobs j JOIN job_groups g ON g.id = j.group_id
-         WHERE j.state = 'waiting' AND g.state = 'running' AND (j.not_before IS NULL OR j.not_before <= now())
+         WHERE ${CHANNELS_ON} AND j.state = 'waiting' AND g.state = 'running' AND (j.not_before IS NULL OR j.not_before <= now())
          ORDER BY j.id LIMIT greatest(0, $1 - (SELECT count(*) FROM jobs WHERE state = 'running')) FOR UPDATE OF j SKIP LOCKED
        ) RETURNING id, title, task, attempts, group_id
      )
@@ -251,7 +252,7 @@ export async function findReady(): Promise<ReadyGroup[]> {
   const { rows } = await db().query<ReadyGroup>(
     `SELECT g.id, g.chat_id AS "chatId", c.title AS "chatName", g.owner_id AS "ownerId", g.round, g.attempts, g.choice
      FROM job_groups g JOIN chats c ON c.id = g.chat_id
-     WHERE g.state = 'running' AND (g.not_before IS NULL OR g.not_before <= now()) AND (c.busy_until IS NULL OR c.busy_until < now())
+     WHERE ${CHANNELS_ON} AND g.state = 'running' AND (g.not_before IS NULL OR g.not_before <= now()) AND (c.busy_until IS NULL OR c.busy_until < now())
        AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.group_id = g.id AND j.state IN ('waiting', 'running'))
      ORDER BY g.id`,
   );

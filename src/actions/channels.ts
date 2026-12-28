@@ -8,10 +8,12 @@ import { isWorking } from "@/lib/jobs";
 import { runningAnswers, updateNotes } from "@/lib/chats";
 import { db, transaction } from "@/lib/db";
 import { requireSession } from "@/lib/session";
+import { CHANNELS_ON, getHasChannels } from "@/lib/settings";
 import { MAX_PURPOSE, readIcon } from "@/lib/talk-text";
 import type { ActionResult } from "@/lib/types";
 import { checkName, isId } from "@/lib/validation";
 
+const TURNED_OFF = "Kanali su isključeni u podešavanjima Rajke.";
 const MISSING = "Ovaj kanal ne postoji ili ga je otvorio drugi nalog.";
 
 const done = (result: ActionResult & { id?: string } = {}) => {
@@ -24,6 +26,7 @@ export type ChannelInput = { name: string; icon: string; purpose: string; isPriv
 /** Nov kanal, izmena postojećeg, ili običan chat koji postaje kanal. Menja ga samo vlasnik. Vraća id. */
 export async function saveChannel(id: string | null, input: ChannelInput): Promise<ActionResult & { id?: string }> {
   const user = await requireSession();
+  if (!(await getHasChannels())) return { error: TURNED_OFF };
   const name = checkName(input?.name);
   if (name.error !== undefined) return { error: name.error };
   const purpose = typeof input.purpose === "string" ? input.purpose.trim() : "";
@@ -85,7 +88,7 @@ export async function moveToChannel(answerId: string, channelId: string): Promis
     // Zaključani su oba, istim redom, da u međuvremenu ne počne odgovor koji bi obrisao premešteno.
     const { rows: chats } = await client.query<{ id: string; isBusy: boolean }>(
       `SELECT c.id, coalesce(c.busy_until > now(), false) AS "isBusy" FROM chats c
-       WHERE c.id = $2 OR (c.id = $3 AND c.kind = 'channel' AND (c.owner_id = $1 OR NOT c.is_private)) ORDER BY c.id FOR UPDATE`,
+       WHERE c.id = $2 OR (c.id = $3 AND c.kind = 'channel' AND ${CHANNELS_ON} AND (c.owner_id = $1 OR NOT c.is_private)) ORDER BY c.id FOR UPDATE`,
       [user.id, sourceId, channelId],
     );
     if (chats.length !== 2) return MISSING;

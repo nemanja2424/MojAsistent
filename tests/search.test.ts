@@ -48,13 +48,13 @@ test("adresa čuva reč, deo i filtere", () => {
 });
 
 test("strane i opcije se nalaze po nazivu, drugom nazivu i u padežu", () => {
-  const first = (query: string, isAdmin = false) => findPlaces(wordsOf(query), isAdmin).places[0]?.title;
+  const first = (query: string, isAdmin = false) => findPlaces(wordsOf(query), isAdmin, true).places[0]?.title;
   assert.equal(first("kraj dana"), "Kraj dana");
   assert.equal(first("lozinku"), "Lozinka");
   assert.equal(first("šifra"), "Lozinka");
   assert.equal(first("navike"), "Navike");
-  assert.equal(findPlaces(wordsOf("navike"), false).isExact, true);
-  assert.equal(findPlaces(wordsOf("šifra"), false).isExact, false);
+  assert.equal(findPlaces(wordsOf("navike"), false, true).isExact, true);
+  assert.equal(findPlaces(wordsOf("šifra"), false, true).isExact, false);
   assert.equal(first("upravljaj nalozima"), undefined);
   assert.equal(first("upravljaj nalozima", true), "Upravljaj nalozima");
   assert.equal(first("zubar"), undefined);

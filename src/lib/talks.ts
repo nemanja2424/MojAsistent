@@ -3,13 +3,14 @@ import type { Day } from "./day";
 import { db } from "./db";
 import { plainSql } from "./items";
 import type { User } from "./session";
+import { CHANNELS_ON } from "./settings";
 import type { FoundMessage, Talk } from "./talk-text";
 import { withoutVisuals } from "./visuals";
 
 // Ostali razgovori koje Rajka sme da pogleda: „Sve“, kanali i chatovi. U zajedničkom razgovoru samo zajednički, a inkognito nigde.
 
 /** $1 je nalog, a $2 da li odgovor čitaju i drugi. */
-const IS_OPEN = "(c.owner_id = $1 OR NOT c.is_private) AND NOT c.is_incognito AND (NOT $2::boolean OR NOT c.is_private)";
+const IS_OPEN = `(c.owner_id = $1 OR NOT c.is_private) AND NOT c.is_incognito AND (NOT $2::boolean OR NOT c.is_private) AND (c.kind = 'chat' OR ${CHANNELS_ON})`;
 const MAX_TALKS = 300;
 /** Dan poruke kako ga vidi korisnik: sati posle ponoći pripadaju prethodnom danu. $3 je kraj dana. */
 const dayOf = (time: string) => `((${time} AT TIME ZONE z.timezone) - $3::time::interval)::date`;

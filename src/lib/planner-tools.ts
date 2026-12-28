@@ -240,7 +240,7 @@ export function nameLookup({ tool, text, date, from, to, status, area, group, ch
     tool === "overview" && GROUP_NAMES[group],
     text && `„${text}“`,
   ].filter(Boolean);
-  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici", chats: "Kanali i chatovi", search_chats: "Traženo u chatovima", read_chat: "Pročitano", jobs: "Poslovi" }[tool];
+  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici", chats: "Razgovori", search_chats: "Traženo u chatovima", read_chat: "Pročitano", jobs: "Poslovi" }[tool];
   return details.length > 0 ? `${name}: ${details.join(", ")}` : name;
 }
 

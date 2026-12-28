@@ -188,8 +188,8 @@ function useStickToBottom(chatId: string | null, messageId: string | null, word:
 }
 
 type Props = {
-  /** „Sve“, koje se otvara kad u adresi nije izabrano ništa drugo. */
-  mainId: string;
+  /** „Sve“, koje se otvara kad u adresi nije izabrano ništa drugo. null kad je vlasnik isključio kanale, pa postoje samo chatovi. */
+  mainId: string | null;
   /** Pozdrav i rečenica o danu, samo na ekranu za nov chat. */
   welcome: { greeting: string; day: string } | null;
   chats: Chat[];
@@ -259,7 +259,8 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
   const [isContextOpen, setIsContextOpen] = useState(false);
   const [optionsId, setOptionsId] = useState<string | null>(null);
   /** Prozor za nov kanal, ili za chat koji postaje kanal. */
-  const [newChannel, setNewChannel] = useState<{ from: Chat | null; name: string } | null>(params.get("nov") === "kanal" ? { from: null, name: "" } : null);
+  const [newChannel, setNewChannel] = useState<{ from: Chat | null; name: string } | null>(mainId && params.get("nov") === "kanal" ? { from: null, name: "" } : null);
+  const openNewChannel = mainId ? () => setNewChannel({ from: null, name: "" }) : null;
   const [movingId, setMovingId] = useState<string | null>(null);
   /** Šta je uključio izabrani alat na ekranu za nov chat, da se vrati kad se izabere drugi. */
   const [switched, setSwitched] = useState<Tool["needs"]>(undefined);
@@ -551,11 +552,12 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
       case "plan-nedelje": return startAdding({ what: "week" });
       case "sve":
         setIsListOpen(false);
-        return router.push(`/agent?chat=${mainId}`);
+        if (mainId) return router.push(`/agent?chat=${mainId}`);
+      // Bez „Sve“ se otvara nov chat.
       case "novi-chat":
         startNew();
         return router.push("/agent?nov");
-      case "nov-kanal": return setNewChannel({ from: null, name: entry });
+      case "nov-kanal": return mainId ? setNewChannel({ from: null, name: entry }) : showToast({ message: "Kanali su isključeni." });
       case "chatovi": return setIsListOpen(true);
       case "podesavanja-chata":
         if (chat && isOwner && !isIncognito) return setOptionsId(chat.id);
@@ -621,15 +623,15 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
           </p>
         </div>
         <ContextButton tokens={memory?.tokens ?? 0} model={contextModel} onClick={() => setIsContextOpen(true)} />
-        <NewChatLink className={ui.iconButton} onNew={startNew} onNewChannel={() => setNewChannel({ from: null, name: "" })}>
+        <NewChatLink className={ui.iconButton} onNew={startNew} onNewChannel={openNewChannel}>
           <SquarePen size={22} aria-hidden="true" />
         </NewChatLink>
         <button
           type="button"
           className={ui.iconButton}
           aria-haspopup="dialog"
-          aria-label="Kanali i chatovi"
-          title="Kanali i chatovi"
+          aria-label="Razgovori"
+          title="Razgovori"
           onClick={() => setIsListOpen(true)}
         >
           <Menu size={24} aria-hidden="true" />
@@ -904,7 +906,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
           jobs={jobs}
           currentId={chatId}
           onNew={startNew}
-          onNewChannel={() => setNewChannel({ from: null, name: "" })}
+          onNewChannel={openNewChannel}
           onOptions={({ id }) => setOptionsId(id)}
           onClose={() => setIsListOpen(false)}
         />
@@ -939,10 +941,14 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
         <ChatSheet
           key={options.id}
           chat={options}
-          onConvert={() => {
-            setOptionsId(null);
-            setNewChannel({ from: options, name: "" });
-          }}
+          onConvert={
+            mainId
+              ? () => {
+                  setOptionsId(null);
+                  setNewChannel({ from: options, name: "" });
+                }
+              : null
+          }
           onClose={() => setOptionsId(null)}
           onDeleted={() => leaveDeleted(options.id)}
         />

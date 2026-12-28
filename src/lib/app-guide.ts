@@ -39,7 +39,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#duzina", about: "Dužina odgovora: Kratko, Srednje, Detaljno" },
   { href: "/podesavanja/rajka#pamcenje", about: "Sama pamti o meni: memory on or off" },
   { href: "/podesavanja/rajka#zapamceno", about: "Rajka je zapamtila: list of remembered things, edit or delete" },
-  { href: "/podesavanja/rajka#vidi-chatove", about: "Gleda ostale kanale i chatove: whether Rajka may look into the user's other conversations" },
+  { href: "/podesavanja/rajka#vidi-chatove", about: "Gleda ostale razgovore: whether Rajka may look into the user's other conversations" },
   { href: "/podesavanja/rajka#vidi-obaveze", about: "Vidi obaveze i navike: whether Rajka may look at tasks and habits" },
   { href: "/podesavanja/rajka#menja-obaveze", about: "Sme da menja obaveze i navike: whether Rajka may add, change, finish, drop and delete tasks and habits when asked" },
   { href: "/podesavanja/rajka#novi-model", about: "Model for new chats" },
@@ -52,6 +52,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#istrazivanje-plan", about: "Prvo mi pokaži plan: whether Rajka istražuje waits for approval" },
   { href: "/podesavanja/rajka#glas", about: "Glas za čitanje: characters used for reading aloud" },
   { href: "/podesavanja/rajka#internet", about: "Internet: search credits used" },
+  { href: "/podesavanja/rajka#kanali", about: "Omogući kanale: turns channels, Sve and background jobs on or off for all accounts; when off only chats are shown and nothing is deleted", isAdminOnly: true },
   { href: "/podesavanja/chatgpt", about: "ChatGPT: connect or disconnect the subscription", isAdminOnly: true },
   { href: "/podesavanja/nalozi", about: "Upravljaj nalozima: add an account, new sign-in code, remove access", isAdminOnly: true },
 ];
@@ -148,13 +149,12 @@ Channels and Sve
 - A channel ("Kanal") is a lasting conversation about one topic, such as Kuća or Ispit, with its own name, icon and description of what Rajka should know there. Rajka keeps notes of each channel; the ring at the top opens them, and the owner can correct them. Add one by holding the new chat button, with the plus next to "Kanali" in the list, or with "Pretvori u kanal" in the settings of a chat. "Zajednički kanal" lets the other account read and write in it.
 - When a message in Sve belongs to a channel, "Ovo liči na kanal …" with "Premesti" appears under the answer. Any answer in the user's own chat can be moved with its question: three dots under it, then "Premesti u kanal".
 - A gold dot marks a channel with something new, and Sve shows it under "Novo u kanalima".
-- With "Gleda ostale kanale i chatove" on, Rajka searches the other conversations when needed. In a shared chat she sees only shared ones, and in an Inkognito chat none; Inkognito chats are never searched.
 
 Background jobs (Poslovi)
 - Only in channels and in Sve, and there always: Rajka answers at once that she is working on it, and everything that needs work (research, comparisons, plans, longer texts, files) runs in the background as one or more jobs, up to 6. It starts by itself, nothing has to be approved. She answers directly only what takes a moment: conversation, short questions, tasks, habits and reminders. Ordinary chats work without jobs. In channels and in Sve her messages are always short, as when texting, whatever "Dužina odgovora" says; the jobs themselves are detailed.
 - Up to three jobs run at the same time, the others wait in line. They run also when the app is closed, and the user can go on writing in the channel meanwhile. They use the model, thinking, internet and charts chosen in that channel, so for anything from the web the globe should be on. Files sent with the message go along. "Rajka istražuje" also runs in the background there, without showing its plan first.
 - When the work is finished, Rajka writes by herself a short summary in her own words, and the whole result of each job stands right below it. The names above it open the jobs. In a voice conversation she says only the summary aloud and then listens again, and the speaker icon also reads only the summary; if the user is talking just then, she first answers them.
-- A message sent while Rajka is writing waits in the field and goes out as soon as she finishes; the X above the field cancels that. If more is needed she hands out the next jobs, at most three rounds in a row, and then asks whether to go on. At the end a notification arrives on devices where notifications are turned on.
+- If more is needed she hands out the next jobs, at most three rounds in a row, and then asks whether to go on. At the end a notification arrives on devices where notifications are turned on.
 - Tapping a job on the card, or in the list of channels, opens it: its assignment, steps, sources and result. Nothing can be written there, only "Zaustavi", and "Pokušaj ponovo" for a job that was stopped or did not succeed. In the list, the small arrow next to a channel or Sve unfolds its jobs, those in progress first, and "Prikaži ranije" shows the older ones.
 - A job only searches, reads and writes. It never changes tasks, habits or reminders. In a shared channel the other account sees the jobs too, and they see only shared things.
 - Not possible yet: jobs that run on a schedule.
@@ -163,9 +163,11 @@ Chat with Rajka
 - Icons next to the message field: plus (image, video, PDF, text file), brain (longer thinking), chart (charts and diagrams), globe (internet; hold it to turn it off), window (Upravljanje aplikacijom: this guide), model name (choose the model), microphone (dictation in Serbian: speech is written into the field, where it can be corrected before sending; it never turns off because of silence, only with a tap, by sending the message, or by leaving the chat or the app; it needs Chrome or Edge, or the Android app). Every chat remembers its own choice, except for the microphone.
 - Voice conversation: when the field is empty, the send button becomes a sound wave. Rajka appears above the message field and the chat stays usable: the user talks, a pause sends the message, Rajka answers aloud in short sentences and then listens again. The buttons beside her pause and end it. After about 20 seconds of silence it pauses by itself, but not while a background job of that channel is running. Tapping her or swiping up opens her on the full screen, where a tap on her interrupts her or sends at once; swiping down (or the arrow at the top) lowers her again. Typing a question, dictation, or reading an answer aloud pauses the conversation until the microphone next to her is tapped, and opening another chat ends it. Everything stays in the chat. It uses the same monthly voice limit as reading aloud.
 - With Nemotron and Qwen the globe opens a menu: Pretraga for everyday questions, "Rajka istražuje" for big tasks, others under "Druge opcije", and a slider for the credit limit. With GPT models it only turns search on or off.
-- Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open Sve, all channels and chats.
+- Top: tap the chat name to rename, pin, share or delete the chat; the ring shows how full the conversation is; the pencil starts a new chat; three lines open the list of all conversations.
 - The new chat screen: tapping Rajka starts a voice conversation, "Složimo dan" sends a question that asks her to arrange today (shown when "Vidi obaveze i navike" is on and today has something), and Slikaj, Napiši, Istraži, Nacrtaj and Smisli only start a sentence and turn on what it needs.
 - Inkognito chat is chosen on the new chat screen: it is not in the list, is deleted later, and nothing is remembered. Tasks and habits can be looked at there too, if that is turned on.
+- A message sent while Rajka is writing waits in the field and goes out as soon as she finishes; the X above the field cancels that.
+- With "Gleda ostale razgovore" on, Rajka searches the other conversations when needed. In a shared chat she sees only shared ones, and in an Inkognito chat none; Inkognito chats are never searched.
 - Under an answer: copy, read aloud, answer again, and three dots with Info.
 - Memory: Rajka saves lasting facts from private chats, up to 300, and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
 - Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she does with tasks and habits everything the user can: adds, edits, moves, finishes, drops, deletes, makes them repeat or stops that, changes the following dates, checks off, archives and restores habits, and adds, changes and deletes reminders. Every change is written under her answer with "Poništi". Only permanent deletion and changes of several tasks at once first wait for a tap ("Obriši zauvek" or "Potvrdi"). She cannot change areas, accounts or settings. Tapping an underlined task name in her answer opens it.
@@ -180,13 +182,18 @@ export type AppState = {
   dayEndsAt: string;
   startPage: StartPage;
   newItemsPrivate: boolean;
+  /** Vlasnik ih uključuje za sve naloge. */
+  hasChannels: boolean;
   settings: Pick<RajkaSettings, "seesPlanner" | "changesPlanner" | "seesChats" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
 };
+
+/** Delovi uputstva o kanalima i poslovima. */
+const CHANNELS_PART = /Channels and Sve\n[\s\S]*?(?=Chat with Rajka\n)/;
 
 const onOff = (isOn: boolean) => (isOn ? "on" : "off");
 
 /** Celo uputstvo, sa linkovima koje ovaj nalog sme da otvori i sa trenutnim izborima. */
-export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, settings }: AppState): string {
+export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, hasChannels, settings }: AppState): string {
   const links = APP_LINKS.filter(({ isAdminOnly }) => isAdmin || !isAdminOnly);
   return `Help with the app:
 The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. For any other question ignore the guide and do not mention it.
@@ -204,7 +211,7 @@ ${links.map(({ href, about }) => `${href} = ${about}`).join("\n")}
 </links>
 
 <windows>
-${Object.entries(CHAT_PLACES).map(([name, about]) => `/agent#${name} = ${about}`).join("\n")}
+${Object.entries(CHAT_PLACES).filter(([name]) => hasChannels || (name !== "sve" && name !== "nov-kanal")).map(([name, about]) => `/agent#${name} = ${about}`).join("\n")}
 </windows>
 
 <current_settings>
@@ -213,7 +220,8 @@ Početna strana: ${START_PAGES.find(({ value }) => value === startPage)?.label ?
 New tasks: ${newItemsPrivate ? "private" : "shared"}
 Vidi obaveze i navike: ${onOff(settings.seesPlanner)}
 Sme da menja obaveze i navike: ${onOff(settings.seesPlanner && settings.changesPlanner)}
-Gleda ostale kanale i chatove: ${onOff(settings.seesChats)}
+Gleda ostale razgovore: ${onOff(settings.seesChats)}
+Omogući kanale: ${hasChannels ? "on" : "off, so channels, Sve and background jobs do not exist now, although the guide mentions them: there are only chats, and Rajka opens on a new chat"}
 Sama pamti o meni: ${onOff(settings.remembers)}
 Dužina odgovora: ${ANSWER_LENGTHS.find(({ value }) => value === settings.answerLength)?.label}
 Prvo mi pokaži plan: ${onOff(settings.showPlan)}
@@ -222,7 +230,7 @@ Is the owner of the app (manages accounts and ChatGPT): ${isAdmin ? "yes" : "no"
 </current_settings>
 
 <guide>
-${GUIDE}
+${hasChannels ? GUIDE : GUIDE.replace(CHANNELS_PART, "")}
 </guide>`;
 }
 

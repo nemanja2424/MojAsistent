@@ -10,6 +10,8 @@ export type Place = {
   /** Drugi nazivi pod kojima se traži. */
   words?: string;
   isAdminOnly?: boolean;
+  /** Samo kad su kanali uključeni. */
+  isChannel?: boolean;
 } & ({ href: string; add?: undefined } | { add: "one" | "week" | "habit" | "reminder"; href?: undefined });
 
 const ACCOUNT = "Podešavanja > Nalog";
@@ -31,9 +33,9 @@ export const PLACES: Place[] = [
   { title: "Jučerašnji izveštaj", about: "Šta je juče završeno, a šta je ostalo", words: "juče kasni nezavršeno", href: "/juce" },
   { title: "Vremeplov", about: "Prethodnih 7 dana", words: "istorija prošlost zaboravio naknadno štikliranje", href: "/vremeplov" },
   { title: "Pregled nedelje", about: "Šta je završeno, a šta je ostalo", words: "statistika izveštaj", href: "/nedelja" },
-  { title: "Rajka", about: "Sve, glavni razgovor", words: "ai asistent agent razgovor pitaj sve", href: "/agent" },
+  { title: "Rajka", about: "Razgovor sa AI asistentom", words: "agent pitaj sve", href: "/agent" },
   { title: "Novi chat", about: "Rajka", words: "nov razgovor započni inkognito", href: "/agent?nov" },
-  { title: "Nov kanal", about: "Rajka", words: "novi kanal tema napravi dodaj", href: "/agent?nov=kanal" },
+  { title: "Nov kanal", about: "Rajka", words: "novi kanal tema napravi dodaj", href: "/agent?nov=kanal", isChannel: true },
   { title: "Pomoć", about: "Šta sve Rajka ume i kako se koristi", words: "uputstvo help kako", href: "/agent/pomoc" },
   { title: "Podešavanja", about: "Nalog, obaveštenja, tema, oblasti i Rajka", words: "opcije settings", href: "/podesavanja" },
   { title: "Tema", about: "Podešavanja > tamna, svetla ili kao uređaj", words: "izgled boja svetlo tamno dark light mode", href: "/podesavanja#tema" },
@@ -57,7 +59,7 @@ export const PLACES: Place[] = [
   { title: "Dužina odgovora", about: RAJKA, words: "kratko srednje detaljno", href: "/podesavanja/rajka#duzina" },
   { title: "Sama pamti o meni", about: RAJKA, words: "pamćenje memorija", href: "/podesavanja/rajka#pamcenje" },
   { title: "Rajka je zapamtila", about: RAJKA, words: "pamćenje memorija spisak zaboravi", href: "/podesavanja/rajka#zapamceno" },
-  { title: "Gleda ostale kanale i chatove", about: RAJKA, words: "pristup dozvola pamćenje pretraga chatova", href: "/podesavanja/rajka#vidi-chatove" },
+  { title: "Gleda ostale razgovore", about: RAJKA, words: "pristup dozvola pamćenje pretraga chatova kanala", href: "/podesavanja/rajka#vidi-chatove" },
   { title: "Vidi obaveze i navike", about: RAJKA, words: "pristup dozvola", href: "/podesavanja/rajka#vidi-obaveze" },
   { title: "Sme da menja obaveze i navike", about: RAJKA, words: "pristup dozvola kontrola", href: "/podesavanja/rajka#menja-obaveze" },
   { title: "Model za novi chat", about: NEW_CHAT, words: "nemotron qwen gpt terra sol astra luna", href: "/podesavanja/rajka#novi-model" },
@@ -70,10 +72,11 @@ export const PLACES: Place[] = [
   { title: "Prvo mi pokaži plan", about: `${RAJKA} > Rajka istražuje`, words: "istraživanje odobrenje", href: "/podesavanja/rajka#istrazivanje-plan" },
   { title: "Glas za čitanje", about: RAJKA, words: "zvučnik naglas potrošnja znakovi google", href: "/podesavanja/rajka#glas" },
   { title: "Potrošnja interneta", about: RAJKA, words: "krediti tavily pretraga", href: "/podesavanja/rajka#internet" },
+  { title: "Omogući kanale", about: RAJKA, words: "kanal uključi isključi sve poslovi samo chatovi", href: "/podesavanja/rajka#kanali", isAdminOnly: true },
   { title: "ChatGPT", about: "Podešavanja", words: "pretplata poveži openai gpt", href: "/podesavanja/chatgpt", isAdminOnly: true },
 
-  { title: "Kanali i „Sve“", about: HELP, words: "kanal tema beleške premesti zajednički duet", href: "/agent/pomoc#pomoc-kanali" },
-  { title: "Poslovi", about: HELP, words: "posao pozadina podeli zadaci delegiraj istovremeno paralelno", href: "/agent/pomoc#pomoc-poslovi" },
+  { title: "Kanali i „Sve“", about: HELP, words: "kanal tema beleške premesti zajednički duet", href: "/agent/pomoc#pomoc-kanali", isChannel: true },
+  { title: "Poslovi", about: HELP, words: "posao pozadina podeli zadaci delegiraj istovremeno paralelno", href: "/agent/pomoc#pomoc-poslovi", isChannel: true },
   { title: "Razgovor sa Rajkom", about: HELP, words: "novi chat lista ime inkognito privatnost", href: "/agent/pomoc#pomoc-razgovor" },
   { title: "Dugmad uz polje za pisanje", about: HELP, words: "ikonice plus mozak globus grafikon prozor mikrofon diktiranje govor razgovor glasom", href: "/agent/pomoc#pomoc-dugmad" },
   { title: "Modeli", about: HELP, words: "koji izabrati nemotron qwen gpt terra sol astra luna", href: "/agent/pomoc#pomoc-modeli" },
@@ -105,8 +108,8 @@ function startsAll(text: string, words: string[]): boolean {
  * Strane i opcije za ove reči: prvo one čiji naziv tako počinje, pa ostale po nazivu, pa po drugim nazivima. Bez reči vraća sve.
  * `isExact` kaže da prva počinje baš onim što je upisano, pa zaslužuje vrh rezultata.
  */
-export function findPlaces(words: string[], isAdmin: boolean): { places: Place[]; isExact: boolean } {
-  const allowed = PLACES.filter(({ isAdminOnly }) => isAdmin || !isAdminOnly);
+export function findPlaces(words: string[], isAdmin: boolean, hasChannels: boolean): { places: Place[]; isExact: boolean } {
+  const allowed = PLACES.filter(({ isAdminOnly, isChannel }) => (isAdmin || !isAdminOnly) && (hasChannels || !isChannel));
   if (words.length === 0) return { places: allowed, isExact: false };
   const query = words.join(" ");
   const start = query.length >= 5 ? query.slice(0, -1) : query;

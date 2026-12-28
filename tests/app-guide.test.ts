@@ -4,7 +4,7 @@ import test from "node:test";
 import { APP_LINKS, describeApp, findLinkToOpen, readAppLink, type AppState } from "../src/lib/app-guide.ts";
 
 const state: AppState = {
-  isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true,
+  isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true, hasChannels: true,
   settings: { seesPlanner: true, changesPlanner: true, seesChats: true, remembers: true, answerLength: "short", showPlan: true, taskCredits: 50 },
 };
 
@@ -49,4 +49,10 @@ test("samo se otvara prvi link, i to kad je traženo otvaranje", () => {
 test("strane za vlasnika vidi samo vlasnik", () => {
   assert.ok(!describeApp(state).includes("/podesavanja/nalozi"));
   assert.ok(describeApp({ ...state, isAdmin: true }).includes("/podesavanja/nalozi"));
+});
+
+test("kad su kanali isključeni, uputstvo ih ne objašnjava", () => {
+  const [on, off] = [describeApp(state), describeApp({ ...state, hasChannels: false })];
+  for (const part of ["Channels and Sve\n", "Background jobs (Poslovi)\n", "/agent#nov-kanal"]) assert.deepEqual([on.includes(part), off.includes(part)], [true, false], part);
+  assert.ok(off.includes("Chat with Rajka\n"));
 });

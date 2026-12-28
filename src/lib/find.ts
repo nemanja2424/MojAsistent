@@ -11,7 +11,7 @@ import { firstOfSeries, getReminders } from "./reminders";
 import { countFilters, type SearchFilters, type Where } from "./search";
 import { hasWords, isCloseTo, snippet, wordsOf } from "./search-match";
 import type { User } from "./session";
-import { getAreas, getNow, getRajkaSettings } from "./settings";
+import { getAreas, getHasChannels, getNow, getRajkaSettings } from "./settings";
 import { habitTarget } from "./speech";
 import type { Area, Reminder } from "./types";
 import { withoutVisuals } from "./visuals";
@@ -128,6 +128,6 @@ export async function searchApp(user: User, query: string, where: Where, filters
     // Oblast je prečica do svojih obaveza, pa uz filtere ne treba.
     isAll || (where === "obaveze" && words.length > 0 && countFilters(filters) === 0) ? getAreas(user).then((all) => pick(all, ({ name }) => name, words)) : none<Area>(),
   ]);
-  const { places, isExact } = isAll || where === "strane" ? findPlaces(words, user.isAdmin) : { places: [], isExact: false };
+  const { places, isExact } = isAll || where === "strane" ? findPlaces(words, user.isAdmin, await getHasChannels()) : { places: [], isExact: false };
   return { words, tasks, reminders, habits, chats, memories, areas, places, isPlaceFirst: isExact };
 }
