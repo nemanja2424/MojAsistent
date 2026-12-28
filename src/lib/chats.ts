@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { dropOverflow, estimateTokens, keepFrom, limitFor, MEDIA_LIMITS, mediaKey, summarizeAt, summaryWords, visibleMedia } from "./chat-memory";
 import type { ChatModel, ModelChoice } from "./chat-models";
+import { MAX_FILES } from "./chat-files";
 import type { Attachment } from "./chat-upload";
 import { db, transaction } from "./db";
 import type { ChatOptions } from "./rajka-settings";
@@ -11,6 +12,7 @@ import type { AnswerInfo } from "./answer-info";
 import type { Source } from "./sources";
 import { getHabitNames } from "./habits";
 import { getItemStates, plainSql } from "./items";
+import { abortJobs, closeJobs, insertJobs, type HandedOut } from "./jobs";
 import { getChanges } from "./changes";
 import { getMemoryChanges } from "./memory";
 import type { PlannerRef, ShownRef } from "./planner-refs";
@@ -92,7 +94,7 @@ export async function findChats(user: User, words: string[]): Promise<FoundChat[
 
 export async function getMessages(user: User, chatId: string): Promise<ChatMessage[]> {
   const messages = db().query<Omit<ChatMessage, "refs" | "memory" | "changes">>(
-    `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.sources, m.info, m.created_at AS "createdAt",
+    `SELECT m.id, m.role, m.content, m.author_id AS "authorId", a.name AS "authorName", m.is_partial AS "isPartial", m.job_group_id AS "jobGroupId", m.sources, m.info, m.created_at AS "createdAt",
             CASE WHEN c.owner_id = $1 THEN (SELECT json_build_object('id', t.id::text, 'name', t.title) FROM chats t WHERE t.id = m.fits_chat_id AND (t.owner_id = $1 OR NOT t.is_private)) END AS fits,
             coalesce((SELECT json_agg(json_build_object('id', f.id::text, 'name', f.name, 'kind', f.kind) ORDER BY f.id)
                       FROM chat_files f WHERE f.message_id = m.id), '[]') AS files
@@ -101,7 +103,9 @@ export async function getMessages(user: User, chatId: string): Promise<ChatMessa
     [user.id, chatId],
   );
   const [{ rows }, memory, changes] = await Promise.all([messages, getMemoryChanges(user, chatId), getChanges(user, chatId)]);
-  const changesOf = ({ id, role }: (typeof rows)[number], index: number) => {
+  const changesOf = ({ id, role, jobGroupId }: (typeof rows)[number], index: number) => {
+    // Nastavak posle poslova nema svoje pitanje, pa su izmene upisane uz njega.
+    if (jobGroupId) return changes.get(id) ?? [];
     const isAnswered = rows[index + 1]?.role === "assistant";
     return (role === "assistant" ? changes.get(rows[index - 1]?.id) : isAnswered ? undefined : changes.get(id)) ?? [];
   };
@@ -224,6 +228,21 @@ async function readTurns(
   });
 }
 
+/** Najviše fajlova uz jedan posao: iz pitanja, i raniji koji su u zadatku navedeni po imenu. */
+const MAX_JOB_FILES = 2 * MAX_FILES;
+
+/** Fajlovi koje posao dobija uz zadatak: oni iz pitanja od koga je krenuo, i raniji iz istog razgovora čije ime piše u zadatku. */
+export async function getJobFiles(chatId: string, questionId: string, task: string): Promise<TurnFile[]> {
+  const { rows } = await db().query<{ id: string; messageId: string }>(
+    `SELECT f.id, f.message_id AS "messageId" FROM chat_files f JOIN chat_messages m ON m.id = f.message_id
+     WHERE m.chat_id = $1 AND m.id <= $2 AND (m.id = $2 OR strpos(lower($3), lower(f.name)) > 0) ORDER BY f.id DESC LIMIT ${MAX_JOB_FILES}`,
+    [chatId, questionId, task],
+  );
+  const messageIds = [...new Set(rows.map(({ messageId }) => messageId))].reverse();
+  const turns = await Promise.all(messageIds.map((id) => readTurns(db(), { chatId, after: String(BigInt(id) - 1n), until: id, withMedia: true })));
+  return turns.flat().flatMap(({ files }) => files).filter(({ id }) => rows.some((row) => row.id === id));
+}
+
 async function readMedia(client: Pick<PoolClient, "query">, keys: Set<string>): Promise<Map<string, Buffer>> {
   if (keys.size === 0) return new Map();
   const { rows } = await client.query<{ key: string; data: Buffer }>(
@@ -273,8 +292,19 @@ export type Question = {
 export type Started = { chatId: string; questionId: string; kind: ChatKind; title: string; purpose: string; isPrivate: boolean; isIncognito: boolean; summary: string; turns: Turn[] };
 type StartedRow = { id: string; kind: ChatKind; title: string; purpose: string; is_private: boolean; is_incognito: boolean; summary: string; summary_until: string };
 
+/** Odgovori na pitanje $2 u chatu $1. Nastavci posle poslova sa nekog ranijeg pitanja nisu među njima. */
+const ANSWERS = `chat_id = $1 AND id > $2
+  AND NOT EXISTS (SELECT 1 FROM job_groups g WHERE g.id = chat_messages.job_group_id AND g.question_id <> $2)`;
+
 /** Čuva pitanje i zauzima chat, da u njemu ne nastaju dva odgovora odjednom. */
-export const startAnswer = (user: User, { chatId, mode, text, files, choice, options, isPrivate, isIncognito: startsIncognito }: Question, contextLimit: number, seconds: number): Promise<Started> =>
+export async function startAnswer(user: User, question: Question, contextLimit: number, seconds: number): Promise<Started> {
+  const { started, stopped } = await saveQuestion(user, question, contextLimit, seconds);
+  abortJobs(stopped);
+  return started;
+}
+
+/** `stopped` su poslovi podeljeni zbog ranijeg odgovora na isto pitanje. */
+const saveQuestion = (user: User, { chatId, mode, text, files, choice, options, isPrivate, isIncognito: startsIncognito }: Question, contextLimit: number, seconds: number): Promise<{ started: Started; stopped: string[] }> =>
   transaction(async (client) => {
     const { rows: chats } = chatId
       ? await client.query<StartedRow>(
@@ -298,6 +328,7 @@ export const startAnswer = (user: User, { chatId, mode, text, files, choice, opt
     if (isIncognito) setTimeout(() => void deleteOldIncognito().catch((error) => console.error("Inkognito:", error)), (INCOGNITO_HOURS * 60 + 5) * 60_000).unref();
 
     let questionId: string;
+    let stopped: string[] = [];
     if (mode === "send") {
       const { rows } = await client.query<{ id: string }>(
         "INSERT INTO chat_messages (chat_id, role, author_id, content) VALUES ($1, 'user', $2, $3) RETURNING id",
@@ -312,37 +343,96 @@ export const startAnswer = (user: User, { chatId, mode, text, files, choice, opt
       );
       if (rows.length === 0) throw new ChatError("U ovom chatu nema pitanja.");
       questionId = rows[0].id;
+      stopped = await closeJobs(client, questionId);
       if (mode === "edit") {
         if (rows[0].author_id !== user.id) throw new ChatError("Poslednje pitanje je u međuvremenu poslao drugi nalog.");
         await client.query("UPDATE chat_messages SET content = $2 WHERE id = $1", [questionId, text]);
-        await client.query("DELETE FROM chat_messages WHERE chat_id = $1 AND id > $2", [id, questionId]);
+        await client.query(`DELETE FROM chat_messages WHERE ${ANSWERS}`, [id, questionId]);
         // Beleške kanala su možda pisane po starom pitanju, pa se ispravljeno čita ponovo.
         await client.query("UPDATE chats SET notes_until = least(notes_until, $2::bigint - 1) WHERE id = $1", [id, questionId]);
       }
     }
 
     const stored = await readTurns(client, { chatId: id, after: summary_until, until: questionId, withMedia: true });
+    // Nastavak posle poslova može da stoji i iza pitanja na koje se odgovara ponovo, a ono mora da bude poslednje.
     const turns = dropOverflow(stored, limitFor(kind, contextLimit));
-    return { chatId: id, questionId, kind, title, purpose, isPrivate: isStoredPrivate, isIncognito, summary, turns };
+    return { started: { chatId: id, questionId, kind, title, purpose, isPrivate: isStoredPrivate, isIncognito, summary, turns }, stopped };
   });
+
+export type FollowUp = Started & {
+  /** Šta je korisnik tražio na početku. */
+  request: string;
+  /** Pitanje i raniji nastavci uz koje stoje već urađene izmene. */
+  changedIn: string[];
+};
+
+/** Zauzima razgovor da Rajka nastavi posle završenih poslova, ili null ako u međuvremenu to više nije moguće. */
+export const startFollowUp = (groupId: string, contextLimit: number, seconds: number): Promise<FollowUp | null> =>
+  transaction(async (client) => {
+    const { rows: groups } = await client.query<{ chat_id: string; question_id: string; owner_id: string }>(
+      "SELECT chat_id, question_id, owner_id FROM job_groups WHERE id = $1 AND state = 'running' FOR UPDATE",
+      [groupId],
+    );
+    if (groups.length === 0) return null;
+    const [{ chat_id: chatId, question_id: questionId, owner_id: ownerId }] = groups;
+    // Posao je u međuvremenu možda vraćen u red.
+    const { rowCount: open } = await client.query("SELECT 1 FROM jobs WHERE group_id = $1 AND state IN ('waiting', 'running') LIMIT 1", [groupId]);
+    if (open) return null;
+    const { rows: chats } = await client.query<StartedRow>(
+      `UPDATE chats c SET busy_until = now() + make_interval(secs => $3) WHERE c.id = $2 AND ${IS_VISIBLE} AND (c.busy_until IS NULL OR c.busy_until < now())
+       RETURNING c.id, c.kind, c.title, c.purpose, c.is_private, c.is_incognito, c.summary, c.summary_until`,
+      [ownerId, chatId, seconds],
+    );
+    if (chats.length === 0) return null;
+    await client.query("UPDATE job_groups SET state = 'closing', alive_at = now(), attempts = attempts + 1 WHERE id = $1", [groupId]);
+    const [{ kind, title, purpose, is_private: isPrivate, is_incognito: isIncognito, summary, summary_until }] = chats;
+    const { rows: messages } = await client.query<{ content: string; last_id: string; changed_in: string[] }>(
+      `SELECT m.content, (SELECT max(id) FROM chat_messages WHERE chat_id = $2) AS last_id,
+              ARRAY(SELECT f.id::text FROM chat_messages f JOIN job_groups g ON g.id = f.job_group_id WHERE g.question_id = $1) AS changed_in
+       FROM chat_messages m WHERE m.id = $1`,
+      [questionId, chatId],
+    );
+    const [{ content: request, last_id, changed_in }] = messages;
+    const stored = await readTurns(client, { chatId, after: summary_until, until: last_id, withMedia: true });
+    const turns = dropOverflow(stored, limitFor(kind, contextLimit));
+    return { chatId, questionId, kind, title, purpose, isPrivate, isIncognito, summary, turns, request, changedIn: [questionId, ...changed_in] };
+  });
+
+type Finished = {
+  text: string;
+  isPartial: boolean;
+  tokens: number;
+  sources: Source[];
+  info: AnswerInfo | null;
+  /** Poslovi podeljeni u ovom odgovoru, ako ih ima. */
+  jobs?: HandedOut | null;
+  /** Kad je ovo nastavak posle poslova: njihova podela i početak pisanja. */
+  after?: { groupId: string; startedAt: number } | null;
+};
 
 /**
  * Oslobađa chat i čuva odgovor umesto ranijeg na isto pitanje. Bez teksta raniji odgovor ostaje.
+ * Nastavak posle poslova ne menja nijedan raniji, nego ide na kraj razgovora.
  * Vraća id odgovora, ili null ako nije sačuvan, npr. jer je chat u međuvremenu obrisan.
  */
 export const finishAnswer = (
   chatId: string,
   questionId: string,
-  { text, isPartial, tokens, sources, info }: { text: string; isPartial: boolean; tokens: number; sources: Source[]; info: AnswerInfo },
+  { text, isPartial, tokens, sources, info, jobs = null, after = null }: Finished,
 ): Promise<string | null> =>
   transaction(async (client) => {
     const { rowCount } = await client.query("UPDATE chats SET busy_until = NULL, updated_at = now() WHERE id = $1", [chatId]);
     if (!rowCount || !text) return null;
-    await client.query("DELETE FROM chat_messages WHERE chat_id = $1 AND id > $2", [chatId, questionId]);
+    if (!after) await client.query(`DELETE FROM chat_messages WHERE ${ANSWERS}`, [chatId, questionId]);
     const { rows } = await client.query<{ id: string }>(
-      "INSERT INTO chat_messages (chat_id, role, content, is_partial, sources, info) VALUES ($1, 'assistant', $2, $3, $4, $5) RETURNING id",
-      [chatId, text, isPartial, JSON.stringify(sources), JSON.stringify(info)],
+      "INSERT INTO chat_messages (chat_id, role, content, is_partial, sources, info, job_group_id) VALUES ($1, 'assistant', $2, $3, $4, $5, $6) RETURNING id",
+      [chatId, text, isPartial, JSON.stringify(sources), info && JSON.stringify(info), after?.groupId ?? null],
     );
+    if (after) {
+      await client.query("UPDATE rajka_changes SET question_id = $1 WHERE question_id = $2 AND created_at >= to_timestamp($3)", [rows[0].id, questionId, after.startedAt / 1000]);
+      await client.query("UPDATE job_groups SET state = 'done' WHERE id = $1", [after.groupId]);
+    }
+    if (jobs) await insertJobs(client, chatId, questionId, rows[0].id, jobs);
     if (tokens > 0) await client.query("UPDATE chats SET context_tokens = $2 WHERE id = $1", [chatId, tokens]);
     return rows[0].id;
   });

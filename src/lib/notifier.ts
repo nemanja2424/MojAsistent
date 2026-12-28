@@ -3,7 +3,7 @@ import { addDays } from "./day";
 import { db, transaction } from "./db";
 import { earliestToSend, MAX_LATE_MINUTES, toPushMessage, type DueReminder, type PushMessage, type PushTarget } from "./notification";
 import { hasFirebase } from "./firebase";
-import { getPushKey, sendPush } from "./push";
+import { canSendTo, getPushKey, sendPush } from "./push";
 import { dayOf, LOCAL_TIME_SQL, nextReminder, timeOf, type LocalTime } from "./reminder";
 import type { RepeatRule } from "./repeat";
 import { ensureOccurrences } from "./series";
@@ -50,6 +50,19 @@ async function getDevices(): Promise<Device[]> {
      FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id WHERE s.expires_at > now()`,
   );
   return rows;
+}
+
+/** Koliko dugo servis čuva obaveštenje za uređaj koji je ugašen. */
+const KEPT_SECONDS = 12 * 60 * 60;
+
+/** Obaveštenje koje nije podsetnik, na sve uređaje jednog naloga. Ne baca grešku. */
+export async function notifyUser(id: string, message: PushMessage) {
+  try {
+    const devices = (await getDevices()).filter((device) => device.userId === id && canSendTo(device));
+    await Promise.all(devices.map((device) => sendPush(device, message, KEPT_SECONDS)));
+  } catch (error) {
+    console.error("Obaveštenje nije poslato:", (error as Error).message);
+  }
 }
 
 /** Privatan ide samo vlasniku, a zajednički na uređaje svih naloga. */

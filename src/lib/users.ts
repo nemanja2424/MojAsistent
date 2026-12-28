@@ -12,6 +12,18 @@ export async function getAccounts(): Promise<Account[]> {
   return rows;
 }
 
+/** Nalog u čije ime se nešto radi u pozadini, kad prijave iz pregledača nema. */
+export async function findUser(id: string): Promise<User | null> {
+  const { rows } = await db().query<User>(
+    `SELECT u.id, u.name, u.is_admin AS "isAdmin", left(u.day_ends_at::text, 5) AS "dayEndsAt", u.report_seen_on AS "reportSeenOn", u.start_page AS "startPage",
+            u.new_items_private AS "newItemsPrivate", a.id AS "defaultAreaId", '' AS "sessionId"
+     FROM users u LEFT JOIN areas a ON a.id = u.default_area_id AND a.archived_at IS NULL AND (a.owner_id IS NULL OR a.owner_id = u.id)
+     WHERE u.id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
 /** Imena ostalih, za tekst „vidi i Marko“. */
 export async function getOthers(user: User): Promise<string[]> {
   const { rows } = await db().query<{ name: string }>("SELECT name FROM users WHERE id <> $1 ORDER BY id", [user.id]);

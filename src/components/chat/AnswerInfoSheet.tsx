@@ -36,8 +36,10 @@ function Group({ title, rows, children }: { title: string; rows: Row[]; children
 function PlannerCalls({ planner, model }: { planner: PlannerLog | null; model: string }) {
   if (!planner) return <Group title="Obaveze i chatovi" rows={[["Pristup", "Nije bio uključen"]]} />;
   const { isShared, isDirect, isBroken, calls } = planner;
-  const changes = calls.filter(({ result }) => result !== undefined).length;
-  const looks = calls.length - changes;
+  const isSplit = ({ asked }: PlannerLog["calls"][number]) => asked.startsWith("delegate(");
+  const splits = calls.filter(isSplit);
+  const changes = calls.filter((call) => call.result !== undefined && !isSplit(call)).length;
+  const looks = calls.length - changes - splits.length;
   return (
     <Group
       title="Obaveze i chatovi"
@@ -46,6 +48,7 @@ function PlannerCalls({ planner, model }: { planner: PlannerLog | null; model: s
         ["Šta se traži bira", isDirect ? model : model.startsWith("GPT") ? `${model}, pre odgovora` : `${MAIN_MODEL.label}, pre odgovora`],
         ["Traženo", looks > 0 ? looks : isBroken ? "Izbor nije uspeo" : "Nije bilo potrebno"],
         ["Izmene", changes || null],
+        ["Zadato u pozadini", splits.at(-1)?.result || null],
       ]}
     >
       {calls.length > 0 && (

@@ -11,6 +11,8 @@ export type ChatEvent =
   | { type: "recalling" }
   /** Menja obaveze i navike. */
   | { type: "changing" }
+  /** Zadaje posao u pozadini. */
+  | { type: "delegating" }
   | { type: "text"; text: string }
   /** Agent je završio korak. Stiže ceo pregled posla. */
   | { type: "task"; task: AgentTask }

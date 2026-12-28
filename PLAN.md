@@ -92,6 +92,10 @@ Nezavršeno, navike i završeno, za tekuću i ranije nedelje. Nezavršeno se jed
 - Ostale razgovore Rajka gleda preko tri alata (`src/lib/talks.ts`): spisak, pretraga poruka po rečima i čitanje jednog razgovora, za sve modele isto kao obaveze. Radi dok je uključeno „Gleda ostale kanale i chatove“ (osnovno jeste). U zajedničkom razgovoru vidi samo zajedničke, u inkognito ništa, a inkognito chatovi se nikad ne gledaju. Ispod odgovora piše gde je tražila, i dodir vodi na tu poruku.
 - Kad pitanje iz „Sve“ po temi liči na neki kanal, ispod odgovora se nudi „Premesti“; to bira isti poziv modela koji bira šta se pamti. Ručno se premešta preko tri tačke. Pitanje i odgovor idu na kraj kanala, sa prilozima i svime ispod odgovora.
 - Zlatna tačka označava kanal sa nečim nepročitanim (tabela `chat_reads`), a „Sve“ na dnu ima „Novo u kanalima“.
+- **Poslovi u pozadini** (tabele `job_groups` i `jobs`; samo u kanalima i u „Sve“): Rajka tu samo razgovara i zadaje, po ugledu na Claude Duet. Sve što traži rad uvek ide u pozadinu alatom `delegate`, u najviše 6 poslova, a ona odmah odgovori da radi na tome. Poslovi kreću čim je taj odgovor sačuvan, bez potvrde. Sama odgovara samo na ono što traje trenutak: razgovor, kratka pitanja, obaveze, navike i podsetnike. Zato u kanalu odgovara bez interneta i sa malo razmišljanja (`isQuick` u `src/lib/answer.ts`), a sve izabrano koriste poslovi. Glasom u pozadinu ide samo ono što dugo traje (`HandOff` u `src/lib/jobs-text.ts`). „Rajka istražuje“ tu radi kao jedan posao, bez kartice i pitanja (`runAgent` sa `questionId: null`). Rade do tri istovremeno, ostali čekaju red. Uz posao idu fajlovi iz pitanja, i raniji čije ime piše u zadatku. Jedan posao koristi internet kako je izabrano, a kad ih je više, samo pretražuju. Poruka poslata dok Rajka piše čeka u polju i odlazi čim ona završi. Samo traži, čita i piše, a ne menja ništa.
+- Poslove izvodi `src/lib/job-runner.ts`, koji se pokreće sa serverom (`src/instrumentation.ts`), nezavisno od pregledača. Stanje je u bazi: posle gašenja servera prekinut posao ide ponovo u red. Neuspeo se pokušava do tri puta.
+- Kad su svi iz jedne podele gotovi, a razgovor je slobodan, Rajka nastavlja sama: dobije sve rezultate, pa na kraju razgovora napiše šta je urađeno ili zada sledeće poslove, najviše tri kruga zaredom. Posle toga stiže obaveštenje. Isti tok odgovora (`src/lib/answer.ts`) koriste i pitanje iz chata i nastavak.
+- Ispod odgovora stoji kartica sa poslovima, a u listi strelica pored kanala širi njegove: prvo oni u toku, pa završeni. Posao (`/agent/posao/ID`) pokazuje zadatak, korake, izvore i rezultat, bez polja za pisanje, sa „Zaustavi“ i „Pokušaj ponovo“. Kasnije, na istoj osnovi: zakazani poslovi i „Pauziraj sve“.
 - U zajedničkim razgovorima Rajka uz svaku poruku dobija ime onoga ko ju je napisao.
 - Ekran za nov chat (`/agent?nov`, `Welcome.tsx`): Rajka (dodir počinje razgovor glasom), pozdrav i rečenica o danu, koju sastavlja aplikacija bez modela i samo kad Rajka vidi obaveze, dugme „Složimo dan“, alati (Slikaj, Napiši, Istraži, Nacrtaj, Smisli), poslednji chat i Inkognito. Alat ništa ne šalje: započne rečenicu i uključi internet ili grafikone. Sve se skloni kad počne pisanje.
 - Gore levo je ime chata, a gore desno „Novi chat“ i lista: „Sve“, kanali, pa chatovi, sa pretragom po imenu (i linkom ka pretrazi poruka), zakačeni na vrhu, grupe po datumu.
@@ -212,7 +216,11 @@ Prva verzija traži internet. Rad bez mreže nije deo plana.
 
 **chats:** `id`, `owner_id`, `kind` (`chat` | `channel` | `main`), `icon`, `purpose`, `notes_until`, `title` (prazno dok tema nije jasna), `is_private`, `pinned_at`, `busy_until`, `summary`, `summary_until`, `context_tokens`, `created_at`, `updated_at`
 
-**chat_messages:** `id`, `chat_id`, `role` (`user` | `assistant`), `author_id`, `content`, `is_partial`, `fits_chat_id` (kanal na koji liči), `created_at`
+**chat_messages:** `id`, `chat_id`, `role` (`user` | `assistant`), `author_id`, `content`, `is_partial`, `fits_chat_id` (kanal na koji liči), `job_group_id` (nastavak posle tih poslova), `created_at`
+
+**job_groups:** `id`, `chat_id`, `question_id`, `message_id` (odgovor sa karticom), `owner_id`, `state` (`running` | `closing` | `done`), `round`, `choice` (model i ostalo iz kanala), `attempts`, `not_before`, `alive_at`, `created_at`
+
+**jobs:** `id`, `group_id`, `title`, `task`, `state` (`waiting` | `running` | `done` | `failed` | `stopped`), `steps`, `result`, `sources`, `info`, `problem`, `attempts`, `not_before`, `alive_at`, `started_at`, `finished_at`
 
 **chat_reads:** `user_id`, `chat_id`, `message_id`; dokle je kanal pročitan
 

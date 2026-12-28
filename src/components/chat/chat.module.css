@@ -1145,6 +1145,23 @@
   min-height: 3.5rem;
 }
 
+/* Rašireni poslovi idu ispod reda. */
+.drawerList .talkRow {
+  flex-wrap: wrap;
+}
+
+.drawerList .talkRow > .talk {
+  flex-basis: 0;
+}
+
+.unfold svg {
+  transition: transform 150ms ease;
+}
+
+.unfold[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
 .talkIcon {
   position: relative;
   flex: none;

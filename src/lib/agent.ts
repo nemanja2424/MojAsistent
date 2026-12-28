@@ -70,7 +70,8 @@ async function waitForTurn(signal: AbortSignal) {
 
 type Input = {
   chatId: string;
-  questionId: string;
+  /** null kad radi kao posao u pozadini: tada nema karticu, pitanja ni nastavak, a korake pamti posao. */
+  questionId: string | null;
   turns: Turn[];
   summary: string;
   today: Day;
@@ -137,11 +138,14 @@ class Agent {
   async save(status = this.status) {
     this.status = status;
     this.state.credits = this.spent;
-    const json = JSON.stringify(this.state);
-    const saved = this.saving.catch(() => {}).then(() => saveTask(this.input.chatId, this.input.questionId, status, json));
-    this.saving = saved;
-    this.id = await saved;
-    this.onTask(toTask(this.id, this.input.questionId, status, this.state));
+    const { chatId, questionId } = this.input;
+    if (questionId) {
+      const json = JSON.stringify(this.state);
+      const saved = this.saving.catch(() => {}).then(() => saveTask(chatId, questionId, status, json));
+      this.saving = saved;
+      this.id = await saved;
+    }
+    this.onTask(toTask(this.id, questionId ?? "", status, this.state));
   }
 
   private async begin(kind: AgentStep["kind"], text: string): Promise<AgentStep> {
@@ -598,7 +602,7 @@ class Agent {
     }
     for (const model of settings.model.id === MAIN_MODEL.id ? [MAIN_MODEL] : [settings.model, MAIN_MODEL]) {
       try {
-        for await (const part of streamAnswer({ ...settings, planner: settings.planner && { ...settings.planner, changes: null, whyNoChanges: FROM_RESULTS }, model, chatId, turns, summary, today, log, findings }, this.signal)) {
+        for await (const part of streamAnswer({ ...settings, planner: settings.planner && { ...settings.planner, changes: null, jobs: null, whyNoChanges: FROM_RESULTS }, model, chatId, turns, summary, today, log, findings }, this.signal)) {
           if (part.type === "text") length += part.text.length;
           if (part.type === "usage") tokens = part.tokens;
           else yield part.type === "text" ? { ...part, text: toLatin(part.text) } : part;
@@ -679,18 +683,18 @@ function applyAction(state: AgentState, status: AgentStatus, { dropped, added }:
 export async function* runAgent(input: Input, onTask: (task: AgentTask) => void, stop: AbortSignal): AsyncGenerator<AnswerPart> {
   const { chatId, questionId, turns, summary, today, log, settings, showPlan, action } = input;
   const signal = AbortSignal.any([stop, AbortSignal.timeout(AGENT_TIMEOUT)]);
-  const heartbeat = setInterval(() => void keepBusy(chatId).catch((error) => console.error("Agent:", error)), 60_000);
+  const heartbeat = questionId === null ? undefined : setInterval(() => void keepBusy(chatId).catch((error) => console.error("Agent:", error)), 60_000);
   let agent: Agent | null = null;
   let hasText = false;
   try {
-    const saved = await readTask(questionId);
+    const saved = questionId ? await readTask(questionId) : null;
     let state: AgentState;
     if (saved && action && action.type !== "replan") {
       state = saved.state;
       applyAction(state, saved.status, action, settings.creditCap);
     } else {
       yield { type: "searching" };
-      const previous = await readPreviousTask(chatId, questionId);
+      const previous = questionId ? await readPreviousTask(chatId, questionId) : null;
       const rules = [
         planRules(today, previous ? describePrevious(previous) : ""), describePersonal(settings), summary && `Notes about the earlier part of the conversation:\n${summary}`,
       ].filter(Boolean).join("\n\n");
@@ -700,9 +704,10 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
         : PLAN_NOTE;
       const planner = new Agent(input, newState({ goal: "", kind: "report", target: 0, canExceed: false, columns: [], plan: [], doneWhen: "", wantsTodos: false }), signal, onTask);
       const plan = await planner.ask(PLAN_SHAPE, rules, note, { think: true, turns: turns.slice(-PLAN_TURNS) });
-      const isQuestion = plan.mode === "ask" && plan.question.trim() !== "";
-      if (!action && (isQuestion || plan.mode === "answer")) {
-        await deleteTask(questionId);
+      // Posao nema koga da pita, pa tada odgovara iz obične pretrage.
+      const isQuestion = questionId !== null && plan.mode === "ask" && plan.question.trim() !== "";
+      if (!action && (isQuestion || plan.mode === "answer" || (questionId === null && plan.mode === "ask"))) {
+        if (questionId) await deleteTask(questionId);
         hasText = true;
         if (isQuestion) yield { type: "text", text: cleanValue(plan.question) };
         else yield* streamAnswer({ ...settings, chatId, turns, summary, today, log }, signal);
@@ -720,7 +725,7 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
       hasText ||= part.type === "text";
       yield part;
     }
-    if (state.wantsTodos) await agent.suggestTodos();
+    if (state.wantsTodos && questionId) await agent.suggestTodos();
     if (agent.isMonthSpent) state.problem = "Nema više Tavily kredita za ovaj mesec.";
     const isUnfinished = state.kind === "report" || unfinishedRows(state).length > 0 || activeRows(state).length < state.target;
     const isWaiting = action?.type !== "write" && state.canExceed && spareRows(state).length > 0;
@@ -731,7 +736,7 @@ export async function* runAgent(input: Input, onTask: (task: AgentTask) => void,
     for (const step of agent.state.steps) if (step.state === "running") Object.assign(step, { state: "failed", detail: "prekinuto" });
     agent.state.problem = stop.aborted ? "" : error instanceof RajkaError ? error.message : signal.aborted ? "Posao je trajao predugo, pa je zaustavljen." : "Nešto nije u redu sa vezom ili AI servisom.";
     await agent.save(stop.aborted ? "stopped" : "failed");
-    if (hasText) throw error;
+    if (hasText || questionId === null) throw error;
   } finally {
     clearInterval(heartbeat);
   }

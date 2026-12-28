@@ -48,6 +48,9 @@ type Props = {
   /** null dok server ne potvrdi pitanje, jer dotle nema šta da se zaustavi. */
   onStop: (() => void) | null;
   onSend: (text: string) => void;
+  /** Poruka čeka da Rajka završi, pa se šalje sama. */
+  isQueued: boolean;
+  onQueue: (isQueued: boolean) => void;
   /** Razgovor glasom, iz dugmeta čija je sredina `from`. */
   onTalk: (from: { x: number; y: number }) => void;
   /** Postoji samo dok se menja poslednje pitanje. */
@@ -60,7 +63,7 @@ const keepKeyboard = { onMouseDown: (event: React.MouseEvent) => event.preventDe
 
 export function Composer(props: Props) {
   const { ref, text, onText, files, onAddFiles, onRemoveFile, isPreparing, think, onThink, web, onWeb, onWebOff } = props;
-  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, onTalk, onCancelEdit, onDictate, error } = props;
+  const { effort, onEffort, visuals, onVisuals, guide, onGuide, model, onModel, isBusy, onStop, onSend, isQueued, onQueue, onTalk, onCancelEdit, onDictate, error } = props;
   const picker = useRef<HTMLInputElement>(null);
   const [isAdding, setIsAdding] = useState(false);
   const dictation = useDictation({ field: ref, text, onText, onStart: onDictate });
@@ -74,7 +77,7 @@ export function Composer(props: Props) {
   const unseen = isEditing
     ? undefined
     : files.find(({ kind }) => (kind === "image" || kind === "video") && model.media[kind] === 0);
-  const canSend = !isBusy && !isPreparing && !isTooLong && !unseen && hasContent;
+  const canSend = !isPreparing && !isTooLong && !unseen && hasContent;
   const problem = isTooLong
     ? `Poruka ima ${formatCount(text.trim().length)} znakova, a može najviše ${formatCount(MAX_MESSAGE)}.`
     : unseen
@@ -83,7 +86,8 @@ export function Composer(props: Props) {
   const send = () => {
     if (!canSend) return;
     dictation.cancel();
-    onSend(text.trim());
+    if (isBusy) onQueue(true);
+    else onSend(text.trim());
   };
 
   return (
@@ -107,6 +111,14 @@ export function Composer(props: Props) {
             title="Odustani od izmene"
             onClick={onCancelEdit}
           >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {isQueued && (
+        <div className={styles.editing} role="status">
+          <span>Šalje se čim Rajka završi</span>
+          <button type="button" className={ui.iconButton} aria-label="Nemoj da pošalješ" title="Nemoj da pošalješ" onClick={() => onQueue(false)}>
             <X size={20} aria-hidden="true" />
           </button>
         </div>
@@ -282,7 +294,7 @@ export function Composer(props: Props) {
           >
             <Mic size={20} aria-hidden="true" />
           </button>
-          {isBusy ? (
+          {isBusy && (isQueued || !canSend) ? (
             <button
               type="button"
               className={styles.stop}
@@ -309,7 +321,7 @@ export function Composer(props: Props) {
               <AudioLines size={22} aria-hidden="true" />
             </button>
           ) : (
-            <button type="submit" className={styles.send} aria-label="Pošalji" title="Pošalji" disabled={!canSend}>
+            <button type="submit" className={styles.send} aria-label="Pošalji" title={isBusy ? "Pošalji čim Rajka završi" : "Pošalji"} disabled={!canSend}>
               <ArrowUp size={22} aria-hidden="true" />
             </button>
           )}

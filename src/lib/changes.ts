@@ -601,8 +601,8 @@ export async function getChanges(user: User, chatId: string): Promise<Map<string
 }
 
 /** Šta je na isto pitanje već urađeno ili čeka potvrdu, da nov odgovor to ne ponovi. */
-export async function getLiveChanges(user: User, questionId: string): Promise<{ text: string; ref: PlannerRef | null }[]> {
-  const { rows } = await db().query<Stored>(`${STORED} WHERE c.question_id = $2 AND c.user_id = $1 AND c.state IN ('done', 'pending') ORDER BY c.id`, [user.id, questionId]);
+export async function getLiveChanges(user: User, questionIds: string[]): Promise<{ text: string; ref: PlannerRef | null }[]> {
+  const { rows } = await db().query<Stored>(`${STORED} WHERE c.question_id = ANY($2::bigint[]) AND c.user_id = $1 AND c.state IN ('done', 'pending') ORDER BY c.id`, [user.id, questionIds]);
   return rows.map((row) => ({ text: `${describe(row, row.state === "done" ? "done" : "ask")}${row.state === "pending" ? " (waits for the user's tap under the answer)" : ""}`, ref: toNote(row).ref }));
 }
 

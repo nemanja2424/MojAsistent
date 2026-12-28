@@ -7,6 +7,7 @@ import { describeDay, greet } from "@/lib/day-line";
 import { isPlanned } from "@/lib/habit-schedule";
 import { getHabits } from "@/lib/habits";
 import { getItemsBetween } from "@/lib/items";
+import { getJobs } from "@/lib/jobs";
 import { timeOf } from "@/lib/reminder";
 import { requireSession, type User } from "@/lib/session";
 import { getNow, getRajkaSettings, getToday } from "@/lib/settings";
@@ -42,9 +43,9 @@ export default async function RajkaPage({ searchParams }: { searchParams: Promis
   const mainId = await getMainId(user);
   const isNew = !chat && nov !== undefined;
   const id = chat || (isNew ? null : mainId);
-  const [welcome, chats, messages, memory, tasks, chatGpt, { isConnected }, searchUsage, settings] = await Promise.all([
+  const [welcome, chats, messages, memory, tasks, jobs, chatGpt, { isConnected }, searchUsage, settings] = await Promise.all([
     isNew ? getWelcome(user) : null,
-    getChats(user), isId(id) ? getMessages(user, id) : [], isId(id) ? getMemory(user, id) : null, isId(id) ? getAgentTasks(user, id) : [],
+    getChats(user), isId(id) ? getMessages(user, id) : [], isId(id) ? getMemory(user, id) : null, isId(id) ? getAgentTasks(user, id) : [], getJobs(user),
     getChatGptModels(), getChatGptStatus(), getSearchUsage(), getRajkaSettings(user),
   ]);
   return (
@@ -55,6 +56,7 @@ export default async function RajkaPage({ searchParams }: { searchParams: Promis
       messages={messages}
       memory={memory}
       tasks={tasks}
+      jobs={jobs}
       chatGpt={{ isConnected, models: chatGpt.list, error: chatGpt.error, canManage: user.isAdmin }}
       searchUsage={searchUsage}
       settings={settings}

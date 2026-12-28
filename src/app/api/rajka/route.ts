@@ -1,34 +1,24 @@
-import { runAgent } from "@/lib/agent";
-import { MAX_ROWS, type AgentAction, type AgentTask } from "@/lib/agent-state";
+import { MAX_ROWS, type AgentAction } from "@/lib/agent-state";
 import { AGENT_BUSY_SECONDS, deleteTask } from "@/lib/agent-tasks";
-import { newLog, summarizeLog } from "@/lib/answer-info";
+import { prepareAnswer, writeAnswer } from "@/lib/answer";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { findAvailableModel } from "@/lib/chatgpt";
 import type { ChatEvent } from "@/lib/chat-stream";
 import { FileError, readAttachments, type Attachment } from "@/lib/chat-upload";
-import {
-  ChatError, finishAnswer, runningAnswers, setFirstTitle, startAnswer, suggestChannel, summarizeIfFull, updateNotes, type Question, type Started,
-} from "@/lib/chats";
-import type { Day } from "@/lib/day";
+import { ChatError, startAnswer, type Question, type Started } from "@/lib/chats";
 import { MAX_FILE_BYTES, MAX_FILES, MAX_VIDEO_BYTES } from "@/lib/chat-files";
-import { findMemories, getMemories, saveMemories } from "@/lib/memory";
-import { chooseMemories } from "@/lib/memory-rules";
-import { openPlanner } from "@/lib/planner";
-import { MEMORIES_IN_PROMPT } from "@/lib/rajka-settings";
-import { describePlace } from "@/lib/talk-text";
-import { getChannels, getTalks } from "@/lib/talks";
-import { answerTimeout, FIX_TIMEOUT, fixVisuals, streamAnswer, suggestTitle, type AnswerSettings } from "@/lib/rajka";
-import { RajkaError } from "@/lib/rajka-error";
-import { describeApp } from "@/lib/app-guide";
-import { getUser, type User } from "@/lib/session";
+import { answerTimeout, FIX_TIMEOUT } from "@/lib/rajka";
+import { getUser } from "@/lib/session";
 import { getRajkaSettings, getToday } from "@/lib/settings";
-import { AGENT_SOURCES, cleanLinks, toSources, type Source } from "@/lib/sources";
 import { isId, MAX_MESSAGE } from "@/lib/validation";
 import { findCreditCap, findWebChoice, type WebMode } from "@/lib/web-modes";
 
 /** Chat ostaje zauzet malo duže od najdužeg odgovora i ispravke prikaza, za slučaj da se server ugasi usred njega. */
-const busySeconds = (model: ChatModel, web: WebMode) =>
-  web === "agent" ? AGENT_BUSY_SECONDS : (answerTimeout(model, web) + FIX_TIMEOUT) / 1000 + 30;
+const busySeconds = (model: ChatModel, web: WebMode) => {
+  const seconds = (answerTimeout(model, web) + FIX_TIMEOUT) / 1000 + 30;
+  // Istraživanje se usput javlja, pa vreme samo produžava.
+  return web === "agent" ? Math.max(AGENT_BUSY_SECONDS, seconds) : seconds;
+};
 
 const MAX_BODY = MAX_VIDEO_BYTES + (MAX_FILES - 1) * MAX_FILE_BYTES + 1024 * 1024;
 
@@ -113,27 +103,12 @@ export async function POST(request: Request) {
     if (error instanceof ChatError) return new Response(error.message, { status: 409 });
     throw error;
   }
-  // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi.
-  if (question.mode !== "send" && web !== "agent") await deleteTask(started.questionId);
+  // Na isto pitanje se sada odgovara bez agenta, pa njegov raniji posao više ne važi. U kanalima on radi samo u pozadini.
+  if (question.mode !== "send" && !action && (web !== "agent" || started.kind !== "chat")) await deleteTask(started.questionId);
 
-  const isShared = !started.isPrivate;
-  // Zajednički chat čitaju i drugi, a inkognito ne ostavlja trag.
-  const canRemember = settings.remembers && !isShared && !started.isIncognito;
-  const seesChats = settings.seesChats && !started.isIncognito;
-  const known = canRemember ? (await getMemories(user)).map(({ content }) => content) : [];
-  // Kad je zapamćeno mnogo, uz pitanje ide samo ono što mu je blizu, a ostalo Rajka nalazi pretragom.
-  const { chosen: near, rest } = chooseMemories(known, started.turns.slice(-5).map(({ content }) => content).join("\n"), MEMORIES_IN_PROMPT);
-  const memories = canRemember ? near : null;
-  const [planner, channels, talks] = await Promise.all([
-    openPlanner(user, today, isShared, {
-      seesTasks: settings.seesPlanner,
-      request: settings.seesPlanner && settings.changesPlanner ? { questionId: started.questionId, mode: question.mode, turns: started.turns } : null,
-      talks: seesChats ? { chatId: started.chatId, questionId: started.questionId, memories: rest } : null,
-    }),
-    canRemember && started.kind === "main" ? getChannels(user) : [],
-    seesChats && started.kind === "main" ? getTalks(user, false) : [],
-  ]);
-  const place = describePlace({ ...started, name: started.title, notes: started.summary }, talks.filter(({ kind }) => kind === "channel"), user.name);
+  const { options, memory } = await prepareAnswer(user, today, started, question.mode, {
+    model: worker, chosenModel: model, choice: { model: model.id, effort, think, visuals, web, creditCap }, web, guide, spoken, isTask: action !== null, settings,
+  });
 
   const encoder = new TextEncoder();
   let isGone = false;
@@ -143,8 +118,7 @@ export async function POST(request: Request) {
         if (!isGone) output.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       // Ne čeka se ovde: odgovor nastaje i kad se telefon zaključa ili se otvori druga strana.
-      const { about, rules, answerLength, showPlan } = settings;
-      void answer(started, today, { model: worker, think, effort, visuals: visuals && !spoken, guide: guide ? describeApp({ ...user, settings }) : null, web, creditCap, spoken, planner, place, memories, about: started.isIncognito ? "" : about, rules, answerLength }, { action, showPlan }, canRemember ? { user, model, channels } : null, send).finally(() => {
+      void writeAnswer(started, today, options, memory, { ownerId: user.id, task: { action, showPlan: settings.showPlan }, after: null }, send).finally(() => {
         if (!isGone) output.close();
       });
     },
@@ -159,98 +133,4 @@ export async function POST(request: Request) {
       "X-Accel-Buffering": "no",
     },
   });
-}
-
-/** Nikad ne baca grešku: sve što pođe po zlu stiže kao događaj. */
-async function answer(
-  started: Started,
-  today: Day,
-  options: AnswerSettings,
-  task: { action: AgentAction | null; showPlan: boolean },
-  /** Kome se pamti i posle kog modela, ili null kad se ne pamti. */
-  memory: { user: User; model: ChatModel; channels: { id: string; name: string; purpose: string }[] } | null,
-  send: (event: ChatEvent) => void,
-) {
-  const { chatId, questionId, kind, turns } = started;
-  // Beleške kanala su već u uputstvu, uz ostalo o njemu.
-  const summary = kind === "channel" ? "" : started.summary;
-  const controller = new AbortController();
-  runningAnswers.set(chatId, controller);
-  let text = "";
-  let isPartial = false;
-  let tokens = 0;
-  let sources: Source[] = [];
-  const log = newLog();
-  const agent: { task: AgentTask | null } = { task: null };
-  const startedAt = Date.now();
-  let firstWordMs: number | null = null;
-  let problem = "Zaustavljeno pre odgovora.";
-  // Kreće odmah, da bude gotovo kad i odgovor. Upisuje se tek uz sačuvan odgovor.
-  const found = memory && findMemories({ ...memory, today, turns });
-  try {
-    send({ type: "start", chatId, questionId });
-    try {
-      const talk = { turns, chatId, summary, today, log };
-      const onTask = (task: AgentTask) => {
-        agent.task = task;
-        send({ type: "task", task });
-      };
-      const parts =
-        options.web === "agent"
-          ? runAgent({ ...talk, questionId, settings: options, ...task }, onTask, controller.signal)
-          : streamAnswer({ ...talk, ...options }, controller.signal);
-      for await (const part of parts) {
-        if (part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "recalling" || part.type === "changing") send({ type: part.type });
-        else if (part.type === "sources") sources = toSources([...sources, ...part.sources], agent.task ? AGENT_SOURCES : undefined);
-        else if (part.type === "cut") isPartial = true;
-        else if (part.type === "usage") tokens = part.tokens;
-        else {
-          firstWordMs ??= Date.now() - startedAt;
-          text += part.text;
-          send({ type: "text", text: part.text });
-        }
-      }
-      if (!text.trim()) problem = "Rajka nije napisala odgovor. Pokušaj ponovo.";
-      else if (options.visuals && !isPartial) text = await fixVisuals(text, options.model, log, controller.signal);
-    } catch (error) {
-      isPartial = true;
-      if (!controller.signal.aborted) problem = error instanceof RajkaError ? error.message : "Nešto nije u redu. Pokušaj ponovo.";
-    }
-    runningAnswers.delete(chatId);
-
-    const { model, think, effort, visuals, guide, web } = options;
-    const info = {
-      model: model.name, provider: model.provider, think: model.provider === "nvidia" && think, effort, visuals, guide: guide !== null, web,
-      ...summarizeLog(log), ...(agent.task && { credits: agent.task.state.credits }), firstWordMs, totalMs: Date.now() - startedAt,
-    };
-    const answerId = await finishAnswer(chatId, questionId, { text: cleanLinks(text.trim()), isPartial, tokens, sources, info });
-    if (!answerId && agent.task && !text.trim()) {
-      send({ type: "paused" });
-      return;
-    }
-    if (!answerId) {
-      send({ type: "error", message: text.trim() ? "Ovaj chat više nije dostupan." : problem });
-      return;
-    }
-    send({ type: "done", answerId, isPartial });
-    // Ide uporedo sa imenom i sažimanjem, a ne baca grešku.
-    const remembering = memory && found?.then(async ({ steps, channelId }) => {
-      if (channelId) await suggestChannel(answerId, channelId).catch((error) => console.error("Predlog kanala:", error));
-      if ((await saveMemories(memory.user, answerId, steps)) || channelId) send({ type: "memory" });
-    });
-    if (!started.title) {
-      const title = await suggestTitle([...turns, { role: "assistant" as const, content: text, files: [] }].slice(0, 6)).catch(() => null);
-      if (title) {
-        await setFirstTitle(chatId, title);
-        send({ type: "title" });
-      }
-    }
-    if (kind === "channel" ? await updateNotes(chatId, options.model) : await summarizeIfFull(chatId, kind, options.model)) send({ type: "summary" });
-    await remembering;
-  } catch (error) {
-    console.error("Rajka:", error);
-    send({ type: "error", message: "Odgovor nije sačuvan. Pokušaj ponovo." });
-  } finally {
-    if (runningAnswers.get(chatId) === controller) runningAnswers.delete(chatId);
-  }
 }

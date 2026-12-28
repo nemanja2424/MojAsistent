@@ -73,6 +73,7 @@ export const PLACES: Place[] = [
   { title: "ChatGPT", about: "Podešavanja", words: "pretplata poveži openai gpt", href: "/podesavanja/chatgpt", isAdminOnly: true },
 
   { title: "Kanali i „Sve“", about: HELP, words: "kanal tema beleške premesti zajednički duet", href: "/agent/pomoc#pomoc-kanali" },
+  { title: "Poslovi", about: HELP, words: "posao pozadina podeli zadaci delegiraj istovremeno paralelno", href: "/agent/pomoc#pomoc-poslovi" },
   { title: "Razgovor sa Rajkom", about: HELP, words: "novi chat lista ime inkognito privatnost", href: "/agent/pomoc#pomoc-razgovor" },
   { title: "Dugmad uz polje za pisanje", about: HELP, words: "ikonice plus mozak globus grafikon prozor mikrofon diktiranje govor razgovor glasom", href: "/agent/pomoc#pomoc-dugmad" },
   { title: "Modeli", about: HELP, words: "koji izabrati nemotron qwen gpt terra sol astra luna", href: "/agent/pomoc#pomoc-modeli" },

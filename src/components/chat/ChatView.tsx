@@ -10,6 +10,7 @@ import type { AgentAction, AgentTask } from "@/lib/agent-state";
 import { findLinkToOpen, type ChatPlace, type OpenedLink } from "@/lib/app-guide";
 import { MAX_FILES } from "@/lib/chat-files";
 import { limitFor } from "@/lib/chat-memory";
+import { countActive, type JobGroup } from "@/lib/jobs-text";
 import { findEffort, MAIN_MODEL, type ChatModel } from "@/lib/chat-models";
 import { readChatEvents } from "@/lib/chat-stream";
 import { chatName } from "@/lib/chat-text";
@@ -47,7 +48,9 @@ import { NewChatLink } from "./NewChatLink";
 import { OpenHere, pageHref } from "./OpenHere";
 import { Looked, PlannerRefs } from "./PlannerRefs";
 import { Sources } from "./Sources";
+import { FinishedJobs, JobsCard } from "./Jobs";
 import { useIncognito } from "./useIncognito";
+import { useRefresh } from "./useRefresh";
 import { useSwipeOpen } from "./useSwipeOpen";
 import { useChatChoice } from "./useChatChoice";
 import { WebSheet } from "./WebSheet";
@@ -56,7 +59,7 @@ import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
 /** Šta piše dok Rajka nešto radi pre odgovora. */
-const WORKING = { looking: "Gledam obaveze…", recalling: "Tražim po chatovima…", changing: "Upisujem izmenu…" };
+const WORKING = { looking: "Gledam obaveze…", recalling: "Tražim po chatovima…", changing: "Upisujem izmenu…", delegating: "Pokrećem u pozadini…" };
 
 const LOST = "Veza je pukla. Odgovor će stići u chat.";
 
@@ -187,12 +190,14 @@ type Props = {
   chatGpt: ChatGptChoice;
   /** Poslovi agenta u ovom chatu, po pitanjima. */
   tasks: AgentTask[];
+  /** Poslovi u pozadini, iz svih kanala koje nalog vidi. */
+  jobs: JobGroup[];
   /** Krediti za internet uz NVIDIA modele, ili null ako nije podešen. */
   searchUsage: SearchUsage | null;
   settings: RajkaSettings;
 };
 
-export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chatGpt, searchUsage, settings }: Props) {
+export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs, chatGpt, searchUsage, settings }: Props) {
   const { user, others, showToast, startAdding } = useApp();
   const { pending: isStopping, run: runAction } = useAction();
   const router = useRouter();
@@ -223,6 +228,9 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   const [isEffortOpen, setIsEffortOpen] = useState(false);
   const [isModelOpen, setIsModelOpen] = useState(false);
   const [editing, setEditing] = useState<{ questionId: string; draft: string } | null>(null);
+  /** Poruka je poslata dok Rajka piše, pa čeka u polju i odlazi čim ona završi. */
+  const [isQueued, setIsQueued] = useState(false);
+  const sendQueued = useRef<() => void>(() => {});
   const [isListOpen, setIsListOpen] = useState(false);
   const left = useRef({ key: unsentKey, text, files });
   useEffect(() => {
@@ -273,7 +281,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   const isLiveHere = live !== null && (live.chatId === chatId || (live.isNew && chatId === null));
   const isLiveSaved =
     live?.questionId != null &&
-    messages.some((message) => message.role === "assistant" && isAfter(message, live.questionId!) && message.id !== live.replacedId);
+    messages.some((message) => message.role === "assistant" && !message.jobGroupId && isAfter(message, live.questionId!) && message.id !== live.replacedId);
   const active = isLiveHere && !isLiveSaved ? live : null;
   /** Odgovor pokrenut sa drugog uređaja ili naloga, ili pre osvežavanja strane. */
   const isAnsweringElsewhere = !active && chat !== null && chat.isAnswering;
@@ -292,14 +300,9 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
   const isUnanswered = !isBusy && last?.role === "user" && !lastTask;
   const showAuthors = chat?.isPrivate === false || messages.some(({ authorId }) => authorId !== null && authorId !== user.id);
 
-  const refreshEvery = isAnsweringElsewhere ? 2000 : chat && !chat.isPrivate && !active ? 8000 : null;
-  useEffect(() => {
-    if (!refreshEvery) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") startTransition(() => router.refresh());
-    }, refreshEvery);
-    return () => clearInterval(timer);
-  }, [router, refreshEvery]);
+  /** Poslovi rade i dok je korisnik na ovoj strani, a Rajka posle njih nastavlja sama. */
+  const hasWork = jobs.some((group) => (group.chatId === chatId || isListOpen) && (group.state === "closing" || group.state === "running" || countActive(group.jobs) !== ""));
+  useRefresh(isAnsweringElsewhere ? 2000 : active ? null : hasWork ? 4000 : chat && !chat.isPrivate ? 8000 : null);
 
   const channels = chats.filter(({ kind }) => kind === "channel");
   const seenId = chat?.isUnread && !active ? messages.at(-1)?.id : undefined;
@@ -362,7 +365,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
     setLive({
       run, chatId, isNew: chatId === null, questionId: target?.id ?? null,
       question: mode === "retry" ? toQuestion(target!) : ownQuestion,
-      replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && isAfter(message, target!.id))?.id ?? null) : null,
+      replacedId: mode === "retry" ? (messages.find((message) => message.role === "assistant" && !message.jobGroupId && isAfter(message, target!.id))?.id ?? null) : null,
       text: "", status: null, searching: findWebChoice(webFor(asked)).working, waiting: asked.isUnreliable ? `Čekam da se ${asked.label} javi…` : "",
       // Posao koji se nastavlja vidi se odmah, a ne tek kad server javi prvi korak.
       task: action && action.type !== "replan" ? lastTask : null,
@@ -403,7 +406,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
             const isStillHere = idIn(new URLSearchParams(window.location.search)) === null;
             if (!isStillHere && chatId === null && isNewIncognito) incognito.discard();
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
-          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "recalling" || event.type === "changing") update({ status: event.type });
+          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "recalling" || event.type === "changing" || event.type === "delegating") update({ status: event.type });
           else if (event.type === "task") update({ task: event.task, status: null });
           else if (event.type === "paused") {
             isFinished = true;
@@ -455,6 +458,15 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
     if (!isEditing) setFiles([]);
     void ask(mode, content, isEditing ? [] : files);
   };
+  useEffect(() => {
+    sendQueued.current = () => {
+      setIsQueued(false);
+      if (text.trim() || files.length > 0) send(text.trim());
+    };
+  });
+  useEffect(() => {
+    if (isQueued && !isBusy) sendQueued.current();
+  }, [isQueued, isBusy]);
   const retry = () => void ask("retry", "");
   const continueTask = (action: AgentAction) => void ask("retry", "", [], model, action);
   const retryWithMain = () => {
@@ -667,6 +679,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
                 </>
               ) : (
                 <article id={`poruka-${message.id}`} className={styles.answer} aria-label="Rajka">
+                  {message.jobGroupId && <FinishedJobs group={jobs.find(({ id }) => id === message.jobGroupId)} />}
                   <Answer text={message.content} />
                   {message.isPartial && <p className={styles.hint}>Odgovor nije završen.</p>}
                   <ChangeNotes changes={message.changes} />
@@ -691,7 +704,8 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
                     >
                       <Volume2 size={18} aria-hidden="true" />
                     </button>
-                    {!isBusy && message === last && (
+                    {/* Nov odgovor bi poslove zadao ispočetka, pa se ne nudi. */}
+                    {!isBusy && message === last && !message.jobGroupId && !jobs.some(({ messageId }) => messageId === message.id) && (
                       <button
                         type="button"
                         className={ui.iconButton}
@@ -707,6 +721,11 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
                   </div>
                 </article>
               )}
+              {jobs
+                .filter(({ messageId }) => messageId === message.id)
+                .map((group) => (
+                  <JobsCard key={group.id} group={group} />
+                ))}
               {tasks
                 .filter(({ questionId }) => questionId === message.id)
                 .map((task) => (
@@ -808,6 +827,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
             text={text}
             onText={(next) => {
               setText(next);
+              setIsQueued(false); // poruka se još piše
               if (problem && !problem.isSaved) setProblem(null);
             }}
             files={files}
@@ -837,6 +857,8 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
             isBusy={isBusy}
             onStop={stop}
             onSend={send}
+            isQueued={isQueued && isBusy}
+            onQueue={setIsQueued}
             onTalk={startTalk}
             onCancelEdit={
               isEditing
@@ -855,6 +877,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, chat
       {isListOpen && (
         <ChatList
           chats={chats}
+          jobs={jobs}
           currentId={chatId}
           onNew={startNew}
           onNewChannel={() => setNewChannel({ from: null, name: "" })}

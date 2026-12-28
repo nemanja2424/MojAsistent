@@ -152,6 +152,8 @@ export type ChatMessage = {
   authorName: string | null;
   /** Odgovor je zaustavljen ili prekinut. */
   isPartial: boolean;
+  /** Podela posle koje je Rajka ovo napisala sama, kad su njeni poslovi završeni. null za običan odgovor. */
+  jobGroupId: string | null;
   /** Kanal u koji ovaj odgovor iz „Sve“ može da se premesti, dok se ne odbije. */
   fits: { id: string; name: string } | null;
   files: ChatFile[];

@@ -1,5 +1,5 @@
 import {
-  AppWindow, AudioLines, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, CornerUpRight, Ellipsis, FileText, Film, Globe, Hand, Hash, HatGlasses, Image as ImageIcon, List, ListChecks, MessageCircle, Mic,
+  AppWindow, AudioLines, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, CornerUpRight, Ellipsis, FileText, Film, Globe, Hand, Hash, HatGlasses, Image as ImageIcon, Layers, List, ListChecks, MessageCircle, Mic,
   NotebookPen, Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -47,6 +47,15 @@ const CHANNELS: Row[] = [
   ["Premeštanje", "Kad pitanje iz „Sve“ liči na neki kanal, ispod odgovora se ponudi „Premesti“. Bilo koji odgovor možeš da premestiš i preko tri tačke ispod njega.", CornerUpRight],
   ["Zajednički kanal", "Drugi nalog vidi ceo razgovor i piše u njemu, a Rajka zna ko je šta napisao. U njemu vidi samo ostale zajedničke razgovore.", Users],
   ["Zlatna tačka", "U kanalu ima nečega što još nije otvoreno. Isto piše i na dnu „Sve“, pod „Novo u kanalima“.", CircleDashed],
+];
+
+const JOBS: Row[] = [
+  ["Čemu služe", "U kanalima i u „Sve“ Rajka odmah kaže da radi na tome, a posao ide u pozadinu. Istraživanje, plan ili duži tekst tako ne zaustavljaju razgovor.", ListChecks],
+  ["Rade u pozadini", "Do tri istovremeno, ostali čekaju red. Rade i kad zatvoriš aplikaciju, a ti u kanalu normalno pišeš dalje.", Layers],
+  ["Šta odgovara odmah", "Kratka pitanja, dogovor, obaveze, navike i podsetnike. U običnom chatu i dalje sve radi odmah, a glasom u pozadinu ide samo ono što dugo traje.", MessageCircle],
+  ["Nastavak", "Kad je gotovo, Rajka ti sama napiše odgovor i stiže ti obaveštenje. Naziv iznad odgovora otvara ceo rezultat. Ako treba još, zadaje sledeće, najviše tri puta zaredom, a onda te pita.", RefreshCw],
+  ["Gde se vide", "U listi, strelica pored kanala širi njegove poslove: prvo oni u toku, pa završeni. Dodir otvara zadatak, korake, izvore i rezultat. Tu se ne piše, samo zaustavlja ili pokreće ponovo.", List],
+  ["Šta smeju", "Samo traže, čitaju i pišu. Obaveze i navike ne menjaju. Koriste model i internet izabran u kanalu, pa za sve sa interneta uključi globus. I „Rajka istražuje“ tu radi u pozadini. U zajedničkom kanalu ih vidi i drugi nalog.", ShieldCheck],
 ];
 
 const CHAT: Row[] = [
@@ -192,6 +201,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <div className={settings.group}>
         <SettingsSection Icon={Hash} id="pomoc-kanali" title="Kanali i „Sve“" value="Glavni razgovor, teme i beleške">
           <Rows rows={CHANNELS} />
+        </SettingsSection>
+        <SettingsSection Icon={ListChecks} id="pomoc-poslovi" title="Poslovi" value="Šta Rajka radi u pozadini">
+          <Rows rows={JOBS} />
         </SettingsSection>
         <SettingsSection Icon={MessageCircle} id="pomoc-razgovor" title="Razgovor" value="Nov chat, lista, ime i privatnost">
           <Rows rows={CHAT} />

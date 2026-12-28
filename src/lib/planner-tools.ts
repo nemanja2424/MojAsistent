@@ -7,13 +7,15 @@ import { dayOf, timeOf } from "./reminder.ts";
 import { describeRule } from "./repeat.ts";
 import type { Habit, Item, Reminder } from "./types";
 
-// Alati kojima Rajka gleda obaveze, navike, podsetnike i ostale razgovore: šta može da traži, provera onoga što je model popunio i tekst koji dobija nazad.
+// Alati kojima Rajka gleda obaveze, navike, podsetnike, ostale razgovore i poslove u pozadini: šta može da traži, provera onoga što je model popunio i tekst koji dobija nazad.
 
-export const PLANNER_TOOLS = ["tasks", "overview", "habits", "reminders", "chats", "search_chats", "read_chat"] as const;
+export const PLANNER_TOOLS = ["tasks", "overview", "habits", "reminders", "chats", "search_chats", "read_chat", "jobs"] as const;
 export type PlannerTool = (typeof PLANNER_TOOLS)[number];
 /** Alati za ostale kanale i chatove. */
 export const TALK_TOOLS: PlannerTool[] = ["chats", "search_chats", "read_chat"];
 export const isTalkTool = (tool: unknown) => TALK_TOOLS.some((name) => name === tool);
+/** Seća se ranijeg razgovora ili posla, umesto da gleda obaveze. */
+export const isRecall = (tool: unknown) => isTalkTool(tool) || tool === "jobs";
 
 const DATES = ["planned", "finished", "undated"] as const;
 const STATUSES = ["any", "open", "done", "dropped"] as const;
@@ -80,6 +82,10 @@ const TOOLS: Record<PlannerTool, { about: string; fields: Field[] }> = {
     about: "Reads one channel or chat: your notes about it and its messages, the latest ones or those from a period. `chat` is required.",
     fields: ["chat", "from", "to"],
   },
+  jobs: {
+    about: "Background jobs from this conversation: what each one had to do, its state and its result. With `text` only those with that word in the title.",
+    fields: ["text"],
+  },
 };
 
 /** Samo polja koja neki od ponuđenih alata koristi. */
@@ -96,18 +102,37 @@ export function toFunction(name: string, about: string, shape: z.ZodType) {
   return { type: "function", name, description: about, parameters: { type, properties, required, additionalProperties } };
 }
 
-/** Alati u obliku koji prima OpenAI. Preko pretplate prolaze samo kad su u zajedničkoj grupi. `changes` su alati za izmene, kad su dozvoljene. */
-export const toFunctions = (tools: PlannerTool[], areas: string[], changes: ReturnType<typeof toFunction>[] = []) => ({
+function describeGroup(tools: PlannerTool[], canChange: boolean, canDelegate: boolean): string {
+  const seen = [
+    tools.some((tool) => !isRecall(tool)) && "the user's tasks, habits and reminders",
+    tools.some(isTalkTool) && "the user's channels and chats",
+    tools.includes("jobs") && "the background jobs from this conversation",
+  ].filter(Boolean);
+  return [
+    seen.length > 0 && `Look into ${seen.join(", and into ")}.`,
+    canChange ? "Tasks, habits and reminders can also be changed when the user asks for it." : "Nothing can be changed.",
+    canDelegate && "Bigger work can be handed out to background jobs.",
+  ].filter(Boolean).join(" ");
+}
+
+type ToolFunction = ReturnType<typeof toFunction>;
+/** Alati u obliku koji prima OpenAI. Preko pretplate prolaze samo kad su u zajedničkoj grupi. `changes` su alati za izmene, kad su dozvoljene, a `delegate` podela na poslove. */
+export const toFunctions = (tools: PlannerTool[], areas: string[], changes: ToolFunction[] = [], delegate: ToolFunction | null = null) => ({
   type: "namespace",
   name: "planner",
-  description: `Look into ${tools.every(isTalkTool) ? "the user's channels and chats" : `the user's tasks, habits and reminders${tools.some(isTalkTool) ? ", and into their channels and chats" : ""}`}. ${changes.length > 0 ? "Tasks, habits and reminders can also be changed when the user asks for it." : "Nothing can be changed."}`,
-  tools: [...tools.map((name) => toFunction(name, TOOLS[name].about, shapeOf(name, areas))), ...changes],
+  description: describeGroup(tools, changes.length > 0, delegate !== null),
+  tools: [...tools.map((name) => toFunction(name, TOOLS[name].about, shapeOf(name, areas))), ...changes, ...(delegate ? [delegate] : [])],
 });
 
 /** Isto u jednom obrascu, za modele koji pre odgovora vraćaju JSON. */
-export const lookupSchema = (tools: PlannerTool[], areas: string[], change: z.ZodType | null = null) =>
+export const lookupSchema = (tools: PlannerTool[], areas: string[], change: z.ZodType | null = null, job: z.ZodType | null = null) =>
   z.toJSONSchema(
-    z.object({ lookups: z.array(z.object({ tool: z.enum(tools), ...fieldsOf(tools, areas) })), ...(change && { changes: z.array(change) }), more: z.boolean() }),
+    z.object({
+      ...(tools.length > 0 && { lookups: z.array(z.object({ tool: z.enum(tools), ...fieldsOf(tools, areas) })) }),
+      ...(change && { changes: z.array(change) }),
+      ...(job && { jobs: z.array(job) }),
+      more: z.boolean(),
+    }),
   );
 
 export const describeTools = (tools: PlannerTool[]) =>
@@ -215,7 +240,7 @@ export function nameLookup({ tool, text, date, from, to, status, area, group, ch
     tool === "overview" && GROUP_NAMES[group],
     text && `„${text}“`,
   ].filter(Boolean);
-  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici", chats: "Kanali i chatovi", search_chats: "Traženo u chatovima", read_chat: "Pročitano" }[tool];
+  const name = { tasks: "Obaveze", overview: "Pregled obaveza", habits: "Navike", reminders: "Podsetnici", chats: "Kanali i chatovi", search_chats: "Traženo u chatovima", read_chat: "Pročitano", jobs: "Poslovi" }[tool];
   return details.length > 0 ? `${name}: ${details.join(", ")}` : name;
 }
 

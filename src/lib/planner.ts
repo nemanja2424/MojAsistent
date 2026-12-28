@@ -10,9 +10,13 @@ import type { Day } from "./day";
 import { historyStart } from "./habit-schedule";
 import { getArchivedHabits, getHabits } from "./habits";
 import { countTasks, findTasks } from "./items";
+import { findJobs, getOpenJobs, hasJobs } from "./jobs";
+import {
+  DELEGATE, DELEGATE_ABOUT, DELEGATE_SHAPE, describeHandedOut, describeJobs, JOB_SHAPE, jobRules, jobStepRules, MAX_JOBS, readJobs, countJobs, type Delegation,
+} from "./jobs-text";
 import {
   describeCalendar, describeFields, describeHabits, describeOverview, describeReminders, describeTasks, describeTools, fitToQuestion, habitPeriod, lookupSchema,
-  isTalkTool, nameLookup, printCall, readLookup, TALK_TOOLS, toFunctions, WITHOUT_AREA, type Lookup, type PlannerTool,
+  isRecall, isTalkTool, nameLookup, printCall, readLookup, TALK_TOOLS, toFunction, toFunctions, WITHOUT_AREA, type Lookup, type PlannerTool,
 } from "./planner-tools";
 import type { PlannerRef } from "./planner-refs";
 import { plainText } from "./quick-entry";
@@ -50,6 +54,12 @@ export type Planner = {
   whyNoChanges: string;
   /** Šta je na ovo pitanje već urađeno, kad se na njega odgovara ponovo. */
   earlier: string;
+  /** Nastavak posle poslova u pozadini, a ne odgovor na novu poruku. */
+  isContinuing: boolean;
+  /** Zadavanje poslova, ili null kad ovde nije moguće. */
+  jobs: Delegation | null;
+  /** Razgovor čije poslove sme da gleda. */
+  jobsIn: string | null;
 };
 
 type Talks = {
@@ -74,8 +84,8 @@ type Changes = {
   touched: Set<string>;
 };
 
-/** Pitanje zbog koga se nešto menja. `mode` je kao u `Question`. */
-export type ChangeRequest = { questionId: string; mode: "send" | "retry" | "edit"; turns: { role: "user" | "assistant"; content: string; files: unknown[] }[] };
+/** Pitanje zbog koga se nešto menja. `mode` je kao u `Question`, a „continue“ je nastavak posle poslova. `changedIn` su poruke uz koje već stoje izmene. */
+export type ChangeRequest = { questionId: string; changedIn: string[]; mode: "send" | "retry" | "edit" | "continue"; turns: { role: "user" | "assistant"; content: string; files: unknown[] }[] };
 
 export type Access = {
   /** Obaveze, navike i podsetnici. */
@@ -84,16 +94,19 @@ export type Access = {
   request: ChangeRequest | null;
   /** Ostali razgovori: iz kog se pita, i zapamćeno što nije u uputstvu. null kad ne sme da ih gleda. */
   talks: { chatId: string; questionId: string; memories: string[] } | null;
+  /** Poslovi u pozadini: u kom su razgovoru, i da li mogu da se zadaju. null u običnom chatu. */
+  jobs: { chatId: string; delegation: Pick<Delegation, "when" | "choice"> | null } | null;
 };
 
 /** null kad nema šta da se gleda. */
-export async function openPlanner(user: User, today: Day, isShared: boolean, { seesTasks, request, talks: opened }: Access): Promise<Planner | null> {
-  const [allAreas, now, live, list] = await Promise.all([
-    seesTasks ? getAreas(user) : [], getNow(), request && !isShared && request.mode !== "send" ? getLiveChanges(user, request.questionId) : [],
-    opened ? getTalks(user, isShared) : [],
+export async function openPlanner(user: User, today: Day, isShared: boolean, { seesTasks, request, talks: opened, jobs }: Access): Promise<Planner | null> {
+  const delegation = jobs?.delegation ?? null;
+  const [allAreas, now, live, list, hasOldJobs, open] = await Promise.all([
+    seesTasks ? getAreas(user) : [], getNow(), request && !isShared && request.mode !== "send" ? getLiveChanges(user, request.changedIn) : [],
+    opened ? getTalks(user, isShared) : [], jobs ? hasJobs(jobs.chatId) : false, delegation ? getOpenJobs(jobs!.chatId) : [],
   ]);
   const hasTalks = opened !== null && (opened.memories.length > 0 || list.some(({ id }) => id !== opened.chatId) || list.some(({ kind }) => kind !== "chat"));
-  if (!seesTasks && !hasTalks) return null;
+  if (!seesTasks && !hasTalks && !delegation && !hasOldJobs) return null;
   const areas = allAreas.filter(({ isPrivate }) => !isShared || !isPrivate);
   // Nov odgovor na isto pitanje ne sme da ponovi izmenu.
   const isRepeated = request?.mode === "retry" && live.length > 0;
@@ -105,8 +118,11 @@ export async function openPlanner(user: User, today: Day, isShared: boolean, { s
     tools: [
       ...(!seesTasks ? [] : isShared ? (["tasks", "overview", "reminders"] as const) : (["tasks", "overview", "habits", "reminders"] as const)),
       ...(hasTalks ? TALK_TOOLS : []),
+      ...(hasOldJobs ? (["jobs"] as const) : []),
     ],
-    changes: null, whyNoChanges: "", earlier: "",
+    changes: null, whyNoChanges: "", earlier: "", isContinuing: request?.mode === "continue",
+    jobs: delegation && { ...delegation, list: [], open },
+    jobsIn: jobs?.chatId ?? null,
   };
   if (!request) planner.whyNoChanges = "changing them is turned off, and the user can turn it on in Podešavanja > Rajka > Sme da menja obaveze i navike";
   else if (isShared) planner.whyNoChanges = "they can be changed only in a private chat";
@@ -136,7 +152,8 @@ function labelIn({ labels }: Changes, ref: PlannerRef, dates?: string[]): string
   return label;
 }
 
-export const plannerFunctions = ({ tools, areaNames, changes }: Planner) => toFunctions(tools, areaNames, changes ? changeFunctions(areaNames) : []);
+export const plannerFunctions = ({ tools, areaNames, changes, jobs }: Planner) =>
+  toFunctions(tools, areaNames, changes ? changeFunctions(areaNames) : [], jobs && toFunction(DELEGATE, DELEGATE_ABOUT, DELEGATE_SHAPE));
 
 /** Uz poslednje pitanje, a ne u uputstvu, da OpenAI i dalje prepozna početak razgovora. */
 export const timeNote = ({ changes }: Planner) => (changes ? `[It is now ${timeOf(changes.now)}, ${dayOf(changes.now)}.]` : "");
@@ -174,8 +191,13 @@ async function runTalks({ user }: Planner, { scope, list, labels, memories }: Ta
   return { text: `${describeFound(known.map(({ message }) => message), words, nameOf, isWhole)}${extra}`, count: known.length + remembered.length, refs: known.map(({ message, from }) => toRef(from, message.id)) };
 }
 
-async function run({ user, today, isShared, areas, changes }: Planner, lookup: Lookup): Promise<{ text: string; count: number; refs: PlannerRef[] }> {
+async function run({ user, today, isShared, areas, changes, jobsIn }: Planner, lookup: Lookup): Promise<{ text: string; count: number; refs: PlannerRef[] }> {
   const { tool, text, from, to, area, group } = lookup;
+  if (tool === "jobs") {
+    const words = plainText(text).split(/\s+/).filter(Boolean);
+    const found = (await findJobs(user, jobsIn!)).filter(({ title }) => words.every((word) => plainText(title).includes(word)));
+    return { text: describeJobs(found), count: found.length, refs: [] };
+  }
   const labelOf = changes ? (kind: PlannerRef["kind"], id: string, name: string) => labelIn(changes, { kind, id, name }) : undefined;
   if (tool === "habits") {
     const period = habitPeriod(lookup, today);
@@ -255,7 +277,7 @@ export async function look(
     return { text: `Error: there is no channel or chat "${read.lookup.chat}". Channels: ${nameChannels(planner) || "none"}. Use the chats tool to see all of them.`, isUseful: false };
   }
   if (talk) read.lookup.chat = talk.name;
-  const { lookup, ignored } = question === null || isTalkTool(read.lookup.tool) ? { lookup: read.lookup, ignored: { area: "", text: "" } } : fitToQuestion(read.lookup, question);
+  const { lookup, ignored } = question === null || isRecall(read.lookup.tool) ? { lookup: read.lookup, ignored: { area: "", text: "" } } : fitToQuestion(read.lookup, question);
   if (ignored.area) call.ignored.push(`oblast „${ignored.area}“`);
   if (ignored.text) call.ignored.push(`reči „${ignored.text}“`);
   call.name = nameLookup(lookup, planner.today);
@@ -332,6 +354,24 @@ export async function change(planner: Planner, tool: unknown, input: unknown, { 
   }
 }
 
+/** Zadavanje poslova. Ovde se samo zapamti, a upisuje se tek uz sačuvan odgovor. */
+export function delegate({ jobs }: Planner, input: unknown, { log, round }: { log: PlannerLog; round: number }): string {
+  const call = { round, asked: `${DELEGATE}(${JSON.stringify(input)})`.slice(0, 500), name: "Zadavanje poslova", ignored: [], found: null, problem: "", ms: 0, result: "" };
+  log.calls.push(call);
+  if (!jobs) {
+    call.problem = "Ovde nije moguća";
+    return "Error: nothing was handed out, background jobs are not available here.";
+  }
+  const read = readJobs(input, MAX_JOBS - jobs.list.length, jobs.choice.web !== "off");
+  if ("error" in read) {
+    call.problem = "Obrazac nije ispravno popunjen";
+    return `Error: nothing was handed out. ${read.error}`;
+  }
+  jobs.list.push(...read.jobs);
+  call.result = read.jobs.length > 0 ? countJobs(read.jobs.length) : "Nije zadato, jer je internet isključen";
+  return describeHandedOut(read.jobs, read.skipped);
+}
+
 // --- uputstva ---
 
 const nameChannels = ({ talks }: Planner) => talks?.list.filter(({ kind }) => kind === "channel").map(({ name }) => name).join(", ") ?? "";
@@ -348,9 +388,9 @@ const talkRules = (planner: Planner, isDirect: boolean) => `The user's other con
 
 const describeAreas = ({ areaNames }: Planner) => `Areas: ${areaNames.join(", ") || "none"}.`;
 
-const describeEarlier = ({ earlier, changes }: Planner) =>
+const describeEarlier = ({ earlier, changes, isContinuing }: Planner) =>
   earlier &&
-  `\n- Already done for the latest message${changes ? ", as it was written before the user corrected it. If the corrected message wants it otherwise, edit that task instead of adding another" : ". Do not promise it again, only say that it is done"}:\n${earlier}`;
+  `\n- Already done for the ${isContinuing ? "request, so do not do it again" : `latest message${changes ? ", as it was written before the user corrected it. If the corrected message wants it otherwise, edit that task instead of adding another" : ". Do not promise it again, only say that it is done"}`}:\n${earlier}`;
 
 const REMINDER_NOTE =
   "- Reminders arrive as notifications on every device where the user turned them on in Podešavanja > Obaveštenja, and are also listed on the page Podsetnici. You cannot see on which devices they are turned on, so mention this only when the user asks or says that nothing arrived. Habits cannot have reminders.";
@@ -375,7 +415,7 @@ ${REMINDER_NOTE}
 
 /** Uz uputstvo za odgovor. ChatGPT modeli traže sami, a za NVIDIA modele to radi aplikacija pre odgovora. */
 export const plannerRules = (planner: Planner, isDirect: boolean) =>
-  [planner.seesTasks && taskRules(planner, isDirect), planner.talks && talkRules(planner, isDirect)].filter(Boolean).join("\n\n");
+  [planner.seesTasks && taskRules(planner, isDirect), planner.talks && talkRules(planner, isDirect), planner.jobs && jobRules(planner.jobs, isDirect)].filter(Boolean).join("\n\n");
 
 const taskRules = (planner: Planner, isDirect: boolean) => `The user's tasks, habits and reminders:
 - ${
@@ -414,17 +454,18 @@ const TASK_STEP_RULES = `
 
 const TALK_STEP_RULES = `
 - Look into other conversations when the user refers to something said, agreed, planned or written before that is not in this conversation ("šta smo rekli za…", "onaj recept", "nađi gde sam pisao o…"), or asks what is in a channel or a chat.
+- For the result of a background job from this conversation use jobs, if it is among the tools.
 - search_chats needs "text": one or two words that say what it is about, only their unchanging beginning ("kuhinj", "ponud"). Name "chat" only when the user names it or the topic is clearly that channel. read_chat is for "šta ima novo u kanalu Kuća" and for a summary of a whole conversation.`;
 
-const stepRules = (planner: Planner) => `You prepare work for the assistant that will answer the user after you. You never answer the user yourself. You choose what to look up ${planner.seesTasks ? `in the user's own planner, which holds their tasks, habits and reminders${planner.talks ? ", and in their other conversations with the assistant" : ""}${planner.changes ? ", and what to change in the planner" : ""}` : "in the user's other conversations with the assistant"}.
+const stepRules = (planner: Planner) => `You prepare work for the assistant that will answer the user after you. You never answer the user yourself. You choose what to look up ${planner.seesTasks ? `in the user's own planner, which holds their tasks, habits and reminders${planner.talks ? ", and in their other conversations with the assistant" : ""}${planner.changes ? ", and what to change in the planner" : ""}` : "in the user's other conversations with the assistant"}${planner.jobs ? ", and what to hand out to background jobs" : ""}.
 
 ${describeCalendar(planner.today)}${planner.changes ? ` It is now ${timeOf(planner.changes.now)}, ${dayOf(planner.changes.now)}.` : ""}${planner.seesTasks ? ` ${describeAreas(planner)}` : ""}${planner.talks ? ` ${describeChannels(planner.talks)}` : ""}
 
-Tools, with the fields each one uses:
+${planner.tools.length > 0 ? `Tools, with the fields each one uses:
 ${describeTools(planner.tools)}
 
 Fields:
-${describeFields(planner.tools, planner.areaNames)}${
+${describeFields(planner.tools, planner.areaNames)}` : "There is nothing to look up."}${
   planner.changes
     ? `
 
@@ -438,20 +479,21 @@ ${describeChangeFields(planner.areaNames)}`
 
 Reply with JSON:
 - lookups: what to look up now, usually one, at most ${MAX_LOOKUPS}. Leave the fields that the tool does not use empty, or "any", "none" and "planned".${planner.changes ? `
-- changes: what to change now, at most ${MAX_CHANGES}. Almost always empty.` : ""}
+- changes: what to change now, at most ${MAX_CHANGES}. Almost always empty.` : ""}${planner.jobs ? `
+- jobs: work to hand out to background jobs, each with "title", "task" and "needs_web".` : ""}
 - more: true only if you must see these results before you can choose another lookup${planner.changes ? " or make a change" : ""}.
 
 Rules:${planner.seesTasks ? TASK_STEP_RULES : ""}${planner.talks ? TALK_STEP_RULES : ""}
-- Reply with an empty list for everything else: small talk, thanks, general knowledge, writing, translation, calculation, advice that does not depend on the user's own data, and questions that the conversation already answers.
-- If results are already below and they are enough, reply with an empty list. If a word brought nothing, try a shorter beginning or another word once.${planner.changes ? CHANGE_STEP_RULES : ""}${describeEarlier(planner)}`;
+- Look up nothing for everything else: small talk, thanks, general knowledge, writing, translation, calculation, advice that does not depend on the user's own data, and questions that the conversation already answers.
+- If results are already below and they are enough, look up nothing more. If a word brought nothing, try a shorter beginning or another word once.${planner.changes ? CHANGE_STEP_RULES : ""}${planner.jobs ? jobStepRules(planner.jobs) : ""}${describeEarlier(planner)}`;
 
 const STEP_NOTE = "[Do not answer the message above. Reply only with the JSON.]";
 const FOUND_NOTE = "[Answer the message above from the planner data.]";
 const BROKEN_NOTE =
-  "[The app could not open the planner this time. If the message above needs the user's tasks, habits or other conversations, say that in one sentence and ask them to try again.]";
+  "[The app could not open the planner this time. Nothing was looked up, changed or started in the background. If the message above needs that, say so in one sentence and ask them to try again.]";
 
 const FORMS = z.array(z.record(z.string(), z.unknown()));
-const STEP = z.object({ lookups: FORMS, changes: FORMS.optional(), more: z.boolean().catch(false) });
+const STEP = z.object({ lookups: FORMS.default([]), changes: FORMS.optional(), jobs: FORMS.optional(), more: z.boolean().catch(false) });
 
 /** Pita model šta da se pogleda. `note` ide uz poslednje pitanje. */
 type Ask = (rules: string, note: string, schema: object) => Promise<unknown>;
@@ -460,12 +502,14 @@ type Ask = (rules: string, note: string, schema: object) => Promise<unknown>;
  * Za modele koji ne pozivaju alate sami: pre odgovora kažu šta im treba, i to ponavljaju dok nemaju dovoljno.
  * `question` su poslednje korisnikove poruke. Vraća dopunu uz pitanje, ili prazno kad obaveze nisu potrebne.
  */
-export async function* lookUp(planner: Planner, question: string, ask: Ask, answerLog: AnswerLog, signal: AbortSignal): AsyncGenerator<{ type: "looking" | "recalling" | "changing" | "thinking" }, string> {
-  const { changes } = planner;
-  const schema = lookupSchema(planner.tools, planner.areaNames, changes && changeShape(planner.areaNames));
+export async function* lookUp(planner: Planner, question: string, ask: Ask, answerLog: AnswerLog, signal: AbortSignal): AsyncGenerator<{ type: "looking" | "recalling" | "changing" | "delegating" | "thinking" }, string> {
+  const { changes, jobs } = planner;
+  const schema = lookupSchema(planner.tools, planner.areaNames, changes && changeShape(planner.areaNames), jobs && JOB_SHAPE);
   const log = startLog(answerLog, planner, false);
   const found = new Map<string, string>();
   const describeFound = () => `<planner>\n${[...found].map(([asked, text]) => `${asked}\n${text}`).join("\n\n")}\n</planner>`;
+  // Pisanje zadataka za poslove traje, pa se odmah javlja da je krenulo.
+  if (jobs) yield { type: "thinking" };
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let step;
     try {
@@ -480,8 +524,9 @@ export async function* lookUp(planner: Planner, question: string, ask: Ask, answ
     const freshOf = (name: string, forms: Record<string, unknown>[]) => forms.map((input) => ({ input, key: `${name} ${JSON.stringify(input)}` })).filter(({ key }) => !found.has(key));
     const fresh = freshOf("Lookup", step.lookups.slice(0, MAX_LOOKUPS));
     const wanted = changes ? freshOf("Change", (step.changes ?? []).slice(0, MAX_CHANGES)) : [];
-    if (fresh.length === 0 && wanted.length === 0) break;
-    if (fresh.length > 0) yield { type: fresh.every(({ input }) => isTalkTool(input.tool)) ? "recalling" : "looking" };
+    const parts = jobs && jobs.list.length === 0 ? (step.jobs ?? []) : [];
+    if (fresh.length === 0 && wanted.length === 0 && parts.length === 0) break;
+    if (fresh.length > 0) yield { type: fresh.every(({ input }) => isRecall(input.tool)) ? "recalling" : "looking" };
     const results = await Promise.all(fresh.map(({ input }) => look(planner, input.tool, input, { log, round: round + 1, question })));
     results.forEach(({ text }, index) => found.set(fresh[index].key, text));
     let hasFailed = false;
@@ -493,7 +538,15 @@ export async function* lookUp(planner: Planner, question: string, ask: Ask, answ
       hasFailed ||= text.startsWith("Error");
       found.set(key, text);
     }
+    // Kad prvo treba nešto da se pogleda, poslovi se pišu tek sa tim podacima.
+    if (parts.length > 0 && !(step.more && fresh.length > 0)) {
+      yield { type: "delegating" };
+      const text = delegate(planner, { jobs: parts }, { log, round: round + 1 });
+      hasFailed ||= text.startsWith("Error");
+      found.set("Jobs", text);
+    }
     yield { type: "thinking" };
+    if (jobs && jobs.list.length > 0 && !hasFailed) break;
     if (step.more || hasFailed) continue;
     if (wanted.length > 0) break;
     // Kad je izmena tražena, posle gledanja tek treba da se uradi, i kad model zaboravi da to najavi.

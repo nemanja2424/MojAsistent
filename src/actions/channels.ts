@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { MAIN_MODEL } from "@/lib/chat-models";
 import { findAvailableModel } from "@/lib/chatgpt";
+import { isWorking } from "@/lib/jobs";
 import { runningAnswers, updateNotes } from "@/lib/chats";
 import { db, transaction } from "@/lib/db";
 import { requireSession } from "@/lib/session";
@@ -89,6 +90,7 @@ export async function moveToChannel(answerId: string, channelId: string): Promis
     );
     if (chats.length !== 2) return MISSING;
     if (chats.some(({ isBusy }) => isBusy) || runningAnswers.has(sourceId) || runningAnswers.has(channelId)) return BUSY;
+    if (await isWorking(client, questionId)) return "Sačekaj da se poslovi ispod ovog odgovora završe, pa ga premesti.";
     // Redosled u razgovoru je po id-u, pa premeštene poruke dobijaju nove, na kraju kanala.
     for (const oldId of [questionId, answerId]) {
       const { rows: copies } = await client.query<{ id: string }>(
@@ -102,6 +104,9 @@ export async function moveToChannel(answerId: string, channelId: string): Promis
       await client.query("UPDATE rajka_memory_changes SET message_id = $2 WHERE message_id = $1", [oldId, newId]);
       await client.query("UPDATE rajka_changes SET question_id = $2 WHERE question_id = $1", [oldId, newId]);
       await client.query("UPDATE chat_tasks SET question_id = $2, chat_id = $3 WHERE question_id = $1", [oldId, newId, channelId]);
+      // Poslovi idu sa svojim odgovorom.
+      await client.query("UPDATE job_groups SET question_id = $2, chat_id = $3 WHERE question_id = $1", [oldId, newId, channelId]);
+      await client.query("UPDATE job_groups SET message_id = $2 WHERE message_id = $1", [oldId, newId]);
       await client.query("DELETE FROM chat_messages WHERE id = $1", [oldId]);
       if (oldId === answerId) await saveRead(client, user.id, channelId, newId);
     }

@@ -1,10 +1,11 @@
 "use client";
 
-import { CircleHelp, Ellipsis, Hash, Pin, Plus, Search, Settings, SquarePen, Users, X } from "lucide-react";
+import { ChevronDown, CircleHelp, Ellipsis, Hash, Pin, Plus, Search, Settings, SquarePen, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { chatName, groupChats } from "@/lib/chat-text";
+import { countActive, type JobGroup } from "@/lib/jobs-text";
 import { plainText } from "@/lib/quick-entry";
 import { EMPTY_FILTERS, MIN_QUERY, searchHref } from "@/lib/search";
 import type { Chat } from "@/lib/types";
@@ -15,11 +16,17 @@ import ui from "../ui.module.css";
 import { useSwipeClose } from "../useSwipeClose";
 import { ChannelIcon } from "./ChannelIcon";
 import styles from "./chat.module.css";
+import { JobList } from "./Jobs";
 import { NewChatLink } from "./NewChatLink";
 import { PopMenu } from "./PopMenu";
 
+/** Kanali čiji su poslovi rašireni. Pamti se dok se aplikacija ne osveži, jer se lista zatvara posle svakog izbora. */
+const opened = new Set<string>();
+
 type Props = {
   chats: Chat[];
+  /** Poslovi u pozadini, iz svih kanala. */
+  jobs: JobGroup[];
   currentId: string | null;
   onNew: () => void;
   onNewChannel: () => void;
@@ -28,7 +35,7 @@ type Props = {
 };
 
 /** „Sve“, kanali i chatovi, u prozoru koji izlazi sa desne strane i zatvara se povlačenjem udesno. */
-export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions, onClose }: Props) {
+export function ChatList({ chats: all, jobs: groups, currentId, onNew, onNewChannel, onOptions, onClose }: Props) {
   const { today, user, others } = useApp();
   const router = useRouter();
   // Strana pamti odakle je otvorena, zbog povratka na chat.
@@ -36,6 +43,11 @@ export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions
   const ref = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  const [openIds, setOpenIds] = useState(() => [...opened]);
+  const toggleJobs = (id: string) => {
+    if (!opened.delete(id)) opened.add(id);
+    setOpenIds([...opened]);
+  };
   const isPressedOutside = useRef(false);
   useSwipeClose(ref, "right");
 
@@ -59,8 +71,11 @@ export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions
   /** „Sve“ ili kanal. */
   const talkRow = (talk: Chat) => {
     const isUnread = talk.isUnread && talk.id !== currentId;
+    const jobs = groups.filter(({ chatId }) => chatId === talk.id).flatMap((group) => group.jobs);
+    const working = countActive(jobs);
+    const isOpen = jobs.length > 0 && openIds.includes(talk.id);
     return (
-      <li key={talk.id} data-current={talk.id === currentId || undefined}>
+      <li key={talk.id} className={styles.talkRow} data-current={talk.id === currentId || undefined}>
         <Link
           href={`/agent?chat=${talk.id}`}
           prefetch={false}
@@ -80,10 +95,23 @@ export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions
               {isUnread && <span className={ui.srOnly}>Ima novih poruka</span>}
             </span>
             <small>
-              <span>{talk.isAnswering ? "Rajka odgovara…" : talk.preview || (talk.kind === "main" ? "Razgovor o svemu" : "Još nema poruka")}</span>
+              <span>{talk.isAnswering ? "Rajka odgovara…" : working || talk.preview || (talk.kind === "main" ? "Razgovor o svemu" : "Još nema poruka")}</span>
             </small>
           </span>
         </Link>
+        {jobs.length > 0 && (
+          <button
+            type="button"
+            className={`${ui.iconButton} ${styles.unfold}`}
+            aria-expanded={isOpen}
+            aria-controls={`poslovi-${talk.id}`}
+            aria-label={`Poslovi: ${talk.title}`}
+            title="Poslovi"
+            onClick={() => toggleJobs(talk.id)}
+          >
+            <ChevronDown size={20} aria-hidden="true" />
+          </button>
+        )}
         {talk.ownerId === user.id && talk.kind === "channel" && (
           <button
             type="button"
@@ -96,6 +124,7 @@ export function ChatList({ chats: all, currentId, onNew, onNewChannel, onOptions
             <Ellipsis size={20} aria-hidden="true" />
           </button>
         )}
+        {isOpen && <JobList id={`poslovi-${talk.id}`} name={talk.title} jobs={jobs} onOpen={onClose} />}
       </li>
     );
   };
