@@ -72,6 +72,7 @@ export const PLACES: Place[] = [
   { title: "Prvo mi pokaži plan", about: `${RAJKA} > Rajka istražuje`, words: "istraživanje odobrenje", href: "/podesavanja/rajka#istrazivanje-plan" },
   { title: "Glas za čitanje", about: RAJKA, words: "zvučnik naglas potrošnja znakovi google", href: "/podesavanja/rajka#glas" },
   { title: "Potrošnja interneta", about: RAJKA, words: "krediti tavily pretraga", href: "/podesavanja/rajka#internet" },
+  { title: "ASI Docs", about: `${RAJKA} > poveži ključem`, words: "poveži api ključ mcp verzije aplikacija dijagrami planovi dokumenti baza", href: "/podesavanja/rajka#asi-docs" },
   { title: "Omogući kanale", about: RAJKA, words: "kanal uključi isključi sve poslovi samo chatovi", href: "/podesavanja/rajka#kanali", isAdminOnly: true },
   { title: "ChatGPT", about: "Podešavanja", words: "pretplata poveži openai gpt", href: "/podesavanja/chatgpt", isAdminOnly: true },
 
@@ -83,6 +84,7 @@ export const PLACES: Place[] = [
   { title: "Internet u chatu", about: HELP, words: "globus link krediti tavily", href: "/agent/pomoc#pomoc-internet" },
   { title: "Rajka istražuje", about: HELP, words: "istraživanje veliki posao plan krediti", href: "/agent/pomoc#pomoc-istrazuje" },
   { title: "Kako Rajka menja obaveze i navike", about: HELP, words: "dodaj pomeri otkaži briše poništi potvrdi izmena", href: "/agent/pomoc#pomoc-izmene" },
+  { title: "Rajka i ASI Docs", about: HELP, words: "verzije aplikacija dijagrami planovi dokumenti baza ključ", href: "/agent/pomoc#pomoc-asi-docs" },
   { title: "Kako Rajka upravlja aplikacijom", about: HELP, words: "otvori mi prozor", href: "/agent/pomoc#pomoc-upravljanje" },
   { title: "Šta Rajka može da nacrta", about: HELP, words: "grafikoni dijagrami swot tabela", href: "/agent/pomoc#pomoc-grafikoni" },
   { title: "Fajlovi", about: HELP, words: "slike video pdf word excel prilog", href: "/agent/pomoc#pomoc-fajlovi" },

@@ -79,6 +79,7 @@ async function runJob(job: ClaimedJob) {
         // Posao ne vidi razgovor iz kog je, pa sme da pretražuje i njega.
         talks: settings.seesChats ? { chatId: "0", questionId: "0", memories: [] } : null,
         jobs: { chatId, delegation: null },
+        docs: "read",
       });
       if (planner) planner.whyNoChanges = "a background job only looks and writes";
       const place = describeJobPlace({ ...chat, isOnline: choice.web !== "off", hasFiles: files.length > 0 });

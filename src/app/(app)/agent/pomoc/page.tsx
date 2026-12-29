@@ -1,5 +1,5 @@
 import {
-  AppWindow, AudioLines, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, CornerUpRight, Ellipsis, FileText, Film, Globe, Hand, Hash, HatGlasses, Image as ImageIcon, Layers, List, ListChecks, MessageCircle, Mic,
+  AppWindow, AudioLines, Brain, CalendarPlus, ChartColumn, CircleDashed, Copy, CornerUpRight, Ellipsis, FileStack, FileText, Film, Globe, Hand, Hash, HatGlasses, Image as ImageIcon, Layers, List, ListChecks, MessageCircle, Mic,
   NotebookPen, Paperclip, Pencil, Plus, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Square, SquarePen, Users, Volume2,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -139,6 +139,14 @@ const CHANGES: Row[] = [
   ["Šta ne može", "Ne menja oblasti, naloge i podešavanja. Stalnu obavezu ne prebacuje na druge dane, nego je prekine i doda novu. U zajedničkom chatu ništa ne menja."],
 ];
 
+const DOCS: Row[] = [
+  ["Povezivanje", "Napravi API ključ u ASI Docs-u i nalepi ga u podešavanjima Rajke, pod „Poveži ASI Docs“. Svaki nalog povezuje svoj. Posle toga je ASI Docs i u meniju „Još“."],
+  ["Pitaj", "„Šta je novo u backendu 1.2.0?“, „Koje verzije rade zajedno?“, „Uporedi poslednje dve baze“ ili „Nađi plan za prijavu“."],
+  ["Promeni", "„Upiši novu verziju frontenda, 1.3.0“, „Dopuni dokumentaciju“ ili „Dodaj tabelu računi u dijagram“. Menja samo kad to tražiš. Ako nije sigurna, prvo pita."],
+  ["Vrati", "Prethodno stanje se čuva, pa kaži „Vrati kako je bilo“. Trajno brisanje, nalozi i ključevi su samo na sajtu."],
+  ["Gde radi", "U privatnom i inkognito chatu, uz sve modele. U zajedničkom ne radi, da drugi nalog ne vidi tvoje dokumente."],
+];
+
 const CONTROL: Row[] = [
   ["Uključivanje", "Dodirni ikonicu prozora uz polje za pisanje. Svaki chat to pamti za sebe."],
   ["Otvori mi…", "Na primer „Otvori mi promenu lozinke“ ili „Otvori mi kalendar za januar“. Otvara se samo, čim Rajka završi odgovor. Ako tražiš više stvari, otvori se prva, a ostale dodirneš."],
@@ -177,6 +185,7 @@ const PRIVACY: Row[] = [
   ["Ume da pogreši", "Važne brojeve, zdravlje, pravo i novac uvek proveri."],
   ["Nemotron i Qwen", "Razgovor i fajlovi idu NVIDIA-i, koja sme da ih koristi za svoje modele. Ne šalji lozinke ni poverljive podatke."],
   ["GPT modeli", "Razgovor i fajlovi idu OpenAI-ju, preko povezane ChatGPT pretplate."],
+  ["ASI Docs", "Ono što Rajka tamo pročita ide istom servisu kao i razgovor. Ključ je na serveru aplikacije i ne šalje se modelu."],
   ["Internet i glas", "Upiti i linkovi uz Nemotron i Qwen idu Tavily-ju, a tekst koji se čita naglas Google-u."],
   ["Diktiranje i razgovor", "Govor u tekst pretvara servis telefona ili pregledača, najčešće Google. Aplikacija ne čuva snimak."],
 ];
@@ -257,6 +266,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <SettingsSection Icon={CalendarPlus} id="pomoc-izmene" title="Izmena obaveza, navika i podsetnika" value="Dodaje, menja, otkazuje i briše">
           <Rows rows={CHANGES} />
           <p className={help.note}>Prvo uključi „Sme da menja obaveze i navike“ u podešavanjima Rajke.</p>
+        </SettingsSection>
+        <SettingsSection Icon={FileStack} id="pomoc-asi-docs" title="ASI Docs" value="Verzije aplikacija, planovi i dijagrami">
+          <Rows rows={DOCS} />
         </SettingsSection>
         <SettingsSection Icon={AppWindow} id="pomoc-upravljanje" title="Upravljanje aplikacijom" value="Otvara prozore i opcije umesto tebe">
           <Rows rows={CONTROL} />

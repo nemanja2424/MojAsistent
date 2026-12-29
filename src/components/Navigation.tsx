@@ -1,9 +1,10 @@
 "use client";
 
-import { Bell, CalendarDays, ClipboardCheck, Ellipsis, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, Ellipsis, FileStack, History, Newspaper, Repeat, Search, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { DOCS_URL } from "@/lib/docs-info";
 import { closeTop } from "./closeTop";
 import { EDGE_SWIPE, setEdges } from "./gestures";
 import { isAndroidApp, Shell } from "./nativeApp";
@@ -114,7 +115,8 @@ const isUnder = (pathname: string, href: string) => pathname === href || pathnam
 /** Koliko prst treba da pređe nadole da zatvori meni. */
 const SWIPE = 40;
 
-export function Navigation() {
+/** `hasDocs` znači da je nalog povezan sa ASI Docs-om. */
+export function Navigation({ hasDocs }: { hasDocs: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   /** U traci je nova strana označena čim se prst pusti. */
@@ -197,6 +199,12 @@ export function Navigation() {
               {label}
             </Link>
           ))}
+          {hasDocs && (
+            <a href={DOCS_URL} target="_blank" rel="noreferrer" title="Verzije aplikacija, planovi i dijagrami, u novoj kartici" onClick={close}>
+              <FileStack size={22} aria-hidden="true" />
+              ASI Docs
+            </a>
+          )}
         </div>
       </nav>
       {/* Kod Rajke su na tom mestu njeni chatovi, a na strani pretrage je već polje. */}

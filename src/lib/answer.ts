@@ -71,6 +71,7 @@ export async function prepareAnswer(
       request: settings.seesPlanner && settings.changesPlanner ? { questionId, changedIn: continuing?.changedIn ?? [questionId], mode, turns: asked } : null,
       talks: seesChats ? { chatId, questionId, memories: rest } : null,
       jobs: kind === "chat" ? null : { chatId, delegation: when && { when, choice } },
+      docs: { questionId, changedIn: continuing?.changedIn ?? [questionId], mode, turns: asked },
     }),
     canRemember && kind === "main" ? getChannels(user) : [],
     seesChats && kind === "main" ? getTalks(user, false) : [],
@@ -82,7 +83,7 @@ export async function prepareAnswer(
   return {
     options: {
       model, think: choice.think && !isChat, effort: isChat && choice.effort ? findEffort(model, "low") : choice.effort, web: isChat ? "off" : web,
-      visuals: choice.visuals && !spoken && !isChat, creditCap: choice.creditCap, guide: guide ? describeApp({ ...user, settings, hasChannels }) : null, spoken, planner, place, isChat,
+      visuals: choice.visuals && !spoken && !isChat, creditCap: choice.creditCap, guide: guide ? describeApp({ ...user, settings, hasChannels, hasDocs: Boolean(planner?.docs) }) : null, spoken, planner, place, isChat,
       memories: canRemember ? near : null, about: started.isIncognito ? "" : settings.about, rules: settings.rules, answerLength: settings.answerLength,
       ...(language && { language }),
     },

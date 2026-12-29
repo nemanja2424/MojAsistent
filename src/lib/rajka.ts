@@ -7,8 +7,9 @@ import { cleanTitle, detectLanguage, type Language } from "./chat-text";
 import { askChatGpt, getChatGptModels, toChatGptError } from "./chatgpt";
 import { formatDay, type Day } from "./day";
 import { isChangeTool } from "./change-tools";
+import { DOCS_ROUNDS } from "./docs-text";
 import { DELEGATE } from "./jobs-text";
-import { change, delegate, look, lookUp, MAX_ROUNDS, plannerFunctions, plannerRules, startLog, timeNote, type Planner } from "./planner";
+import { change, delegate, hasDocsTool, look, lookUp, MAX_ROUNDS, plannerFunctions, plannerRules, runDocs, startLog, timeNote, type Planner } from "./planner";
 import { isRecall } from "./planner-tools";
 import { BusyError, RajkaError, ToolsError } from "./rajka-error";
 import { describePersonal, LENGTH_RULES, type Personal } from "./rajka-settings";
@@ -235,6 +236,8 @@ export type AnswerPart =
   | { type: "looking" }
   /** Gleda ostale kanale i chatove. */
   | { type: "recalling" }
+  /** Gleda ili menja nešto u ASI Docs-u. */
+  | { type: "docs" }
   | { type: "changing" }
   | { type: "delegating" }
   | { type: "text"; text: string }
@@ -349,7 +352,7 @@ const lastQuestions = (turns: Turn[]) => turns.filter(({ role }) => role === "us
 const PLAN_TIMEOUT = 15_000;
 /** Obrazac za izmenu je duži, pa mu treba više. */
 const CHANGE_TIMEOUT = 45_000;
-/** Uz poslove piše i ceo zadatak za svaki. */
+/** Uz poslove piše i ceo zadatak za svaki, a za ASI Docs i ceo tekst dokumenta. */
 const DELEGATE_TIMEOUT = 55_000;
 /** Za dopunska pitanja, kao „a u Nišu?“, dovoljan je kraj razgovora. */
 const PLAN_TURNS = 9;
@@ -392,7 +395,7 @@ async function* askNvidia(describe: Describe, turns: Turn[], options: AnswerOpti
           planner,
           lastQuestions(turns),
           (rules, request, schema) =>
-            askData(rules, request, { schema, think: false, maxTokens: planner.jobs ? 8000 : planner.changes ? 4000 : 800, signal: AbortSignal.any([signal, AbortSignal.timeout(planner.jobs ? DELEGATE_TIMEOUT : planner.changes ? CHANGE_TIMEOUT : PLAN_TIMEOUT)]), log }, turns.slice(-PLAN_TURNS)),
+            askData(rules, request, { schema, think: false, maxTokens: planner.jobs || planner.docs ? 8000 : planner.changes ? 4000 : 800, signal: AbortSignal.any([signal, AbortSignal.timeout(planner.jobs || planner.docs ? DELEGATE_TIMEOUT : planner.changes ? CHANGE_TIMEOUT : PLAN_TIMEOUT)]), log }, turns.slice(-PLAN_TURNS)),
           log,
           signal,
         )
@@ -506,9 +509,9 @@ const readArguments = (input: string | undefined): unknown => {
 
 /** Dok model poziva alate, svaki krug mu vraća ono što je tražio. */
 async function* talkToGpt(system: string, turns: Turn[], { chatId, model, effort, web, log, signal, isJob }: AnswerOptions, planner: Planner | null): AsyncGenerator<AnswerPart> {
-  const rounds = isJob ? JOB_ROUNDS : MAX_ROUNDS;
+  const rounds = isJob ? JOB_ROUNDS : planner?.docs?.tools.length ? DOCS_ROUNDS : MAX_ROUNDS;
   const messages = toMessages(turns, model.media);
-  const tools = [...(web !== "off" ? [WEB_SEARCH] : []), ...(planner ? [plannerFunctions(planner)] : [])];
+  const tools = [...(web !== "off" ? [WEB_SEARCH] : []), ...(planner ? plannerFunctions(planner) : [])];
   const input: object[] = toInput(messages);
   const plannerLog = planner && startLog(log, planner, true);
   const request = {
@@ -547,6 +550,9 @@ async function* talkToGpt(system: string, turns: Turn[], { chatId, model, effort
       if (round < rounds && name === DELEGATE) {
         yield { type: "delegating" };
         output = delegate(planner, readArguments(filled), step);
+      } else if (round < rounds && hasDocsTool(planner, name)) {
+        yield { type: "docs" };
+        output = await runDocs(planner, name, readArguments(filled), { ...step, signal });
       } else if (round < rounds && isChangeTool(name)) {
         yield { type: "changing" };
         output = await change(planner, name, readArguments(filled), { ...step, question: lastQuestions(turns) });
@@ -639,7 +645,7 @@ export async function* streamAnswer(
     const ask = model.provider === "chatgpt" ? askGpt : askNvidia;
     for await (const part of ask((isDirect) => instructions(turns, summary, today, settings, isDirect), turns, { chatId, today, log, ...settings, signal })) {
       // Servis se javi i pre prve reči, praznim delom. Odgovor počinje tek razmišljanjem, pretragom ili tekstom.
-      hasStarted ||= part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "recalling" || part.type === "changing" || part.type === "delegating" || part.type === "text";
+      hasStarted ||= part.type === "thinking" || part.type === "searching" || part.type === "looking" || part.type === "recalling" || part.type === "docs" || part.type === "changing" || part.type === "delegating" || part.type === "text";
       if (hasStarted) {
         clearTimeout(timer);
         timer = setTimeout(() => silence.abort(), model.provider === "chatgpt" ? CHATGPT_SILENCE_TIMEOUT : SILENCE_TIMEOUT);

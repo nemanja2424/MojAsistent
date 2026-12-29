@@ -4,7 +4,7 @@ import test from "node:test";
 import { APP_LINKS, describeApp, findLinkToOpen, readAppLink, type AppState } from "../src/lib/app-guide.ts";
 
 const state: AppState = {
-  isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true, hasChannels: true,
+  isAdmin: false, dayEndsAt: "05:00", startPage: "danas", newItemsPrivate: true, hasChannels: true, hasDocs: false,
   settings: { seesPlanner: true, changesPlanner: true, seesChats: true, remembers: true, answerLength: "short", showPlan: true, taskCredits: 50 },
 };
 

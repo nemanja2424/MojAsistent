@@ -602,7 +602,7 @@ class Agent {
     }
     for (const model of settings.model.id === MAIN_MODEL.id ? [MAIN_MODEL] : [settings.model, MAIN_MODEL]) {
       try {
-        for await (const part of streamAnswer({ ...settings, planner: settings.planner && { ...settings.planner, changes: null, jobs: null, whyNoChanges: FROM_RESULTS }, model, chatId, turns, summary, today, log, findings }, this.signal)) {
+        for await (const part of streamAnswer({ ...settings, planner: settings.planner && { ...settings.planner, changes: null, jobs: null, docs: null, whyNoChanges: FROM_RESULTS }, model, chatId, turns, summary, today, log, findings }, this.signal)) {
           if (part.type === "text") length += part.text.length;
           if (part.type === "usage") tokens = part.tokens;
           else yield part.type === "text" ? { ...part, text: toLatin(part.text) } : part;

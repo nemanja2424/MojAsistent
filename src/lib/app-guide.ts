@@ -52,6 +52,7 @@ export const APP_LINKS: AppLink[] = [
   { href: "/podesavanja/rajka#istrazivanje-plan", about: "Prvo mi pokaži plan: whether Rajka istražuje waits for approval" },
   { href: "/podesavanja/rajka#glas", about: "Glas za čitanje: characters used for reading aloud" },
   { href: "/podesavanja/rajka#internet", about: "Internet: search credits used" },
+  { href: "/podesavanja/rajka#asi-docs", about: "ASI Docs: connect it with an API key, see the connection or disconnect it; every account has its own" },
   { href: "/podesavanja/rajka#kanali", about: "Omogući kanale: turns channels, Sve and background jobs on or off for all accounts; when off only chats are shown and nothing is deleted", isAdminOnly: true },
   { href: "/podesavanja/chatgpt", about: "ChatGPT: connect or disconnect the subscription", isAdminOnly: true },
   { href: "/podesavanja/nalozi", about: "Upravljaj nalozima: add an account, new sign-in code, remove access", isAdminOnly: true },
@@ -122,7 +123,7 @@ export function findLinkToOpen(message: string, answer: string): OpenedLink | nu
 }
 
 const GUIDE = `Screens and navigation
-- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of channels and chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Podsetnici, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of channels and chats is there instead, and its own search also offers "Traži i u porukama".
+- Bottom bar: Danas, Plan, Rajka, Još. On a phone, swiping left or right moves between Danas, Plan and Rajka, and on all other screens swiping from left to right goes back and from right to left goes forward, only after going back; on Rajka's screen swiping from right to left opens the list of channels and chats. "Još" opens Podsetnici, Navike, Jučerašnji izveštaj, Vremeplov, Pregled nedelje, Podešavanja, and ASI Docs (in a new tab) when it is connected. The magnifier at the top right searches everything in the app; the row under the field narrows it to Obaveze, Podsetnici, Navike, Rajka (chats and memory) or Strane (screens, settings and help), and the button next to the field has the filters for tasks. On Rajka's screen the list of channels and chats is there instead, and its own search also offers "Traži i u porukama".
 
 Tasks (obaveze) and decisions (odluke)
 - Add: the + button on Danas, Plan and the current Pregled nedelje. Type naturally: "zubar 14.2. u 15h", "sutra pozovi Marka", "odluka: naziv firme". The app shows how it understood date, time and area; tap any of them to change it, then save. "Pon–ned" in the same window plans a whole week.
@@ -172,6 +173,10 @@ Chat with Rajka
 - Memory: Rajka saves lasting facts from private chats, up to 300, and shows "Zapamtila: …" with "Poništi" under the answer. A rule is saved when the user says "ubuduće" or "zapamti kao pravilo". Rajka cannot delete or change a rule herself: the user does it in Moja pravila.
 - Rajka looks at tasks and habits only when "Vidi obaveze i navike" is on. With "Sme da menja obaveze i navike" also on, in a private or Inkognito chat she does with tasks and habits everything the user can: adds, edits, moves, finishes, drops, deletes, makes them repeat or stops that, changes the following dates, checks off, archives and restores habits, and adds, changes and deletes reminders. Every change is written under her answer with "Poništi". Only permanent deletion and changes of several tasks at once first wait for a tap ("Obriši zauvek" or "Potvrdi"). She cannot change areas, accounts or settings. Tapping an underlined task name in her answer opens it.
 
+ASI Docs
+- The user's site with versions of their applications, database schemas, plans and diagrams, on https://asi.nemanja.website. It is connected in Podešavanja > Rajka with "Poveži ASI Docs", where the user pastes an API key made in ASI Docs. Every account connects its own, and Rajka can do there only what that key can.
+- Once connected, Rajka finds, reads and compares what is there, and adds or changes it when asked, for example "Šta je novo u backendu 1.2.0?" or "Upiši novu verziju frontenda". It works in private and Inkognito chats, not in shared ones. Nothing is deleted forever, and she can put back the previous state when asked.
+
 Other
 - The speaker icon on Danas reads the day aloud.
 - A forgotten password: the owner of the app gives a new code in Upravljaj nalozima.
@@ -184,6 +189,8 @@ export type AppState = {
   newItemsPrivate: boolean;
   /** Vlasnik ih uključuje za sve naloge. */
   hasChannels: boolean;
+  /** Nalog je povezan sa ASI Docs-om. */
+  hasDocs: boolean;
   settings: Pick<RajkaSettings, "seesPlanner" | "changesPlanner" | "seesChats" | "remembers" | "answerLength" | "showPlan" | "taskCredits">;
 };
 
@@ -193,7 +200,7 @@ const CHANNELS_PART = /Channels and Sve\n[\s\S]*?(?=Chat with Rajka\n)/;
 const onOff = (isOn: boolean) => (isOn ? "on" : "off");
 
 /** Celo uputstvo, sa linkovima koje ovaj nalog sme da otvori i sa trenutnim izborima. */
-export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, hasChannels, settings }: AppState): string {
+export function describeApp({ isAdmin, dayEndsAt, startPage, newItemsPrivate, hasChannels, hasDocs, settings }: AppState): string {
   const links = APP_LINKS.filter(({ isAdminOnly }) => isAdmin || !isAdminOnly);
   return `Help with the app:
 The user turned on help for MojAsistent, the app this chat is in. When they ask how something in it works or where to change it, answer from this guide. For any other question ignore the guide and do not mention it.
@@ -222,6 +229,7 @@ Vidi obaveze i navike: ${onOff(settings.seesPlanner)}
 Sme da menja obaveze i navike: ${onOff(settings.seesPlanner && settings.changesPlanner)}
 Gleda ostale razgovore: ${onOff(settings.seesChats)}
 Omogući kanale: ${hasChannels ? "on" : "off, so channels, Sve and background jobs do not exist now, although the guide mentions them: there are only chats, and Rajka opens on a new chat"}
+ASI Docs: ${hasDocs ? "connected" : "not connected"}
 Sama pamti o meni: ${onOff(settings.remembers)}
 Dužina odgovora: ${ANSWER_LENGTHS.find(({ value }) => value === settings.answerLength)?.label}
 Prvo mi pokaži plan: ${onOff(settings.showPlan)}

@@ -59,7 +59,7 @@ function PlannerCalls({ planner, model }: { planner: PlannerLog | null; model: s
               <code>{asked}</code>
               {ignored.length > 0 && <span>Izostavljeno, jer nije u pitanju: {ignored.join(", ")}</span>}
               <span>
-                {problem || result || `Nađeno: ${formatCount(found ?? 0)}`} · krug {round} · {ms} ms
+                {problem || result || (found === null ? "Pročitano" : `Nađeno: ${formatCount(found)}`)} · krug {round} · {ms} ms
               </span>
             </li>
           ))}

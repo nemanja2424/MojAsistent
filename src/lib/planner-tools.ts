@@ -125,11 +125,12 @@ export const toFunctions = (tools: PlannerTool[], areas: string[], changes: Tool
 });
 
 /** Isto u jednom obrascu, za modele koji pre odgovora vraćaju JSON. */
-export const lookupSchema = (tools: PlannerTool[], areas: string[], change: z.ZodType | null = null, job: z.ZodType | null = null) =>
+export const lookupSchema = (tools: PlannerTool[], areas: string[], change: z.ZodType | null = null, job: z.ZodType | null = null, docs: z.ZodType | null = null) =>
   z.toJSONSchema(
     z.object({
       ...(tools.length > 0 && { lookups: z.array(z.object({ tool: z.enum(tools), ...fieldsOf(tools, areas) })) }),
       ...(change && { changes: z.array(change) }),
+      ...(docs && { docs: z.array(docs) }),
       ...(job && { jobs: z.array(job) }),
       more: z.boolean(),
     }),

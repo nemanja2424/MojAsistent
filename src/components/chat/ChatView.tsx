@@ -59,7 +59,7 @@ import { Answer } from "./visuals/Answer";
 import styles from "./chat.module.css";
 
 /** Šta piše dok Rajka nešto radi pre odgovora. */
-const WORKING = { looking: "Gledam obaveze…", recalling: "Tražim po chatovima…", changing: "Upisujem izmenu…", delegating: "Pokrećem u pozadini…" };
+const WORKING = { looking: "Gledam obaveze…", recalling: "Tražim po chatovima…", docs: "Radim u ASI Docs-u…", changing: "Upisujem izmenu…", delegating: "Pokrećem u pozadini…" };
 
 const LOST = "Veza je pukla. Odgovor će stići u chat.";
 
@@ -428,7 +428,7 @@ export function ChatView({ mainId, welcome, chats, messages, memory, tasks, jobs
             const isStillHere = idIn(new URLSearchParams(window.location.search)) === null;
             if (!isStillHere && chatId === null && isNewIncognito) incognito.discard();
             if (chatId === null && isStillHere) router.replace(`/agent?chat=${event.chatId}`, { scroll: false });
-          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "recalling" || event.type === "changing" || event.type === "delegating") update({ status: event.type });
+          } else if (event.type === "thinking" || event.type === "searching" || event.type === "looking" || event.type === "recalling" || event.type === "docs" || event.type === "changing" || event.type === "delegating") update({ status: event.type });
           else if (event.type === "task") update({ task: event.task, status: null });
           else if (event.type === "paused") {
             isFinished = true;

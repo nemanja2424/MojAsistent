@@ -1,3 +1,4 @@
+import { isDocsCall } from "./docs-info.ts";
 import type { PlannerRef } from "./planner-refs.ts";
 import type { WebMode } from "./web-modes.ts";
 
@@ -16,7 +17,7 @@ export type PlannerCall = {
   name: string;
   /** Šta je aplikacija izostavila iz obrasca, jer nije bilo u pitanju. */
   ignored: string[];
-  /** Broj nađenih obaveza, grupa ili navika; null posle greške. */
+  /** Broj nađenih obaveza, grupa ili navika; null posle greške i za ASI Docs, gde se ne broji. */
   found: number | null;
   problem: string;
   ms: number;
@@ -93,7 +94,7 @@ export function summarizeLog({ calls, credits, keys, lookups, planner }: AnswerL
     credits,
     keys: [...new Set(keys)],
     lookups: [...new Set(lookups.map((lookup) => lookup.trim().slice(0, 300)).filter(Boolean))].slice(0, MAX_LOOKUPS),
-    looks: [...new Set(planner?.calls.filter(({ result }) => result === undefined).map(({ name }) => name).filter(Boolean))],
+    looks: [...new Set(planner?.calls.filter(({ name, result, problem }) => (isDocsCall(name) ? !problem : result === undefined)).map(({ name }) => name).filter(Boolean))],
     planner,
   };
 }

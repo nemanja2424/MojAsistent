@@ -9,6 +9,8 @@ export type ChatEvent =
   | { type: "looking" }
   /** Gleda ostale kanale i chatove. */
   | { type: "recalling" }
+  /** Gleda ili menja nešto u ASI Docs-u. */
+  | { type: "docs" }
   /** Menja obaveze i navike. */
   | { type: "changing" }
   /** Zadaje posao u pozadini. */
